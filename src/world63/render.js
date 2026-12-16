@@ -117,18 +117,19 @@ const composite = common + `
   }
 `
 
-export function render(renderer, scene, camera) {
+export function createRenderer(renderer, scene, camera) {
   const target = new T.WebGLRenderTarget(1672, 941, {
     type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(1672, 941),
   })
   const shade = new T.WebGLRenderTarget(1672, 941, { depthBuffer: false })
   renderer.info.autoReset = false
   renderer.setClearColor(0, 0)
-  renderer.setRenderTarget(target)
-  renderer.render(scene, camera)
+  // Only the camera moves. The sun's shadow map is independent of the view.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
   const quad = new T.PlaneGeometry(2, 2)
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  function pass(output, fragmentShader, uniforms = {}) {
+  function pass(fragmentShader, uniforms = {}) {
     const material = new T.ShaderMaterial({
       vertexShader, fragmentShader, depthTest: false, depthWrite: false,
       uniforms: {
@@ -137,19 +138,35 @@ export function render(renderer, scene, camera) {
         ...uniforms,
       },
     })
-    renderer.setRenderTarget(output)
-    renderer.render(new T.Mesh(quad, material), flat)
-    material.dispose()
+    return new T.Mesh(quad, material)
   }
-  pass(shade, occlusion)
+  const ao = pass(occlusion)
   const backdrop = sky()
-  pass(null, composite, {
+  const openingPosition = camera.position.clone()
+  const final = pass(composite, {
     frame: { value: target.texture }, shade: { value: shade.texture },
     sky: { value: backdrop }, world: { value: camera.matrixWorld },
-    diorama: { value: camera.position.z === 0 },
+    diorama: { value: false },
   })
-  backdrop.dispose()
-  quad.dispose()
-  target.dispose()
-  shade.dispose()
+  function draw() {
+    renderer.info.reset()
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+    renderer.setRenderTarget(shade)
+    renderer.render(ao, flat)
+    renderer.setRenderTarget(null)
+    // The depth-of-field distances are calibrated for the opening wide shot.
+    final.material.uniforms.diorama.value = openingPosition.z === 0 &&
+      camera.position.distanceToSquared(openingPosition) < 1e-10
+    renderer.render(final, flat)
+  }
+  function dispose() {
+    ao.material.dispose()
+    final.material.dispose()
+    backdrop.dispose()
+    quad.dispose()
+    target.dispose()
+    shade.dispose()
+  }
+  return { draw, dispose }
 }

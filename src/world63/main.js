@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { render } from './render.js'
+import { enableOrbit } from './orbit.js'
+import { createRenderer } from './render.js'
 import { createWorld } from './world.js'
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
@@ -9,10 +10,16 @@ renderer.shadowMap.type = THREE.PCFShadowMap
 document.body.appendChild(renderer.domElement)
 
 const query = new URLSearchParams(location.search)
-const { scene, camera } = createWorld(query.get('view'))
-render(renderer, scene, camera)
+const view = query.get('view')
+const capture = query.has('capture')
+const { scene, camera } = createWorld(view)
+const { draw, dispose } = createRenderer(renderer, scene, camera)
+draw()
 
-if (import.meta.env.DEV && query.has('capture')) {
+if (capture) dispose()
+else enableOrbit(camera, renderer.domElement, view, draw)
+
+if (import.meta.env.DEV && capture) {
   const { triangles, calls } = renderer.info.render
   renderer.domElement.toBlob(async blob => {
     const response = await fetch('/__world63/capture', {

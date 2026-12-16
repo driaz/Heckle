@@ -12,12 +12,19 @@ export function ground(u, v, y = 0) {
   return V((u - 836) * d / focal, y, (sy * Math.sin(pitch) - Math.cos(pitch)) * d)
 }
 
+export function orbitTarget(view) {
+  if (view === 'spring') return ground(520, 710, 0.35)
+  if (view === 'summit') return ground(1290, 262, 2.3)
+  // Centre ray at the height of the island crossing.
+  return ground(836, 470.5, 0.55)
+}
+
 export function cameraFor(view) {
   const camera = new T.PerspectiveCamera(360 / Math.PI * Math.atan(470.5 / focal), 1672 / 941, 1, 110)
   camera.position.y = eye
   camera.rotation.x = -pitch
   if (view === 'spring' || view === 'summit') {
-    const target = view === 'spring' ? ground(520, 710, 0.35) : ground(1290, 262, 2.3)
+    const target = orbitTarget(view)
     camera.position.copy(target).add(V(-2, 3.5, 7))
     camera.lookAt(target)
   }

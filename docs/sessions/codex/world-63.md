@@ -33,7 +33,7 @@ Open sky between their outlines is important to judging the distances.
 ## What shipped
 
 The standalone `world-63.html` entry renders the static scene in
-`src/world63/` once. Its module graph contains only local scene modules
+`src/world63/` on demand. Its module graph contains only local scene modules
 and Three.js with its own geometry utilities. It has no player, simulation,
 narrator or external asset requests. The reference stays in `ref/` and
 is never used as a texture. There is no asset generation step.
@@ -48,7 +48,8 @@ direction matters.
 ## Viewing and captures
 
 After starting the approved dev script, use `/world-63.html` for the
-fixed view. Append `?capture` to save a uniquely named JPEG in `shots/`.
+interactive view. Append `?capture` to save a uniquely named JPEG from
+the fixed camera in `shots/`.
 The two detail cameras use `?view=spring&capture` and
 `?view=summit&capture`. The Vite middleware accepts same-origin JPEG
 posts only in development. Each save logs renderer counts in the server
@@ -93,3 +94,34 @@ Each command below has a separate owner approval request under AGENTS.md.
 
 No sandbox or firewall denials. The pre-existing untracked dev wrapper
 was left untouched. Only the two requested frames are tracked.
+
+## Orbit controls follow-up
+
+The viewer uses OrbitControls from the installed Three.js package. Drag
+to orbit, right-drag to pan, scroll to zoom and double-click to restore
+the opening camera. The wide view pivots around the crossing. The two
+close views pivot on their subjects. The painted sky stays fixed and has
+no parallax when orbiting.
+
+The page draws once and coalesces changes into a single redraw per
+animation frame. It reuses the static sun shadow, sky and postprocessing
+buffers. Capture URLs skip controls entirely. Geometry remains at
+1,630,618 triangles across 149 meshes. The verified fixed frame submitted
+3,261,240 triangles in 300 calls. Subsequent orbit frames skip the shadow
+pass and vary with frustum culling.
+
+A fresh in-app capture on port 5174 matched the committed `b-final.jpg`
+byte for byte with `cmp` and SHA-256. The extra JPEG stays untracked.
+Simulated pointer and wheel events against Three.js in Node verified
+initial framing, orbit, zoom, pan, reset and redraw coalescing in all
+three views. The browser check covered the fixed capture. ESLint passed
+for `src/world63/`. No dependencies or reference frames changed.
+
+Outside-sandbox commands for this follow-up, each with separate approval
+under AGENTS.md, are listed below. No firewall or sandbox denials occurred.
+
+- `./tools/dev.sh` (5173 was occupied, so Vite chose 5174 and was stopped after verification)
+- `open 'http://localhost:5174/world-63.html?capture'`
+- `git add -- src/world63/main.js src/world63/model.js src/world63/orbit.js src/world63/render.js docs/sessions/codex/world-63.md`
+- `git commit -m "Enable Three.js orbit controls while keeping World 63 captures fixed"`
+- `git push origin codex/world-63`
