@@ -47,6 +47,10 @@ const shader = {
   sod: `
     diffuseColor.rgb *= (.78 + .32*detail.r + .15*grit.g) * (.82+.36*coarse.b);
     diffuseColor.rgb += vec3(.37,.32,.044)*smoothstep(.696,.873, detail.g*.65+grit.b*.35);
+    if (isOrthographic) {
+      diffuseColor.rgb *= vec3(1.027,1.072,1.018);
+      diffuseColor.rgb += vec3(.156,.144,.014)*smoothstep(.61,.91,coarse.g*.58+detail.r*.42);
+    }
     bump = 0.282;
   `,
   rock: `
@@ -102,6 +106,12 @@ const cliffLight = `
   outgoingLight += diffuseColor.rgb * vec3(.307,.318,.127) * lightSide * (1.-.92*low);
   outgoingLight += vec3(.018,.014,.009) * (1.-lightSide) * (1.-low);
   outgoingLight = mix(outgoingLight, vec3(.143,.321,.531), .18*skyFill);
+  if (isOrthographic) {
+    // In the high islands the cloud bounce reaches even the sunlit face.
+    float falloff = smoothstep(.21,.94,vSeam.w);
+    outgoingLight *= mix(vec3(.97,1.,1.03),vec3(.75,.79,.89),falloff);
+    outgoingLight = mix(outgoingLight,vec3(.126,.283,.514),falloff*(.19-.064*lightSide));
+  }
 `
 
 export function surface(type, color = 0xffffff) {
@@ -112,14 +122,16 @@ export function surface(type, color = 0xffffff) {
   mat.customProgramCacheKey = () => type
   mat.onBeforeCompile = program => {
     program.uniforms.grain = { value: grain }
+    const wood = type === 'wood'
     const trail = type === 'turf'
     const rock = type === 'rock'
     program.vertexShader = `varying vec3 vLocal;
+      ${wood ? 'attribute vec3 timber;' : ''}
       ${rock ? 'attribute vec4 seam; varying vec4 vSeam;' : ''}
       ${trail ? 'attribute float trail; varying float vTrail;' : ''}
     ` + program.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      vLocal = position;
+      vLocal = ${wood ? 'timber' : 'position'};
       ${rock ? 'vSeam = seam;' : ''}
       ${trail ? 'vTrail = trail;' : ''}
     `)

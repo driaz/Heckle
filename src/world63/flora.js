@@ -1,13 +1,14 @@
 import * as T from 'three'
-import { V, ground, mesh, randomStream, tau } from './model.js'
+import { V, ground as originalGround, mesh, randomStream, tau } from './model.js'
 
 const ivory = 0xfff9e9, marigold = 0xffca18, cyan = 0x31ccf1, pink = 0xff9f94
 const leafColors = [0x91bb1c,0xb1c723,0x86af17,0x97bd23,0xbdcf2e,0x799c1b]
 
 // Stems, folded blades, cupped petals and chipped stones share a
 // vertex-colour mesh. A strip has three vertices across its central fold.
-export function planting(scene) {
+export function planting(scene, ground=originalGround) {
   const rng = randomStream(1789)
+  const wide = ground !== originalGround
   const xyz = [], colors = [], faces = []
   const pick = list => list[Math.floor(rng(0,list.length))]
   const add = (point, color, light) => {
@@ -95,6 +96,7 @@ export function planting(scene) {
   // Long paired blades curve out low at the sides of a clump. Shorter
   // leaves cross the roots and catch the light on their central folds.
   function fan(origin,size,random) {
+    if (wide) size *= 1.22
     const palette = [0x90a514,0xe5e741,0xc8da26,0xacc429,0x859b12]
     for (let i=0;i<13;i++) {
       const angle = i*2.4+random(-.21,.21)
@@ -233,7 +235,7 @@ export function planting(scene) {
     }
     // Keep open stretches between clusters. Spend most of the blades
     // and small angular stones on the two shoulders of the winding path.
-    for (let i=0; i<area*24; ++i) {
+    for (let i=0; i<area*(index>=30 ? 8 : 24); ++i) {
       const p = point(rng(.04,.96),rng(.04,.96))
       if (index===0 && clearing.some(([center,r]) => p.distanceTo(center)<r)) continue
       const d = nearPath(p)
@@ -280,7 +282,10 @@ export function planting(scene) {
     15: [[1.06,.94],[1.27,.77],[1.39,1.24]],
     17: [[1.41,.82]],
   }
-  function rim(point, index, step) {
+  function rim(point, index, step, vines=shoots[index] || []) {
+    if (wide && index===0) {
+      vines = [[.53,.91],[.74,1.23],[.804,.61],[1.31,.72],[1.35,1.75],[1.38,1.1],[1.78,1.07]]
+    }
     const local = randomStream(4391+index)
     const edge = t => t<=1 ? point(0,t) : point(t-1,1)
     const palette = [0x758f0b,0xaeaf1c,0x99b815,0x687f11,0x84a20e]
@@ -304,21 +309,21 @@ export function planting(scene) {
       const out = V(-tangent.z,0,tangent.x)
       for (let i=0;i<length*13;i++) {
         const p = edge(side+local(.025,.975))
-        p.addScaledVector(out,local(.021,.055))
+        p.addScaledVector(out,wide ? local(.05,.095) : local(.021,.055))
         p.y -= local(.095,step*.87)
-        const h = local(.048,.135)
+        const h = wide ? local(.071,.183) : local(.048,.135)
         hangingLeaf(p,tangent,out,h,h*local(.18,.45),local(-.045,.06),palette[Math.floor(local(0,5))])
       }
-      for (const [s,drop] of shoots[index] || []) {
+      for (const [s,drop] of vines) {
         if (Math.floor(s)!==side) continue
         const rows = []
         for (let i=0; i<=drop*14; ++i) {
           const t=i/(drop*14)
-          const p = edge(s).addScaledVector(out,.083-.047*t)
+          const p = edge(s).addScaledVector(out,wide ? .132-.038*t : .083-.047*t)
             .addScaledVector(tangent,.078*Math.sin(t*7)+.072*t)
           p.y -= t*drop+.086
           rows.push([p,tangent.clone().multiplyScalar(.017),out.clone().multiplyScalar(.01),1])
-          const h=local(.101,.213)*(1-.45*t)
+          const h=(wide ? local(.141,.246) : local(.101,.213))*(1-.45*t)
           const lean=local(.074,.178)*(i%2?-1:1)
           hangingLeaf(p,tangent,out,h,h*.462,lean,vine[Math.floor(local(0,5))])
         }
@@ -327,18 +332,8 @@ export function planting(scene) {
     }
   }
 
-  function finish() {
-    accents()
-    // A few embedded chips in the bend, with matching fragments nearby.
-    for (const [x,z,r] of [
-      [309,727,.097],[405,775,.068],[468,817,.083],[397,858,.084],
-      [376,692,.052],[472,639,.054],[500,649,.047],[432,794,.042],
-    ]) {
-      const p = ground(x,z)
-      p.y = .039
-      gravel(p,r)
-      gravel(p.clone().add(V(.098,0,.061)),r*.34)
-    }
+  function finish(start=true) {
+    if (start) startFlowers()
     const geo = new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -353,6 +348,20 @@ export function planting(scene) {
     }
     mesh(scene,geo,mat)
   }
+  function startFlowers() {
+    accents()
+    // A few embedded chips in the bend, with matching fragments nearby.
+    for (const [x,z,r] of [
+      [309,727,.097],[405,775,.068],[468,817,.083],[397,858,.084],
+      [376,692,.052],[472,639,.054],[500,649,.047],[432,794,.042],
+    ]) {
+      const p = ground(x,z)
+      p.y = .039
+      gravel(p,r)
+      gravel(p.clone().add(V(.098,0,.061)),r*.34)
+    }
+
+  }
   function bank(point, seed) {
     rim(point,seed,.31)
     const local = randomStream(10479*seed)
@@ -362,5 +371,5 @@ export function planting(scene) {
       grassSpray(p,local(.069,.134),local(0,tau),3.7)
     }
   }
-  return { scatter, rim, bank, finish }
+  return { scatter, rim, bank, finish, tuft, flower }
 }

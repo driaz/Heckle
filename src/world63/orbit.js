@@ -6,7 +6,9 @@ export function enableOrbit(camera, canvas, view, draw) {
   const openingPosition = camera.position.clone()
   const controls = new OrbitControls(camera, canvas)
   camera.position.copy(openingPosition)
-  controls.target.copy(orbitTarget(view))
+  controls.target.copy(camera.userData.focus ?? orbitTarget(view))
+  controls.minZoom = .53
+  controls.maxZoom = 12
   controls.minDistance = 2
   controls.maxDistance = 68
   controls.cursorStyle = 'grab'

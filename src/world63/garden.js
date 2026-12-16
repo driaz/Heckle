@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { V, group, mesh, box, beam, rod, tau, ground, randomStream, paint } from './model.js'
+import { V, group, mesh, box, beam, rod, tau, ground as originalGround, randomStream, paint } from './model.js'
 import { grain, surface } from './surfaces.js'
 
 const bark = surface('wood',0x814821)
@@ -22,10 +22,16 @@ growth.onBeforeCompile = program => {
     vec4 flecks = texture2D(grain,(p*36.+mottling.rg)/256.);
     outgoingLight *= .84+.255*mottling.g+.077*flecks.a;
     outgoingLight += vec3(.354,.211,.012)*smoothstep(.759,.932,.64*flecks.b+.36*mottling.b);
-    vec3 view = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+    vec3 view = inverseTransformDirection((isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),viewMatrix);
     float glint = pow(max(0.,dot(n,normalize(view + normalize(vec3(.94,1.,-.47))))),135.);
     outgoingLight += vec3(.136,.151,.080)*glint;
     outgoingLight += diffuseColor.rgb*vec3(.174,.148,.45) + vec3(.001,.015,.018)*max(0.,-n.x);
+    // Lift the sunward ends of the sprays in the distant view.
+    if (isOrthographic) {
+      float tip = smoothstep(-.03,.61,n.y);
+      outgoingLight += diffuseColor.rgb * mix(vec3(.082,.119,.019),vec3(.294,.284,.057),tip);
+      outgoingLight += vec3(.012,.015,.002)*tip;
+    }
     #include <opaque_fragment>
   `)
 }
@@ -39,17 +45,20 @@ const sprayProfile = [
   [.849, .911, 1, .058], [.914, .967, .946, .055],
   [.957, .99, .844, .05], [.989, .987, .628, .038], [1.013, .967, 0, 0],
 ]
-function whorl(parent, y, r, h, count, rng, color, top) {
+function whorl(parent, y, r, h, count, rng, color, top, small) {
   const vertices = [], colors = [], triangles = []
+  // In the panorama each distant branch is only a few pixels wide.
+  // Keep its curl and tip, with fewer intermediate cross sections.
+  const profile = small ? [0,2,3,4,6,8,9].map(i=>sprayProfile[i]) : sprayProfile
   const base = new T.Color(color), tip = new T.Color(top)
   const phase = rng(0,tau)
   function spray(angle, length, width, fall, shade, lift) {
     const start = vertices.length/3
-    const sides = lift ? 7 : 11
+    const sides = small ? (lift ? 5 : 8) : (lift ? 7 : 11)
     const radial = V(Math.sin(angle),0,Math.cos(angle))
     const across = V(radial.z,0,-radial.x)
     const curve = rng(-.034,.034)
-    for (const [i,[t,reach,span,thickness]] of sprayProfile.entries()) {
+    for (const [i,[t,reach,span,thickness]] of profile.entries()) {
       const centre = radial.clone().multiplyScalar(length*reach + lift*t)
       centre.y = h - fall*t
       centre.addScaledVector(across,curve*r*t)
@@ -68,7 +77,7 @@ function whorl(parent, y, r, h, count, rng, color, top) {
         if (!i) continue
         const a = start+(i-1)*sides+j, b = start+(i-1)*sides+(j+1)%sides
         if (i>1) triangles.push(a,b,a+sides)
-        if (i<sprayProfile.length-1) triangles.push(b,b+sides,a+sides)
+        if (i<profile.length-1) triangles.push(b,b+sides,a+sides)
       }
     }
   }
@@ -89,7 +98,7 @@ function whorl(parent, y, r, h, count, rng, color, top) {
   mesh(parent,geo,growth,V(0,y,0))
 }
 
-function fir(scene, position, scale, rng) {
+export function fir(scene, position, scale, rng, small=false) {
   const g = group(scene,position)
   g.scale.setScalar(scale)
   const trunk = new T.LatheGeometry([[.44,-.04],[.406,.12],[.348,.34],[.325,1],[.17,2.6]]
@@ -113,7 +122,7 @@ function fir(scene, position, scale, rng) {
     [2.72,.465,.67,10,0x5da527,0x9bc22d],
   ]
   for (const [y,r,h,n,base,tip] of tiers) {
-    whorl(g,y,r,h,n,rng,base,tip)
+    whorl(g,y,r,h,n,rng,base,tip,small)
   }
 }
 
@@ -132,7 +141,7 @@ function oval(g, pos, x,y,z, mat) {
   o.scale.set(x,y,z)
   return o
 }
-function bush(scene, position, size, rng) {
+export function bush(scene, position, size, rng) {
   const shrub = group(scene,position)
   shrub.scale.setScalar(size)
   const greens = [0x1d792d,0x368e25,0x62a71e,0x77b51c,0x9cc638]
@@ -189,8 +198,7 @@ function bush(scene, position, size, rng) {
   }
 }
 
-function fence(scene, points, height, scale) {
-  const bases = points.map(([x,y])=>ground(x,y,height))
+export function railFence(scene, bases, scale) {
   const forward = bases.at(-1).clone().sub(bases[0]).normalize()
   const toward = V(-forward.z,0,forward.x)
   const offset = (p, side, up, out) => p.clone().addScaledVector(forward,side*scale)
@@ -215,15 +223,18 @@ function fence(scene, points, height, scale) {
     .012*scale,.017*scale,0x86481d,.004)
 }
 
-export function garden(scene) {
+export function garden(scene, ground=originalGround) {
+  const fence = (scene,points,height,scale) => railFence(scene,points.map(([x,y])=>ground(x,y,height)),scale)
   const rng = randomStream(437)
-  fir(scene,ground(206,628),1,rng)
-  fir(scene,ground(1129,248,2.48),.68,rng)
+  const wide = ground !== originalGround
+  fir(scene,ground(wide ? 192 : 206,628),wide ? 1.27 : 1,rng)
+  const summit = wide ? ground(1090,241,2.48) : ground(1129,248,2.48)
+  fir(scene,summit,wide ? .752 : .68,rng)
   fir(scene,ground(1500,309,1.94),.63,rng)
   bush(scene,ground(106,649),.53,rng)
   bush(scene,ground(147,715),.42,rng)
-  bush(scene,ground(424,231,2.99),.605,rng)
-  bush(scene,ground(1203,811,-1.55),.509,rng)
+  bush(scene,ground(424,231,2.99),wide ? .723 : .605,rng)
+  bush(scene,ground(1203,811,-1.55),wide ? .61 : .509,rng)
   bush(scene,ground(1542,303,1.94),.48,rng)
   fence(scene,[[329,604],[436,584]],0,1)
   fence(scene,[[1014,762],[1105,811]],-1.55,.847)

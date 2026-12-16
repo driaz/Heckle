@@ -12,6 +12,7 @@ const vertexShader = `
 const common = `
   varying vec2 coord;
   uniform sampler2D depths;
+  uniform float zoom;
   uniform mat4 inverseProjection;
   const vec2 pixel = 1. / vec2(1672.,941.);
   vec3 positionAt(vec2 uv) {
@@ -25,7 +26,7 @@ const common = `
 const occlusion = common + `
   void main() {
     vec3 p = positionAt(coord);
-    if (p.z < -90.) { gl_FragColor = vec4(1.); return; }
+    if (PANORAMA ? texture2D(depths,coord).r >= 1. : p.z < -90.) { gl_FragColor = vec4(1.); return; }
     vec3 a = positionAt(coord + vec2(pixel.x,0.)) - p;
     vec3 b = p - positionAt(coord - vec2(pixel.x,0.));
     vec3 c = positionAt(coord + vec2(0.,pixel.y)) - p;
@@ -37,7 +38,7 @@ const occlusion = common + `
     for (int i = 0; i < 40; ++i) {
       dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
       float radius = (float(i)+.6)/40.;
-      vec2 offset = dir*pixel*(2. + radius*radius*1170./-p.z);
+      vec2 offset = dir*pixel*(2. + (PANORAMA ? radius*radius*24.*zoom : radius*radius*1170./-p.z));
       vec3 delta = positionAt(coord + offset) - p;
       float dist = length(delta);
       ao += max(0., dot(n,delta)/max(.001,dist) - .075)*(1.-smoothstep(.05,.98,dist));
@@ -72,7 +73,7 @@ const composite = common + `
     for (int j=-3;j<=3;j++) for (int i=-3;i<=3;i++) {
       vec2 p = vec2(float(i),float(j));
       float w = exp(-dot(p,p)*.24);
-      result += texture2D(sky,uv+p*pixel*1.8).rgb*w;
+      result += texture2D(sky,uv+p*pixel*(PANORAMA ? .969 : 1.8)).rgb*w;
       weight += w;
     }
     return result/weight;
@@ -110,6 +111,13 @@ const composite = common + `
     float mist = .062*smoothstep(19.,43.,-p.z) + .32*smoothstep(1.8,5.9,-q.y);
     float shade = 1.-smoothstep(.035,.22,lum);
     mist += .082*shade*smoothstep(15.,27.,-p.z) + .036*shade;
+    if (PANORAMA) {
+      mist = .009+.059*shade+.039*smoothstep(58.,82.,-p.z)
+        + .215*smoothstep(.0,5.5,-q.y);
+      // The underside of the large near island sinks into the cloud layer.
+      mist += .264*smoothstep(4.3,6.8,-q.y);
+      rgb *= vec3(1.014,1.006,.993);
+    }
     rgb += vec3(.001,.006,.011)*shade;
     rgb = mix(rgb, vec3(.45,.68,.91),mist);
     vec3 result = mix(air, rgb, raw.a);
@@ -131,9 +139,11 @@ export function createRenderer(renderer, scene, camera) {
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   function pass(fragmentShader, uniforms = {}) {
     const material = new T.ShaderMaterial({
+      defines: { PANORAMA: camera.isOrthographicCamera ? 'true' : 'false' },
       vertexShader, fragmentShader, depthTest: false, depthWrite: false,
       uniforms: {
         depths: { value: target.depthTexture },
+        zoom: { value: camera.zoom },
         inverseProjection: { value: camera.projectionMatrixInverse },
         ...uniforms,
       },
@@ -141,7 +151,7 @@ export function createRenderer(renderer, scene, camera) {
     return new T.Mesh(quad, material)
   }
   const ao = pass(occlusion)
-  const backdrop = sky()
+  const backdrop = sky(camera.isOrthographicCamera)
   const openingPosition = camera.position.clone()
   const final = pass(composite, {
     frame: { value: target.texture }, shade: { value: shade.texture },
@@ -150,6 +160,7 @@ export function createRenderer(renderer, scene, camera) {
   })
   function draw() {
     renderer.info.reset()
+    ao.material.uniforms.zoom.value = camera.zoom
     renderer.setRenderTarget(target)
     renderer.render(scene, camera)
     renderer.setRenderTarget(shade)

@@ -166,3 +166,98 @@ page stopped reloading once, and reopening it restored captures.
 - `git add -- .gitignore src/world63/batch.js src/world63/flora.js src/world63/garden.js src/world63/surfaces.js src/world63/terrain.js src/world63/trails.js docs/judge/round-1.md docs/sessions/codex/world-63.md shots/b-round1.jpg`
 - `git commit -m "Refine World 63 cliffs, trails, foliage and stairs for Image B round one"`
 - `git push origin codex/world-63`
+
+## Session 2 — reading Image C before building
+
+I used the last intact Image C in this repository, blob
+`ab6af5a5abf777cc777f5c695a603043bbd825b7` from the parent of
+`19302c2`. The two renamed PNGs in the merge contain only a line break.
+The original is a 1672 × 941 painting. I left the merged files alone.
+
+The eye travels from the large cropped island at lower left up and to
+the right. The first red spring, orange crossing, ramp, flag and fenced
+outlier are the start cluster from Image B. Beyond it, a low route of
+coin islands, rope bridges and a fenced landing comes into a broad second
+spring plaza. Stairs split at the raised ramp, zigzag past a pine, and
+finish on a sunlit causeway at the castle gate. Three small stones lead
+down to a separate fenced reward garden. Open sky separates the routes.
+
+The upper route begins at a pine and three coins. Small stepping stones
+descend to a plank bridge and another pine. They climb again through a
+five-coin arc and three orange blocks to the bridge near the causeway.
+One island floats above that bridge. Farther back, small blue silhouettes
+and separate cloud banks establish depth. The largest clouds frame the
+upper left and lower right. The castle is the visual finish. Two round
+crenellated towers bracket a dark arch, a pair of red star banners and
+amber lights. Its pennant nearly touches the top edge.
+
+I will use a shallow downward view and lay out the new platforms at
+explicit elevations to keep the whole route legible across the wider
+frame. Both springs, coins, blocks, ramps, firs, fence parts, deck planks,
+rope posts, merlons and tower courses can share geometry or be instanced.
+I will keep the earlier turf and masonry treatment, thin the small
+plantings at this scale, and spend detail on silhouettes, connections,
+the gate and the light on top of the stone. The orbit view should reveal
+real decks, drooping ropes, stairs and towers. The very distant sky can
+remain a soft painted backdrop. I will keep the previous B view available.
+
+### Building the course
+
+Merged `origin/main` at `11f822e` into `codex/world-63`. The default
+`world-63.html` view now opens on Image C. The camera looks across two
+chains of floating islands, four rope bridges, the second spring and
+the castle approach. The map uses projected rim coordinates and landing
+elevations. Each rim becomes a horizontal footprint in world space.
+The rocks underneath taper toward the projecting corners of the big
+decks. The ramps, sagging bridge decks, rope ties, gates, lights and
+castle masonry are geometry that can be inspected from other angles.
+
+The wide view reuses the starting cluster with a wider foreground lip,
+a deeper underside and a broader shelf under the fir by the checkpoint.
+The upper route uses instanced trees, shrubs and gold tokens. Fixed
+woodwork retains local grain coordinates when batched. Dropping empty
+groups after batching reduced the wide scene from 474 groups to 11 and
+preserved the captured pixels.
+
+The normal page uses Three.js OrbitControls. Drag to rotate, right-drag
+to pan, scroll to zoom and double-click to reset. Add `?view=plaza` or
+`?view=castle` for close inspection. The original perspective scene is
+available with `?view=b`, `?view=spring` and `?view=summit`. Capture
+mode bypasses the controls. The standalone page has no narrator.
+
+### Frames and checks
+
+Saved `shots/c-30min.jpg` at about 30 minutes. The final pass changed
+the cloud banks and more distant silhouettes, lifted the light on firs
+and turf, warmed the castle lamps, widened the trail at the spring and
+added a shelf below the ramp. Both frames use the same fixed 1672 × 941
+camera. Two fresh renders of the final view matched byte for byte.
+The B view also matched `shots/b-round1.jpg` byte for byte.
+
+The final wide scene has **984,864 scene triangles** counting every
+instance. The browser recorded **224 draw calls** and 1,969,732 triangles
+submitted for the first frame, including the shadow pass and two full
+screen passes. The checkpoint had 979,015 scene triangles and 224 calls.
+
+ESLint and whitespace checks passed. Two builds of the scene in memory
+produced matching geometry and transform hashes. Checked vertex data,
+indices and instance matrices, ray-tested the planting and bridge posts
+against the turf and exercised rotate, zoom, pan and reset with synthetic
+mouse events on all six views.
+
+The cliffs are more regular and the stair runs more uniform than in
+the painting. The small islands beyond the course and the clouds share
+a fixed procedural sky texture, so they have no parallax during orbit.
+The main route, castle and foreground props are modeled in 3D.
+
+### Session 2 commands outside the sandbox
+
+- `git fetch origin main`
+- `git merge --no-edit origin/main`
+- `./tools/dev.sh` (port 5173, stopped with Ctrl-C after verification)
+- `open 'http://localhost:5173/world-63.html?capture'`
+- `git add -- .gitignore docs/sessions/codex/world-63.md src/world63 shots/c-30min.jpg shots/c-final.jpg`
+- `git commit -m "Extend World 63 to the Image C castle and floating island routes"`
+- `git push origin codex/world-63`
+
+No firewall or sandbox denials. No new dependencies or production build.

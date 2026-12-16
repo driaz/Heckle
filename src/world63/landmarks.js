@@ -12,17 +12,23 @@ function enamel(color, roughness, shine, metal = false) {
     program.uniforms.mirror = { value: metal ? 1 : 0 }
     program.fragmentShader = 'uniform float shine, mirror;\n' + program.fragmentShader.replace(
       '#include <opaque_fragment>', `
-        vec3 r = inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+        vec3 r = inverseTransformDirection(reflect(-(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),normal),viewMatrix);
         float horizon = smoothstep(-.18,.18,r.y);
         float strip = smoothstep(.94,.995, dot(r,normalize(vec3(.8, .52,-.1))))
           + smoothstep(.972, .996, dot(r,normalize(vec3(-.54,.51,-.7))));
-        float rim = pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+        float rim = pow(1.-max(0.,dot(normal,(isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)))),3.);
         outgoingLight += shine*(diffuseColor.rgb*(.34+.34*horizon)
           + vec3(1.,.95,.84)*strip*1.7 + vec3(.14,.23,.29)*rim);
         vec3 n = inverseTransformDirection(normal,viewMatrix);
-        vec3 v = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
+        vec3 v = inverseTransformDirection((isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition)),viewMatrix);
         float highlight = pow(max(0.,dot(n,normalize(v + normalize(vec3(.87,.68,.09))))),155.);
         outgoingLight += vec3(1.,.98,.81)*highlight*(.7+shine);
+        if (isOrthographic && shine>.8) {
+          // The small coins are mostly in silhouette against the sky.
+          // Catch warm bounce on the stamped face and light the rim.
+          outgoingLight += diffuseColor.rgb * vec3(.52,.385,.127);
+          outgoingLight += vec3(1.,.79,.36)*pow(rim,1.42)*.178;
+        }
         float band = smoothstep(.91,.988,abs(r.x)) * smoothstep(-.61,.28,r.y);
         outgoingLight += mirror*(vec3(.89,.74,.55)*band
           + vec3(.14,.23,.42)*smoothstep(.24,.91,r.y));
@@ -39,8 +45,8 @@ const steel = enamel(0x526582, .224, .47, true)
 const dark = enamel(0x182432, .29, .38)
 const white = paint(0xfff5df, .42)
 
-function lathe(parent, profile, mat) {
-  return mesh(parent, new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), 80), mat)
+function lathe(parent, profile, mat, segments=80) {
+  return mesh(parent, new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)), segments), mat)
 }
 
 function relief(parent, points, z, depth, mat, bevel) {
@@ -50,8 +56,9 @@ function relief(parent, points, z, depth, mat, bevel) {
   }), mat, V(0,0,z))
 }
 
-function spring(scene) {
-  const pad = group(scene, ground(524, 726))
+export function spring(scene, position, scale=1) {
+  const pad = group(scene, position)
+  pad.scale.setScalar(scale)
   lathe(pad, [[0,.01],[.802,.01],[.816,.025],[.816,.133],[.8,.15],[.635,.15],[.62,.134],[.62,.053],[0,.053]], steel)
   rod(pad,V(0,.046,0),V(0,.073,0),.625,.625,dark,64)
   rod(pad,V(0,.056,0),V(0,.612,0),.308,.308,dark,48)
@@ -77,29 +84,30 @@ function spring(scene) {
   emblem.position.y = .837
 }
 
-function coin(scene, u, v, floor, size, yaw) {
-  const token = group(scene, ground(u, v, floor))
+export function coin(scene, position, size, yaw, small=false) {
+  const token = group(scene, position)
   token.scale.setScalar(size)
   token.rotation.y = yaw
   const body = group(token, V(0,0,0))
   body.rotation.x = Math.PI/2
   lathe(body, [[0,-.21],[.92,-.21],[.982,-.176],[1,-.127],[1,.127],[.982,.176],
-    [.94,.21],[.829,.21],[.79,.182],[.76,.145],[0,.145]], gold)
-  rod(token,V(0,0,.139),V(0,0,.155),.767,.767,amber,64)
+    [.94,.21],[.829,.21],[.79,.182],[.76,.145],[0,.145]], gold, small ? 28 : 80)
+  rod(token,V(0,0,.139),V(0,0,.155),.767,.767,amber,small ? 28 : 64)
   const stamp = paint(0xffd232,.31)
   stamp.emissive.setHex(0xe7a00b)
   const hook = new T.CatmullRomCurve3([
     V(-.24,.182,.18),V(-.16,.35,.18),V(.054,.385,.18),V(.218,.26,.18),
     V(.202,.1,.18),V(.022,-.048,.18),V(-.015,-.181,.18),
   ])
-  mesh(token,new T.TubeGeometry(hook,32,.092,10),stamp)
-  for (const t of [0,1]) mesh(token,new T.SphereGeometry(.092,12,8),stamp,hook.getPoint(t))
-  rod(token,V(-.015,-.385,.15),V(-.015,-.385,.24),.106,.099,stamp,24)
+  mesh(token,new T.TubeGeometry(hook,small ? 12 : 32,.092,small ? 5 : 10),stamp)
+  for (const t of [0,1]) mesh(token,new T.SphereGeometry(.092,small ? 6 : 12,small ? 4 : 8),stamp,hook.getPoint(t))
+  rod(token,V(-.015,-.385,.15),V(-.015,-.385,.24),.106,.099,stamp,small ? 10 : 24)
 }
 
-function blocks(scene) {
+export function blocks(scene, position, scale=1) {
   const orange = enamel(0xf98f00,.32,.41)
-  const row = group(scene, ground(765,322,2.04))
+  const row = group(scene, position)
+  row.scale.setScalar(scale)
   row.rotation.y = .715
   for (let i=0; i<3; i++) {
     const g = group(row, V(i*.745,0,0))
@@ -117,9 +125,9 @@ function blocks(scene) {
   }
 }
 
-function flag(scene) {
-  const g = group(scene, ground(1322,169,3.68))
-  g.scale.set(.89,.87,.96)
+export function flag(scene, position, scale=1) {
+  const g = group(scene, position)
+  g.scale.set(.89,.87,.96).multiplyScalar(scale)
   box(g,V(0,.167,0),.84,.34,.65,white,.065).rotation.y = -.38
   rod(g, V(0,.28,0), V(0,2.44,0), .087,.059,paint(0xcdcece,.32))
   for (const y of [.36,1.22,2.25]) rod(g,V(0,y,0),V(0,y+.055,0),.103,.103,white)
@@ -136,19 +144,19 @@ function flag(scene) {
   mesh(g,fabric,silk)
 }
 
-function ramp(scene) {
-  const bottom = ground(1254,483,.24), top = ground(1350,282,2.577)
+export function ramp(scene, bottom, top, count=8, width=1, marking=1) {
   const dir = top.clone().sub(bottom)
   const len = dir.length()
   const g = group(scene, bottom)
   g.rotation.order = 'YXZ'
   g.rotation.y = Math.atan2(-dir.x,-dir.z)
   g.rotation.x = Math.asin(dir.y/len)
+  g.scale.x = width
   const oak = surface('wood',0xc38748)
   const maple = surface('wood',0xe4a561)
-  const slat = len/8
+  const slat = len/count
   for (const x of [-.565,.565]) box(g,V(x,-.248,-len/2),.226,.27,len+.03,oak,.021)
-  for (let i=0; i<8; ++i) {
+  for (let i=0; i<count; ++i) {
     const z = -(i+.5)*slat
     const section = group(g,V(0,0,z))
     const board = box(section,V(0,-.076,0),slat-.01,.152,1.374,i%3===0 ? oak : maple,.019)
@@ -159,17 +167,19 @@ function ramp(scene) {
     }
     const arrow = relief(section,[[-.211,-.131],[0,.173],[.211,-.131],[.059,-.088],[.059,-.167],[-.059,-.167],[-.059,-.088]],0,.007,white,.004)
     arrow.rotation.x = -Math.PI/2
+    arrow.scale.set(marking,marking,1)
     arrow.position.y = .007
   }
 }
 
-export function landmarks(scene) {
-  spring(scene)
-  coin(scene,713,648,.42,.325,-.86)
-  coin(scene,913,430,1.33,.274,-.93)
-  coin(scene,1537,538,-1.24,.383,-.94)
-  for (let i=0; i<3; i++) coin(scene,516+i*54,168+i*2.2,3.93,.409,-.974)
-  blocks(scene)
-  ramp(scene)
-  flag(scene)
+export function landmarks(scene, project=ground) {
+  const wide = project!==ground
+  spring(scene,project(524,726),wide ? 1.3 : 1)
+  coin(scene,project(713,648,.42),wide ? .386 : .325,-.86)
+  coin(scene,project(913,430,1.33),.274,-.93)
+  coin(scene,project(1537,538,-1.24),.383,-.94)
+  for (let i=0; i<3; i++) coin(scene,project((wide ? 506 : 516)+i*54,(wide ? 142 : 168)+i*2.2,3.93),.409,-.974)
+  blocks(scene,project(765,322,2.04),wide ? .956 : 1)
+  ramp(scene,project(1254,483,.24),project(wide ? 1331 : 1350,282,2.577),8,wide ? 1.077 : 1,wide ? 1.19 : 1)
+  flag(scene,project(1322,169,3.68),wide ? .905 : 1)
 }

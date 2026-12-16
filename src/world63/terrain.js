@@ -2,7 +2,7 @@ import * as T from 'three'
 import { surface } from './surfaces.js'
 import { planting } from './flora.js'
 import { meadow } from './trails.js'
-import { ground, V, mesh, randomStream, box } from './model.js'
+import { ground as originalGround, V, mesh, randomStream, box } from './model.js'
 
 const rock = [0xa36c3d, 0xb2783e, 0x8a542d, 0xaf702f, 0xb97d42, 0xa96634, 0x995d33]
 const turf = [0x87a829, 0x99b733, 0x90ae28, 0x829c20, 0x92ab28]
@@ -12,7 +12,7 @@ const mix = T.MathUtils.lerp
 
 // Distribute vertices around the bevel as well as over the broad faces.
 // A coherent warp keeps both sides of every shared edge together.
-function block(parent, point, bounds, height, thick, grass, rng, taper, course, layers) {
+export function block(parent, point, bounds, height, thick, grass, rng, taper, course, layers, lean) {
   const [u0, u1, v0, v1] = bounds
   const w = point(u0, v0).distanceTo(point(u1, v0))
   const d = point(u0, v0).distanceTo(point(u0, v1))
@@ -59,7 +59,10 @@ function block(parent, point, bounds, height, thick, grass, rng, taper, course, 
     // the same falloff across joints so adjacent courses stay flush.
     const depth = (course + 1 - f) / layers
     const round = .144 * T.MathUtils.smoothstep(depth,.38,1)
-    const pos = point(.5 + u*(1-round*(2*v)**4), .5 + v*(1-round*(2*u)**4))
+    // A projecting buttress can taper towards its front corner. Interpolate
+    // the translation within each course so its edges meet the next one.
+    const offset = lean ? lean.amount * (1-lean.radius*scale) : 0
+    const pos = point(.5 + u*(1-round*(2*v)**4) - offset, .5 + v*(1-round*(2*u)**4) + offset)
     const n = Math.sin(pos.x * 6 + phase) * Math.sin(pos.z * 7 + 2 * q.y) + 0.4 * Math.cos(pos.z * 11 - pos.x * 10)
     pos.x += 0.027 * Math.cos(phase + pos.z * 5 + q.y * 7)
     pos.z += 0.027 * Math.sin(phase + pos.x * 6 + q.y * 8)
@@ -120,40 +123,63 @@ const terraces = [
   [2.48, [[1259, 276], [1398, 290], [1433, 273], [1300, 260]], .38, [1, 1, .96, .96]],
 ]
 
-export function terrain(scene) {
-  const rng = randomStream(553)
-  const flora = planting(scene)
-  for (const [index, [y, corners, step, profile]] of terraces.entries()) {
-    const [a, b, c, d] = corners.map(([x, z]) => ground(x, z, y))
-    const width = (a.distanceTo(d) + b.distanceTo(c)) / 2
-    const depth = (a.distanceTo(b) + d.distanceTo(c)) / 2
-    const point = (u, v) => a.clone().lerp(b, v).lerp(d.clone().lerp(c, v), u)
-    meadow(scene, index, point, width, depth, y, flora)
-    flora.rim(point, index, step)
-    let top = y
-    for (let layer = -1; layer < profile.length-1; ++layer) {
-      const grass = layer < 0
-      const size = grass ? 1.015 : profile[layer] * 0.996
-      const taper = grass ? 1 : profile[layer+1] / profile[layer]
-      const unit = grass ? 0.65 : 1.08
-      const cuts = length => {
-        const count = Math.max(1, Math.round(length * size / unit))
-        return Array.from({ length: count + 1 }, (_, i) =>
-          0.5 + size * ((i + (i && i < count ? rng(-0.25, 0.25) : 0)) / count - 0.5))
-      }
-      const us = cuts(width), vs = cuts(depth)
-      for (let j = 1; j < vs.length; ++j) {
-        for (let i = 1; i < us.length; ++i) {
-          // The continuous meadow caps the hollow rim. Only the lowest
-          // course needs an interior to close the underside.
-          if (layer < profile.length - 2 && j > 1 && i > 1 && i < us.length - 1 && j < vs.length - 1) continue
-          const pad = grass ? 0.022 : 0.018
-          block(scene, point, [us[i-1] - pad / width, us[i] + pad / width, vs[j-1] - pad / depth, vs[j] + pad / depth],
-            top + rng(-0.018, 0.018), step + 0.035, grass, rng, taper, layer, profile.length-1)
-        }
-      }
-      top -= step
+// Corners run left, near, right, far. The continuous cap and the
+// block courses share the same bilinear footprint at the grass line.
+export function terrace(scene, flora, rng, ground, index, spec) {
+  const { y,corners,step,profile,path,radius,vines } = spec
+  const [a, b, c, d] = corners.map(([x, z]) => ground(x, z, y))
+  const width = (a.distanceTo(d) + b.distanceTo(c)) / 2
+  const depth = (a.distanceTo(b) + d.distanceTo(c)) / 2
+  const point = (u, v) => a.clone().lerp(b, v).lerp(d.clone().lerp(c, v), u)
+  meadow(scene, index, point, width, depth, y, flora, ground, path, radius)
+  flora.rim(point, index, step, vines)
+  let top = y
+  for (let layer = -1; layer < profile.length-1; ++layer) {
+    const grass = layer < 0
+    const size = grass ? 1.015 : profile[layer] * 0.996
+    const taper = grass ? 1 : profile[layer+1] / profile[layer]
+    const lean = !grass && spec.lean && { amount: spec.lean, radius: profile[layer] }
+    const unit = grass ? 0.65 : 1.08
+    const cuts = length => {
+      const count = Math.max(1, Math.round(length * size / unit))
+      return Array.from({ length: count + 1 }, (_, i) =>
+        0.5 + size * ((i + (i && i < count ? rng(-0.25, 0.25) : 0)) / count - 0.5))
     }
+    const us = cuts(width), vs = cuts(depth)
+    for (let j = 1; j < vs.length; ++j) {
+      for (let i = 1; i < us.length; ++i) {
+        // The continuous meadow caps the hollow rim. Only the lowest
+        // course needs an interior to close the underside.
+        if (layer < profile.length - 2 && j > 1 && i > 1 && i < us.length - 1 && j < vs.length - 1) continue
+        const pad = grass ? 0.022 : 0.018
+        block(scene, point, [us[i-1] - pad / width, us[i] + pad / width, vs[j-1] - pad / depth, vs[j] + pad / depth],
+          top + rng(-0.018, 0.018), step + 0.035, grass, rng, taper, layer, profile.length-1, lean)
+      }
+    }
+    top -= step
+  }
+}
+
+// The lower edges that were below the B crop now taper into view.
+const wideProfiles = {
+  0: [1,1,.997,.992,.988,.976,.958,.932,.889,.817,.704,.558,.367,.219],
+  5: [1,.957,.867,.692,.466,.245],
+  7: [1,.931,.761,.439],
+}
+
+// Extend the high shelf under the fir's roots in the shallower wide view.
+const wideCorners = {
+  12: [[1010,241],[1329,284],[1480,254],[1231,204]],
+}
+
+export function terrain(scene, ground=originalGround) {
+  const rng = randomStream(553)
+  const flora = planting(scene,ground)
+  const wide = ground !== originalGround
+  for (const [index, [y, corners, step, original]] of terraces.entries()) {
+    const profile = wide ? wideProfiles[index] ?? original : original
+    const footprint = wide ? wideCorners[index] ?? corners : corners
+    terrace(scene,flora,rng,ground,index,{ y,corners:footprint,step,profile })
   }
 
   const slabs = limestone.map(color => surface('slab',color))
@@ -167,7 +193,8 @@ export function terrain(scene) {
     }
     return slab
   }
-  tile(ground(342,832,.018), .768, .152, .62, .552, 0)
+  if (wide) tile(ground(364,814,.018),1.035,.165,.872,.625,0)
+  else tile(ground(342,832,.018),.768,.152,.62,.552,0)
   tile(ground(644,780,.007), .482, .098, .41, -.64, 2)
   tile(ground(498,379,1.56), .604, .115, .432, -.455, 1)
   tile(ground(532,368,1.576), .662, .114, .466, -.455, 3)
