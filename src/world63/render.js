@@ -1,0 +1,155 @@
+import * as T from 'three'
+import { sky } from './sky.js'
+
+const vertexShader = `
+  varying vec2 coord;
+  void main() {
+    coord = uv;
+    gl_Position = vec4(position.xy, 0., 1.);
+  }
+`
+
+const common = `
+  varying vec2 coord;
+  uniform sampler2D depths;
+  uniform mat4 inverseProjection;
+  const vec2 pixel = 1. / vec2(1672.,941.);
+  vec3 positionAt(vec2 uv) {
+    vec4 q = inverseProjection * vec4(uv*2.-1., texture2D(depths, uv).r*2.-1., 1.);
+    return q.xyz/q.w;
+  }
+`
+
+// Reconstruct the normal using the nearer depth derivative on each axis.
+// Gather at two scales for the contact and the wider pool of indirect shade.
+const occlusion = common + `
+  void main() {
+    vec3 p = positionAt(coord);
+    if (p.z < -90.) { gl_FragColor = vec4(1.); return; }
+    vec3 a = positionAt(coord + vec2(pixel.x,0.)) - p;
+    vec3 b = p - positionAt(coord - vec2(pixel.x,0.));
+    vec3 c = positionAt(coord + vec2(0.,pixel.y)) - p;
+    vec3 d = p - positionAt(coord - vec2(0.,pixel.y));
+    vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a:b, abs(c.z) < abs(d.z) ? c:d));
+    float phase = 6.283 * fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584))));
+    vec2 dir = vec2(cos(phase),sin(phase));
+    float ao = 0.;
+    for (int i = 0; i < 40; ++i) {
+      dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
+      float radius = (float(i)+.6)/40.;
+      vec2 offset = dir*pixel*(2. + radius*radius*1170./-p.z);
+      vec3 delta = positionAt(coord + offset) - p;
+      float dist = length(delta);
+      ao += max(0., dot(n,delta)/max(.001,dist) - .075)*(1.-smoothstep(.05,.98,dist));
+    }
+    gl_FragColor = vec4(vec3(exp(-5.1*ao/40.)),1.);
+  }
+`
+
+const composite = common + `
+  uniform sampler2D frame, shade, sky;
+  uniform mat4 world;
+  uniform bool diorama;
+  // Keep the middle course in focus. The very close rim falls just outside
+  // the focal plane. The inspection views bypass the lens filter.
+  vec4 lens(vec2 uv, float distanceToEye) {
+    vec4 center = texture2D(frame,uv);
+    if (!diorama || distanceToEye>70.) return center;
+    float radius = 1.84*(1.-smoothstep(12.2,17.7,distanceToEye))
+      + .58*smoothstep(25.,34.,distanceToEye);
+    if (radius<.05) return center;
+    vec4 sum = center;
+    for (int i=0;i<12;i++) {
+      float t = float(i)+.5;
+      vec2 delta = pixel*vec2(cos(t*2.4),sin(t*2.4))*sqrt(t/12.)*radius;
+      sum += texture2D(frame,uv+delta);
+    }
+    return sum/13.;
+  }
+  vec3 clouds(vec2 uv) {
+    vec3 result = vec3(0.);
+    float weight = 0.;
+    for (int j=-3;j<=3;j++) for (int i=-3;i<=3;i++) {
+      vec2 p = vec2(float(i),float(j));
+      float w = exp(-dot(p,p)*.24);
+      result += texture2D(sky,uv+p*pixel*1.8).rgb*w;
+      weight += w;
+    }
+    return result/weight;
+  }
+  void main() {
+    vec3 p = positionAt(coord);
+    vec4 raw = lens(coord,-p.z);
+    vec3 air = clouds(coord);
+    float ao = 0., weights = 0.;
+    for (int j=-2;j<=2;j++) for (int i=-2;i<=2;i++) {
+      vec2 delta = vec2(float(i),float(j));
+      vec2 q = coord+pixel*delta;
+      float w = exp(-dot(delta,delta)*.32-abs(p.z-positionAt(q).z)*17.);
+      weights += w;
+      ao += texture2D(shade,q).r*w;
+    }
+    vec3 rgb = (raw.rgb / max(.01,raw.a)) * pow(ao/weights,1.45);
+    float lum = dot(rgb,vec3(.2126,.7152,.0722));
+    rgb = mix(vec3(lum),rgb,1.065);
+    rgb = max(rgb,vec3(0.));
+    // Soft light leaking from small, bright highlights.
+    vec3 glow = vec3(0.);
+    for (int i=0;i<24;i++) {
+      float t = float(i)+.5;
+      vec2 offset = vec2(cos(t*2.4),sin(t*2.4))*sqrt(t)*2.5*pixel;
+      vec3 sampleColor = texture2D(frame,coord+offset).rgb;
+      glow += max(vec3(0.),min(sampleColor,vec3(3.))-vec3(.83));
+    }
+    rgb += glow*(.24/24.);
+    // Gradual highlight shoulder keeps white flowers and metal glints bright.
+    vec3 excess = max(vec3(0.),rgb-.78);
+    rgb = min(vec3(.78),rgb) + .22*(1.-exp(-excess*4.55));
+    rgb = sRGBTransferOETF(vec4(rgb,1.)).rgb;
+    vec3 q = (world*vec4(p,1.)).xyz;
+    float mist = .062*smoothstep(19.,43.,-p.z) + .32*smoothstep(1.8,5.9,-q.y);
+    float shade = 1.-smoothstep(.035,.22,lum);
+    mist += .082*shade*smoothstep(15.,27.,-p.z) + .036*shade;
+    rgb += vec3(.001,.006,.011)*shade;
+    rgb = mix(rgb, vec3(.45,.68,.91),mist);
+    vec3 result = mix(air, rgb, raw.a);
+    gl_FragColor = vec4(result,1.);
+  }
+`
+
+export function render(renderer, scene, camera) {
+  const target = new T.WebGLRenderTarget(1672, 941, {
+    type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(1672, 941),
+  })
+  const shade = new T.WebGLRenderTarget(1672, 941, { depthBuffer: false })
+  renderer.info.autoReset = false
+  renderer.setClearColor(0, 0)
+  renderer.setRenderTarget(target)
+  renderer.render(scene, camera)
+  const quad = new T.PlaneGeometry(2, 2)
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  function pass(output, fragmentShader, uniforms = {}) {
+    const material = new T.ShaderMaterial({
+      vertexShader, fragmentShader, depthTest: false, depthWrite: false,
+      uniforms: {
+        depths: { value: target.depthTexture },
+        inverseProjection: { value: camera.projectionMatrixInverse },
+        ...uniforms,
+      },
+    })
+    renderer.setRenderTarget(output)
+    renderer.render(new T.Mesh(quad, material), flat)
+    material.dispose()
+  }
+  pass(shade, occlusion)
+  const backdrop = sky()
+  pass(null, composite, {
+    frame: { value: target.texture }, shade: { value: shade.texture },
+    sky: { value: backdrop }, world: { value: camera.matrixWorld },
+    diorama: { value: camera.position.z === 0 },
+  })
+  backdrop.dispose()
+  quad.dispose()
+  target.dispose()
+  shade.dispose()
+}
