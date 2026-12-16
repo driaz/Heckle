@@ -1,46 +1,90 @@
 import * as T from 'three'
 import { V, group, mesh, box, beam, rod, tau, ground, randomStream, paint } from './model.js'
-import { surface } from './surfaces.js'
+import { grain, surface } from './surfaces.js'
 
 const bark = surface('wood',0x814821)
 const post = surface('wood',0xc18745)
 const rail = surface('wood',0xae7336)
-const growth = new T.MeshStandardMaterial({ vertexColors: true, roughness:.46 })
+const growth = new T.MeshStandardMaterial({ vertexColors: true, roughness:.62 })
 growth.onBeforeCompile = program => {
-  program.fragmentShader = program.fragmentShader.replace('#include <opaque_fragment>', `
+  program.uniforms.grain = { value: grain }
+  program.vertexShader = 'varying vec3 sprig;\n' + program.vertexShader.replace(
+    '#include <begin_vertex>', '#include <begin_vertex>\n sprig = position;'
+  )
+  program.fragmentShader = 'uniform sampler2D grain; varying vec3 sprig;\n' +
+    program.fragmentShader.replace('#include <opaque_fragment>', `
+    // Sample across the broad face of each spray, including its sides.
     vec3 n = inverseTransformDirection(normal,viewMatrix);
+    vec3 axis = abs(n);
+    vec2 p = axis.y > max(axis.x,axis.z) ? sprig.xz :
+        (axis.x > axis.z ? sprig.zy : sprig.xy);
+    vec4 mottling = texture2D(grain,p*8./256.);
+    vec4 flecks = texture2D(grain,(p*36.+mottling.rg)/256.);
+    outgoingLight *= .84+.255*mottling.g+.077*flecks.a;
+    outgoingLight += vec3(.354,.211,.012)*smoothstep(.759,.932,.64*flecks.b+.36*mottling.b);
     vec3 view = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
     float glint = pow(max(0.,dot(n,normalize(view + normalize(vec3(.94,1.,-.47))))),135.);
-    outgoingLight += vec3(.4,.39,.16)*glint;
-    outgoingLight += diffuseColor.rgb*vec3(.06,.117,.334) + vec3(.001,.015,.018)*max(0.,-n.x);
+    outgoingLight += vec3(.136,.151,.080)*glint;
+    outgoingLight += diffuseColor.rgb*vec3(.174,.148,.45) + vec3(.001,.015,.018)*max(0.,-n.x);
     #include <opaque_fragment>
   `)
 }
 
-// A fluted trunk and four overlapping skirts. Each whorl has a curled
-// underside, broad lobes at the edge and smaller secondary tips.
-function whorl(parent, y, r, h, count, phase, color, top) {
-  const profile = [
-    [0,.04],[.59,.02],[.83,-.03],[.93,-.015],[.99,.033],[1,.093],
-    [.97,.169],[.89,.278],[.76,.421],[.61,.582],[.45,.759],[.31,.9],
-    [.2,.982],[.09,1.025],[0,1.03],
-  ]
-  const geo = new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)),count*12)
-  const pos = geo.attributes.position
-  const colors = []
+// Each whorl is a ring of separate, slightly overlapping boughs. The
+// cross sections flatten towards the end and curl under at the tip.
+const sprayProfile = [
+  // distance down, reach, half width, thickness
+  [0, 0, 0, 0], [.055, .103, .19, .035], [.3, .298, .449, .054],
+  [.56, .573, .754, .052], [.752, .818, .95, .054],
+  [.849, .911, 1, .058], [.914, .967, .946, .055],
+  [.957, .99, .844, .05], [.989, .987, .628, .038], [1.013, .967, 0, 0],
+]
+function whorl(parent, y, r, h, count, rng, color, top) {
+  const vertices = [], colors = [], triangles = []
   const base = new T.Color(color), tip = new T.Color(top)
-  for (let i = 0; i < pos.count; ++i) {
-    const a = Math.atan2(pos.getX(i), pos.getZ(i))
-    const t = pos.getY(i)
-    const lobe = (1-Math.cos(a*count+phase))*.5
-    const k = Math.pow(lobe,4) * (1-Math.min(1,Math.max(0,t)*1.35))
-    const radius = r * (1-.052*k+.024*Math.sin(a*3+phase))
-    const dy = (.076*k+.02*Math.sin(a*5+phase)) * (1-t)
-    pos.setXYZ(i,pos.getX(i)*radius, (t+dy)*h, pos.getZ(i)*radius)
-    const tint = base.clone().lerp(tip,Math.max(0,t)).multiplyScalar((1-.23*k)*(.97+.06*Math.cos(5*a+phase)))
-    colors.push(tint.r,tint.g,tint.b)
+  const phase = rng(0,tau)
+  function spray(angle, length, width, fall, shade, lift) {
+    const start = vertices.length/3
+    const sides = lift ? 7 : 11
+    const radial = V(Math.sin(angle),0,Math.cos(angle))
+    const across = V(radial.z,0,-radial.x)
+    const curve = rng(-.034,.034)
+    for (const [i,[t,reach,span,thickness]] of sprayProfile.entries()) {
+      const centre = radial.clone().multiplyScalar(length*reach + lift*t)
+      centre.y = h - fall*t
+      centre.addScaledVector(across,curve*r*t)
+      for (let j=0; j<sides; j++) {
+        const theta = tau*j/sides
+        const lateral = Math.cos(theta)*span
+        const arch = thickness*Math.sin(theta)
+        const curl = Math.max(0,t-.82)*lateral*lateral
+        const p = centre.clone().addScaledVector(across,lateral*width)
+        p.addScaledVector(radial,arch*length*.83 - .012*r*lateral*lateral)
+        p.y += arch*fall*.49 + .012*h*lateral*lateral + curl*h*.156
+        const tint = tip.clone().lerp(base,Math.min(1,t*.98))
+        tint.multiplyScalar(shade*(.924+.124*Math.sin(theta) + .044*lateral))
+        vertices.push(p.x,p.y,p.z)
+        colors.push(tint.r,tint.g,tint.b)
+        if (!i) continue
+        const a = start+(i-1)*sides+j, b = start+(i-1)*sides+(j+1)%sides
+        if (i>1) triangles.push(a,b,a+sides)
+        if (i<sprayProfile.length-1) triangles.push(b,b+sides,a+sides)
+      }
+    }
   }
+  const width = r*Math.sin(Math.PI/count)
+  for (let i=0;i<count;i++) {
+    const a = phase + tau*i/count
+    spray(a, r*rng(.949,.996), width*1.096, h*rng(.941,1.046),rng(.94,1.09),0)
+    if (r>.5) {
+      const t = rng(.568,.782)
+      spray(a+Math.PI/count, r*t, width*.64, h*t, rng(.891,1.087), .078*r)
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(triangles)
   geo.computeVertexNormals()
   mesh(parent,geo,growth,V(0,y,0))
 }
@@ -63,40 +107,52 @@ function fir(scene, position, scale, rng) {
     rod(g,V(.24*Math.cos(a),.34,.24*Math.sin(a)),V(.57*Math.cos(a),.02,.57*Math.sin(a)),.143,.053,bark,8)
   }
   const tiers = [
-    [1.01,.996,1.18,14,0x14752c,0x62a932],
-    [1.67,.805,1.05,13,0x248731,0x6db52b],
-    [2.23,.623,.901,12,0x37952b,0x7cbe25],
-    [2.72,.451,.64,10,0x55a329,0xa4d42a],
+    [1.01,1.015,1.18,15,0x1a792e,0x61aa30],
+    [1.67,.831,1.05,14,0x29962e,0x6db52b],
+    [2.23,.653,.901,13,0x489d28,0x82b823],
+    [2.72,.465,.67,10,0x5da527,0x9bc22d],
   ]
   for (const [y,r,h,n,base,tip] of tiers) {
-    whorl(g,y,r,h,n,rng(0,tau),base,tip)
-    if (r>.5) whorl(g,y+h*.305,r*.811,h*.61,n+4,rng(0,tau),base,tip)
+    whorl(g,y,r,h,n,rng,base,tip)
   }
 }
 
-const sphere = new T.SphereGeometry(1,15,10)
+const sphere = new T.SphereGeometry(1,12,8)
+// Shallow folded, pointed leaves sharing one mesh across all the shrubs.
+const leaflet = new T.SphereGeometry(1,5,3)
+const positions = leaflet.attributes.position
+for (let i=0;i<positions.count;i++) {
+  const x = positions.getX(i), y = positions.getY(i), z = positions.getZ(i)
+  positions.setXYZ(i,x*(.94-.33*y),y,z*.47 + .36*(1-Math.abs(x)) - .67*y*y)
+}
+leaflet.computeVertexNormals()
+const petal = new T.SphereGeometry(1,6,3)
 function oval(g, pos, x,y,z, mat) {
-  const o = mesh(g,sphere,mat,pos)
+  const o = mesh(g,x<.25 ? petal : sphere,mat,pos)
   o.scale.set(x,y,z)
   return o
 }
 function bush(scene, position, size, rng) {
   const shrub = group(scene,position)
   shrub.scale.setScalar(size)
-  const greens = [0x218230,0x349127,0x509f23,0x67b62b,0x6ba92c]
+  const greens = [0x1d792d,0x368e25,0x62a71e,0x77b51c,0x9cc638]
   const lobes = []
   function lobe(p,x,y,z,material) {
     lobes.push(oval(shrub,p,x,y,z,material))
   }
-  lobe(V(0,.53,0),.96,.714,.93,greens[0])
-  for (let i=0;i<8;i++) {
-    const a = i*tau/8
-    lobe(V(.58*Math.sin(a),rng(.43,.64),.58*Math.cos(a)),.45,.495,.465,greens[i%3])
+  // A loose ring of overlapping leafy clumps below an off-centre crown.
+  lobe(V(0,.56,0),.744,.57,.69,greens[0])
+  for (let i=0;i<7;i++) {
+    const a = (i+.37)*tau/7
+    const r = rng(.34,.49)
+    lobe(V(.622*Math.sin(a),rng(.353,.563),.61*Math.cos(a)),r,r*rng(.84,1.1),r,greens[i%3])
   }
-  lobe(V(-.08,1,0),.809,.65,.773,greens[3])
-  for (let i=0;i<78;i++) {
-    const a = i===0 ? -.165 : i===10 ? .683 : rng(0,tau)
-    const t = i===0 ? -.04 : i===10 ? .14 : rng(-.39,1.43)
+  lobe(V(-.277,1,-.197),.632,.593,.59,greens[2])
+  lobe(V(.335,.94,-.05),.545,.517,.553,greens[3])
+  lobe(V(-.112,.978,.32),.572,.506,.493,greens[2])
+  for (let i=0;i<68;i++) {
+    const a = i===0 ? -.165 : i===12 ? .687 : rng(0,tau)
+    const t = i===0 ? .136 : i===12 ? .52 : rng(-.39,1.43)
     // Find the outer skin of the cluster along this ray so the small
     // flowers and leaves sit on the bush even between unequal lobes.
     const center = V(0,.64,0)
@@ -112,14 +168,23 @@ function bush(scene, position, size, rng) {
     const pos = center.clone().addScaledVector(direction,reach-.018)
     const cluster = group(shrub,pos)
     cluster.quaternion.setFromUnitVectors(V(0,0,1),direction)
-    if (i%10===0) {
+    if (i%10===0 || i===12) {
       for (let k=0;k<5;k++) {
         const s = k*tau/5
-        oval(cluster,V(.081*Math.sin(s),.081*Math.cos(s),.031),.055,.078,.044,0xffda20).rotation.z = -s
+        oval(cluster,V(.093*Math.sin(s),.093*Math.cos(s),.045),.063,.092,.045,0xffda20).rotation.z = -s
       }
       oval(cluster,V(0,0,.073),.05,.05,.032,0xef9514)
     } else {
-      oval(cluster,V(0,0,0),.06,.107,.037,greens[i%5]).rotation.z = a
+      const span = rng(.07,.123)
+      const shade = Math.floor(T.MathUtils.clamp((t+.65)*1.6 + rng(-.6,1.94),0,4))
+      cluster.rotation.z += rng(-.66,.66)
+      for (let j=0;j<3;j++) {
+        const theta = (j-1)*1.08 + a
+        const o = mesh(cluster,leaflet,greens[(shade+j%2)%5],
+          V(-.81*span*Math.sin(theta),.81*span*Math.cos(theta),.028))
+        o.scale.set(span*.671,span*rng(.95,1.35),span*.74)
+        o.rotation.z = theta
+      }
     }
   }
 }
@@ -152,7 +217,7 @@ function fence(scene, points, height, scale) {
 
 export function garden(scene) {
   const rng = randomStream(437)
-  fir(scene,ground(206,630),1,rng)
+  fir(scene,ground(206,628),1,rng)
   fir(scene,ground(1129,248,2.48),.68,rng)
   fir(scene,ground(1500,309,1.94),.63,rng)
   bush(scene,ground(106,649),.53,rng)

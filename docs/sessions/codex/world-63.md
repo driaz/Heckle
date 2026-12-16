@@ -125,3 +125,44 @@ under AGENTS.md, are listed below. No firewall or sandbox denials occurred.
 - `git add -- src/world63/main.js src/world63/model.js src/world63/orbit.js src/world63/render.js docs/sessions/codex/world-63.md`
 - `git commit -m "Enable Three.js orbit controls while keeping World 63 captures fixed"`
 - `git push origin codex/world-63`
+
+## Image B, judge round one
+
+I agreed with the five differences in [the judge's report](../../judge/round-1.md).
+I gave the silhouettes more weight because the square notch on the centre
+island was visible even at small sizes. I kept some roundness in the
+shrubs and visible courses at the island tips, both present in Image B.
+
+The masonry now shares a taper between courses. Its upper faces catch
+warm light and the lower courses pick up blue from the sky. The lawns
+have broader colour patches, and the winding dirt has shallow pits,
+clusters of chipped stones and blades leaning over the edges. Separate
+overlapping pine sprays, folded shrub leaves and fans of grass break up
+the foliage. The stair flights have uneven joints, partial turf banks
+and weathered risers. The pine tips and the middle flight on the left
+still look more regular than in Image B. Some of the lower stone edges
+are also sharper, especially beneath the ramp landing.
+
+The original camera, controls, landmarks and backdrop are unchanged.
+Before editing, a new in-app capture matched `b-final.jpg` byte for byte.
+I inspected wide and close captures during the work, then compared two
+fresh wide captures with `cmp`. They matched. I saved the second as
+[`b-round1.jpg`](../../../shots/b-round1.jpg) at 1672 × 941. The other
+working frames stay untracked.
+
+Removing buried blocks, reducing subdivisions and batching the paving
+brought the scene to 488,269 triangles in 125 meshes. The saved frame
+submitted 976,542 triangles in 252 calls including shadows and the two
+full-screen passes. ESLint and `git diff --check` passed. Node checks
+covered repeatable geometry, finite attributes, valid indices, camera
+framing and simulated orbit, zoom, pan and reset in all three views.
+
+Outside-sandbox commands for this round each require separate approval
+under AGENTS.md. There were no firewall or sandbox denials. The capture
+page stopped reloading once, and reopening it restored captures.
+
+- `./tools/dev.sh` (Vite chose 5174 because 5173 was occupied, stopped with Ctrl-C)
+- `open 'http://localhost:5174/world-63.html?capture'` (twice, separately approved)
+- `git add -- .gitignore src/world63/batch.js src/world63/flora.js src/world63/garden.js src/world63/surfaces.js src/world63/terrain.js src/world63/trails.js docs/judge/round-1.md docs/sessions/codex/world-63.md shots/b-round1.jpg`
+- `git commit -m "Refine World 63 cliffs, trails, foliage and stairs for Image B round one"`
+- `git push origin codex/world-63`

@@ -21,15 +21,25 @@ const paths = [
 ]
 const lawn = surface('turf')
 export function meadow(scene, index, point, width, depth, y, flora) {
-  const path = (paths[index] || []).map(([u, v]) => ground(u, v, y))
-  const radius = [0.59, 0.51, 0.43, 0.39][index] || 0.41
+  const knots = (paths[index] || []).map(([u, v]) => ground(u, v, y))
+  const path = knots.length > 2 ? new T.CatmullRomCurve3(knots).getPoints(knots.length*4) : knots
+  const radius = [0.605, 0.51, 0.43, 0.39][index] || 0.41
   const sections = path.slice(1).map((end, i) => new T.Line3(path[i], end))
-  const nearPath = q => Math.min(10, ...sections.map(s => s.closestPointToPoint(q, true, new T.Vector3()).distanceTo(q))) - radius
-  flora.scatter(point, width*depth, nearPath, index)
-  const geo = new T.PlaneGeometry(1, 1, Math.ceil(width * 12), Math.ceil(depth * 12))
+  const nearest = new T.Vector3()
+  const nearPath = q => {
+    let d = 100
+    for (const section of sections) {
+      d = Math.min(d,section.closestPointToPoint(q,true,nearest).distanceToSquared(q))
+    }
+    return Math.sqrt(d)-radius
+  }
+  const geo = new T.PlaneGeometry(1, 1, Math.ceil(width * 8), Math.ceil(depth * 8))
   const pos = geo.attributes.position
   // A small grade avoids coplanar faces where the upper lawns overlap.
   const grade = {9:.015,10:.029,11:.041,15:.017,16:.017,20:.013}[index] || 0
+  const undulation = q => .009*Math.sin(q.x*6)*Math.cos(q.z*9) + .006*Math.cos(q.z*14+q.x*11)
+  const height = q => y + .043 + grade + undulation(q)
+  flora.scatter(point, width*depth, nearPath, index, height)
   const dist = []
   for (let i = 0; i < pos.count; ++i) {
     const u = pos.getX(i) * (1 - 0.16 / width) + 0.5
@@ -37,9 +47,8 @@ export function meadow(scene, index, point, width, depth, y, flora) {
     const q = point(u, v)
     const edge = Math.min(u*width,(1-u)*width,v*depth,(1-v)*depth)
     const fade = T.MathUtils.smoothstep(edge, .081, .214)
-    const undulation = .012*Math.sin(q.x*6)*Math.cos(q.z*9) + .008*Math.cos(q.z*14+q.x*11)
     dist.push(nearPath(q) + .83*(1 - T.MathUtils.smoothstep(edge,.08,.32)))
-    pos.setXYZ(i, q.x, y - .028 + (.071+grade)*fade + undulation, q.z)
+    pos.setXYZ(i, q.x, height(q) - (.071+grade)*(1-fade), q.z)
   }
   geo.setAttribute('trail', new T.Float32BufferAttribute(dist, 1))
   geo.computeVertexNormals()

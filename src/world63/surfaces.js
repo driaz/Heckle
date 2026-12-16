@@ -5,7 +5,7 @@ import { randomStream } from './model.js'
 // leaf litter and wood fibres. No file loads or generated texture assets.
 const rng = randomStream(189)
 const data = Uint8Array.from({ length: 256 * 256 * 4 }, () => rng(0, 256))
-const grain = new T.DataTexture(data, 256, 256)
+export const grain = new T.DataTexture(data, 256, 256)
 grain.wrapS = grain.wrapT = T.RepeatWrapping
 grain.magFilter = T.LinearFilter
 grain.minFilter = T.LinearMipmapLinearFilter
@@ -14,26 +14,40 @@ grain.needsUpdate = true
 
 const shader = {
   turf: `
-    float edge = vTrail + (coarse.g-0.5)*0.25 + (detail.g-0.5)*0.18 + (grit.g-0.5)*0.12;
-    float dirt = 1.0 - smoothstep(-0.052, 0.06, edge);
-    float moss = smoothstep(.57,.86,detail.b*.55+coarse.r*.45);
-    float tips = smoothstep(.63,.87,grit.b*.75+detail.g*.25);
-    vec3 base = mix(vec3(.092,.156,.002), vec3(.377,.452,.024),
-      smoothstep(0.07,0.94,0.56*coarse.r + 0.44*detail.b));
-    base *= 0.7 + 0.58*grit.g + 0.3*smoothstep(.76,.92,detail.a);
-    base += vec3(.13,.13,.007)*tips;
-    base *= 1.-.18*smoothstep(.61,.97,coarse.b);
-    base += vec3(.14,.108,.003)*moss;
-    dirt *= 1.-smoothstep(-.24,0.,edge)*tips*.94;
-    vec3 sand = mix(vec3(.46,.218,.054), vec3(.91,.62,.235), coarse.a*.62 + detail.g*.38);
-    diffuseColor.rgb = mix(base, sand * (.83+.33*grit.r), dirt);
-    diffuseColor.rgb *= 0.83 + 0.17*smoothstep(0.,.18,abs(edge));
-    bump = 0.29;
+    // Broad changes in turf colour with short, broken edges at the trail.
+    vec4 patchColor = noiseAt(st*1.38 + .32*coarse.gb);
+    float edge = vTrail + dot(vec3(coarse.g,detail.g,grit.g)-.5,vec3(.308,.262,.176));
+    float dirt = 1.-smoothstep(-.028,.024,edge);
+    float broad = smoothstep(.1,.92,.75*patchColor.r + .25*coarse.r);
+    vec3 base = mix(vec3(.179,.235,.018),vec3(.331,.412,.043),broad);
+    base *= .79 + .215*detail.b + .143*grit.r;
+    // Low blades catch light in short groups rather than uniform speckle.
+    vec2 bladeUV = mat2(.83,.56,-.56,.83)*st;
+    vec4 blade = noiseAt(bladeUV*vec2(26.,68.) + detail.bg*1.63);
+    float tips = smoothstep(.57,.92,blade.r*.77 + detail.g*.23);
+    float tuftMask = smoothstep(.27,.76,coarse.g*.7 + patchColor.g*.3);
+    base += vec3(.32,.266,.026)*tips*tuftMask;
+    base *= 1.-.175*tuftMask*smoothstep(.57,.93,blade.a);
+    base += vec3(.38,.302,.035)*smoothstep(.683,.832,grit.b*.64+detail.a*.36);
+    vec3 sand = mix(vec3(.413,.192,.039),vec3(.9,.571,.193),
+      .3*patchColor.a+.44*coarse.b+.26*detail.g);
+    sand *= .91+.17*grit.r;
+    // Small oval depressions with a dark inner wall and a lit, broken lip.
+    vec2 cell = st*vec2(7.7,10.3);
+    vec4 seed = noiseAt(floor(cell));
+    vec2 delta = (fract(cell)-.5) + (seed.rg-.5)*.42;
+    float radius = length(delta + .102*(grit.rg-.5));
+    float pit = (1.-smoothstep(.071,.27,radius))*smoothstep(.56,.77,seed.b);
+    sand *= 1.-pit*(.32+.29*smoothstep(-.08,.05,delta.x));
+    sand += vec3(.225,.157,.064)*pit*(1.-smoothstep(-.065,0.,delta.x));
+    diffuseColor.rgb = mix(base,sand,dirt);
+    diffuseColor.rgb *= .8+.2*smoothstep(.0,.104,abs(edge));
+    bump = mix(.133,.185,dirt);
   `,
   sod: `
-    diffuseColor.rgb *= (.60 + .62*detail.r + .24*grit.g) * (.65+.7*coarse.b);
-    diffuseColor.rgb += vec3(.25,.23,.04)*smoothstep(.74,.91, detail.g*.65+grit.b*.35);
-    bump = 0.35;
+    diffuseColor.rgb *= (.78 + .32*detail.r + .15*grit.g) * (.82+.36*coarse.b);
+    diffuseColor.rgb += vec3(.37,.32,.044)*smoothstep(.696,.873, detail.g*.65+grit.b*.35);
+    bump = 0.282;
   `,
   rock: `
     float strata = noiseAt(vec2(st.x*5.,p.y*24. + coarse.r*1.4)).r;
@@ -60,7 +74,11 @@ const shader = {
     diffuseColor.rgb *= 0.68 + 0.37*coarse.r + 0.22*detail.r + 0.08*grit.a;
     diffuseColor.rgb += vec3(.214,.187,.123)*smoothstep(.65,.85,detail.g*.7+grit.b*.3);
     diffuseColor.rgb *= 1.-.32*smoothstep(.71,.87,grit.a*.5+detail.a*.5);
-    bump = .115;
+    // Moss catches in damp, shaded pockets on the vertical risers.
+    float moss = (1.-smoothstep(.36,.81,axis.y))*smoothstep(.55,.79,
+      .61*coarse.g + .27*detail.g + .12*grit.b);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.235,.255,.048), .57*moss);
+    bump = .15;
   `,
   wood: `
     float along = (p.y+p.z);
@@ -74,18 +92,30 @@ const shader = {
   `,
 }
 
+// The height within each rock stack controls the cool skylight scattered
+// up from the cloud layer. The opposite, warm bounce faces the sun.
+const cliffLight = `
+  float lightSide = smoothstep(-.52, .85, n.x + .29*n.z);
+  float low = smoothstep(.32, 1.016, vSeam.w);
+  float skyFill = low * (1.-.51*lightSide);
+  outgoingLight *= vec3(1.03,1.095,1.013);
+  outgoingLight += diffuseColor.rgb * vec3(.307,.318,.127) * lightSide * (1.-.92*low);
+  outgoingLight += vec3(.018,.014,.009) * (1.-lightSide) * (1.-low);
+  outgoingLight = mix(outgoingLight, vec3(.143,.321,.531), .18*skyFill);
+`
+
 export function surface(type, color = 0xffffff) {
   const mat = new T.MeshStandardMaterial({
     color, vertexColors: type === 'sod' || type === 'rock', roughness: type === 'sod' ? .46 : .66,
   })
-  mat.userData.localGrain = type === 'wood' || type === 'slab'
+  mat.userData.localGrain = type === 'wood'
   mat.customProgramCacheKey = () => type
   mat.onBeforeCompile = program => {
     program.uniforms.grain = { value: grain }
     const trail = type === 'turf'
     const rock = type === 'rock'
     program.vertexShader = `varying vec3 vLocal;
-      ${rock ? 'attribute vec3 seam; varying vec3 vSeam;' : ''}
+      ${rock ? 'attribute vec4 seam; varying vec4 vSeam;' : ''}
       ${trail ? 'attribute float trail; varying float vTrail;' : ''}
     ` + program.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
@@ -95,7 +125,7 @@ export function surface(type, color = 0xffffff) {
     `)
     program.fragmentShader = `
       varying vec3 vLocal;
-      ${rock ? 'varying vec3 vSeam;' : ''}
+      ${rock ? 'varying vec4 vSeam;' : ''}
       ${trail ? 'varying float vTrail;' : ''}
       uniform sampler2D grain;
       vec4 noiseAt(vec2 st) { return texture2D(grain, (st + .5) / 256.); }
@@ -117,9 +147,11 @@ export function surface(type, color = 0xffffff) {
     `).replace('#include <opaque_fragment>', `
       ${trail ? 'outgoingLight = totalDiffuse + .15 * totalSpecular;' : ''}
       vec3 n = inverseTransformDirection(normal,viewMatrix);
+      ${rock ? cliffLight : ''}
+      ${type === 'slab' ? 'outgoingLight += diffuseColor.rgb * vec3(.19,.134,.055) * (1.-abs(n.y));' : ''}
       vec3 v = inverseTransformDirection(normalize(vViewPosition),viewMatrix);
       float spec = pow(max(0.,dot(n,normalize(v + normalize(vec3(.92,1.,-.48))))),64.);
-      outgoingLight += vec3(1.,.93,.65) * spec * (.37+.43*grit.a)
+      outgoingLight += vec3(1.,.93,.65) * spec * (.36+.45*grit.a)
           * ${trail ? '.044' : '1.'};
       #include <opaque_fragment>
     `)

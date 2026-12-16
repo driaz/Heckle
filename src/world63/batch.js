@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // The course is static. Bake world transforms into one geometry per material.
-// Keep wood and steps separate because their grain uses local coordinates.
+// Keep wood separate because its grain uses local coordinates.
 export function batchStatic(scene) {
   scene.updateMatrixWorld()
   const buckets = new Map()
