@@ -1,3 +1,4 @@
+import { disc, rectangle, runway } from './collision.js'
 import * as T from 'three'
 import { V, tau, box, group, mesh, rod, ground, paint } from './model.js'
 import { surface } from './surfaces.js'
@@ -57,6 +58,10 @@ function relief(parent, points, z, depth, mat, bevel) {
 }
 
 export function spring(scene, position, scale=1) {
+  for (const [radius, height] of [[.816,.15],[.718,.839]]) {
+    const top = position.clone().setY(position.y + height*scale)
+    scene.userData.surfaces?.push(disc(top, radius*scale, height*scale))
+  }
   const pad = group(scene, position)
   pad.scale.setScalar(scale)
   lathe(pad, [[0,.01],[.802,.01],[.816,.025],[.816,.133],[.8,.15],[.635,.15],[.62,.134],[.62,.053],[0,.053]], steel)
@@ -112,6 +117,9 @@ export function blocks(scene, position, scale=1) {
   for (let i=0; i<3; i++) {
     const g = group(row, V(i*.745,0,0))
     const s = .713
+    const center = g.position.clone().multiplyScalar(scale).applyEuler(row.rotation).add(position)
+    center.y += s*scale/2
+    scene.userData.surfaces?.push({ ...rectangle(center, s*scale, s*scale, row.rotation.y), depth: s*scale })
     g.scale.setScalar(s)
     box(g,V(0,0,0),1,1,1,orange,.077)
     for (let side=0; side<4; side++) {
@@ -126,6 +134,9 @@ export function blocks(scene, position, scale=1) {
 }
 
 export function flag(scene, position, scale=1) {
+  scene.userData.surfaces?.push(rectangle(position.clone().setY(position.y + .337*.87*scale),
+    .84*.89*scale, .65*.96*scale, -.38))
+  scene.userData.surfaces?.push(disc(position.clone().setY(position.y + 2.14*scale), .07*scale, 2.14*scale))
   const g = group(scene, position)
   g.scale.set(.89,.87,.96).multiplyScalar(scale)
   box(g,V(0,.167,0),.84,.34,.65,white,.065).rotation.y = -.38
@@ -145,6 +156,7 @@ export function flag(scene, position, scale=1) {
 }
 
 export function ramp(scene, bottom, top, count=8, width=1, marking=1) {
+  scene.userData.surfaces?.push(runway(bottom, top, 1.374*width))
   const dir = top.clone().sub(bottom)
   const len = dir.length()
   const g = group(scene, bottom)

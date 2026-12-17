@@ -1,3 +1,4 @@
+import { disc, rectangle } from './collision.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { group, mesh, rod, V, tau, randomStream } from './model.js'
@@ -259,6 +260,19 @@ function forecourt(g,rng) {
 export function castle(scene,court) {
   const rng = randomStream(207)
   const g = group(scene,deck(1458,212,court+.029))
+  const surfaces = scene.userData.surfaces
+  if (surfaces) {
+    const at = (x,y,z) => g.position.clone().add(V(x,y,z))
+    const solid = (p,w,d,height) => surfaces.push({ ...rectangle(p,w,d), depth: height })
+    solid(at(0,2.32,-.54),4.96,1.24,2.32)
+    solid(at(.303,2.804,-1.17),1.29,.92,2.804)
+    for (const x of [-2.699,2.842]) surfaces.push(disc(at(x,3.35,-.683),.96,3.35))
+    for (const side of [-1,1]) solid(at(-1.226+1.124*side,.71,2.257+.21*side),.54,.54,.71)
+    for (let j=0;j<7;j++) {
+      surfaces.push(rectangle(at(-.042-Math.max(0,j-1)*.206+(j%2 ? .082 : -.081),
+        .084+j*.001,.19+j*.385),2.2,.385))
+    }
+  }
   forecourt(g,rng)
   gate(g,rng)
   tower(g,-2.699,rng)

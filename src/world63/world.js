@@ -7,8 +7,9 @@ import { startPoint, panoramaCamera } from './panorama.js'
 import { cameraFor, ground } from './model.js'
 import { terrain } from './terrain.js'
 
-export function createWorld(view) {
+export function createWorld(view, surfaces) {
   const scene = new THREE.Scene()
+  scene.userData.surfaces = surfaces
   const wide = !['b','spring','summit'].includes(view)
   const camera = wide ? panoramaCamera(view) : cameraFor(view)
   const project = wide ? startPoint : ground
@@ -47,6 +48,7 @@ export function createWorld(view) {
   landmarks(scene,project)
   garden(scene,project)
   if (wide) course(scene)
+  delete scene.userData.surfaces
   batchStatic(scene,wide)
   return { scene, camera }
 }

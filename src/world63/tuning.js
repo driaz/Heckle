@@ -1,0 +1,36 @@
+// World units, seconds and radians. Keyboard runs by default.
+export const movement = {
+  runSpeed: 6.6,
+  walkSpeed: 2.45,
+  acceleration: 55,
+  braking: 80,
+  airAcceleration: 39,
+  airBraking: 32,
+  jumpSpeed: 9.6,
+  gravity: 27,
+  releaseSpeed: 4.6, // cap upward velocity on early release
+  ledgeGrace: .1,
+  jumpBuffer: .12,
+  stepHeight: .34,
+  footRadius: .105,
+  fallLimit: -5,
+  stickDeadZone: .16,
+  turnRate: 23,
+  animationBlend: .075,
+}
+
+export const camera = {
+  fieldOfView: 52,
+  distance: 4.85,
+  focusHeight: .76,
+  initialYaw: -.1,
+  initialPitch: .45,
+  minPitch: .06,
+  maxPitch: 1.23,
+  mouseSensitivity: .004,
+  stickSpeed: 2.85,
+  followRate: 17,
+  verticalRate: 9,
+  zoomOutRate: 6,
+  minimumDistance: 1.25,
+}
