@@ -1,5 +1,5 @@
 import { repeat } from './batch.js'
-import { bush, fir, railFence } from './garden.js'
+import { bush, fir, railFence, trunkCollider } from './garden.js'
 import { coin, blocks } from './landmarks.js'
 import { V, randomStream } from './model.js'
 import { deck } from './panorama.js'
@@ -7,7 +7,7 @@ import { deck } from './panorama.js'
 export function groves(scene, {plaza,walk,court,lookout}) {
   const pine = g => fir(g,V(0,0,0),1,randomStream(4702),true)
   const shrub = g => bush(g,V(0,0,0),1,randomStream(56))
-  repeat(scene,pine,[
+  const pines = [
     [deck(464,259,3.61),.32,.6],
     [deck(689,340,1.97),.524,2.5],
     [deck(967,436,plaza),.625,.5],
@@ -15,7 +15,9 @@ export function groves(scene, {plaza,walk,court,lookout}) {
     [deck(1366,453,plaza),.564,.04],
     [deck(1296,206,court),.69,.85],
     [deck(1624,192,court),.653,2.17],
-  ])
+  ]
+  repeat(scene,pine,pines)
+  for (const [position, scale] of pines) trunkCollider(scene,position,scale)
   repeat(scene,shrub,[
     [deck(532,366,1.97),.398,1.32],
     [deck(1100,443,plaza),.38,.54],

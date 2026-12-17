@@ -1,0 +1,58 @@
+import { movement, camera } from './tuning.js'
+
+function stick(pad, axis) {
+  const x = pad?.axes[axis] ?? 0, y = pad?.axes[axis+1] ?? 0
+  const length = Math.hypot(x,y)
+  const dead = movement.stickDeadZone
+  if (length <= dead) return [0,0]
+  const scale = (Math.min(1,length) - dead) / ((1-dead)*length)
+  return [x*scale, y*scale]
+}
+
+export function controls(canvas) {
+  const keys = new Set()
+  let pressed = false, button = false, dx = 0, dy = 0
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+    if (!e.repeat && e.code === 'Space') pressed = true
+    keys.add(e.code)
+  })
+  window.addEventListener('keyup', e => keys.delete(e.code))
+  window.addEventListener('blur', () => {
+    keys.clear()
+    pressed = button = false
+    dx = dy = 0
+  })
+  canvas.addEventListener('pointerdown', e => canvas.setPointerCapture(e.pointerId))
+  canvas.addEventListener('pointermove', e => {
+    if (!canvas.hasPointerCapture(e.pointerId)) return
+    dx += e.movementX
+    dy += e.movementY
+  })
+  canvas.addEventListener('contextmenu', e => e.preventDefault())
+  const down = (a,b) => Number(keys.has(a) || keys.has(b))
+
+  return function sample(view, dt) {
+    const pad = document.hasFocus() ? navigator.getGamepads?.().find(p => p?.mapping === 'standard') : null
+    const [right, forward] = stick(pad, 0)
+    const [yaw, pitch] = stick(pad, 2)
+    view.orbit(dx*camera.mouseSensitivity + yaw*camera.stickSpeed*dt,
+      dy*camera.mouseSensitivity + pitch*camera.stickSpeed*dt)
+    dx = dy = 0
+    const x = down('KeyD','ArrowRight') - down('KeyA','ArrowLeft') + right
+    const y = down('KeyW','ArrowUp') - down('KeyS','ArrowDown') - forward
+    const scale = (down('ShiftLeft','ShiftRight') ? movement.walkSpeed/movement.runSpeed : 1)
+      / Math.max(1, Math.hypot(x,y))
+    const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
+    const jump = !!pad?.buttons?.[0]?.pressed
+    const input = {
+      x: (x*c + y*s)*scale, z: (x*s - y*c)*scale,
+      map: keys.has('KeyM') || !!pad?.buttons?.[3]?.pressed,
+      pressed: pressed || (jump && !button), held: jump || keys.has('Space'),
+    }
+    pressed = false
+    button = jump
+    return input
+  }
+}

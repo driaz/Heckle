@@ -1,3 +1,4 @@
+import { footprint } from './collision.js'
 import * as T from 'three'
 import { ground as originalGround, mesh } from './model.js'
 import { surface } from './surfaces.js'
@@ -41,6 +42,8 @@ export function meadow(scene, index, point, width, depth, y, flora, ground=origi
   const pos = geo.attributes.position
   // A small grade avoids coplanar faces where the upper lawns overlap.
   const grade = {9:.015,10:.029,11:.041,15:.017,16:.017,20:.013}[index] || 0
+  scene.userData.surfaces?.push(footprint(
+    [point(0,0), point(0,1), point(1,1), point(1,0)], y + .043 + grade, index))
   const undulation = q => .009*Math.sin(q.x*6)*Math.cos(q.z*9) + .006*Math.cos(q.z*14+q.x*11)
   const height = q => y + .043 + grade + undulation(q)
   flora.scatter(point, width*depth, nearPath, index, height)

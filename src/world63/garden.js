@@ -1,3 +1,4 @@
+import { disc, runway } from './collision.js'
 import * as T from 'three'
 import { V, group, mesh, box, beam, rod, tau, ground as originalGround, randomStream, paint } from './model.js'
 import { grain, surface } from './surfaces.js'
@@ -98,7 +99,13 @@ function whorl(parent, y, r, h, count, rng, color, top, small) {
   mesh(parent,geo,growth,V(0,y,0))
 }
 
+export function trunkCollider(scene, position, scale) {
+  const top = position.clone().setY(position.y + 3.39*scale)
+  scene.userData.surfaces?.push(disc(top, .34*scale, 3.39*scale))
+}
+
 export function fir(scene, position, scale, rng, small=false) {
+  trunkCollider(scene,position,scale)
   const g = group(scene,position)
   g.scale.setScalar(scale)
   const trunk = new T.LatheGeometry([[.44,-.04],[.406,.12],[.348,.34],[.325,1],[.17,2.6]]
@@ -203,7 +210,10 @@ export function railFence(scene, bases, scale) {
   const toward = V(-forward.z,0,forward.x)
   const offset = (p, side, up, out) => p.clone().addScaledVector(forward,side*scale)
     .addScaledVector(toward,out*scale).add(V(0,up*scale,0))
+  const railTop = p => offset(p,0,.601,-.079)
+  scene.userData.surfaces?.push({ ...runway(railTop(bases[0]), railTop(bases.at(-1)), .14*scale), depth: .61*scale })
   for (const base of bases) {
+    scene.userData.surfaces?.push(disc(offset(base,0,.94,0), .15*scale, .94*scale))
     const g = group(scene,base)
     g.rotation.y = Math.atan2(toward.x,toward.z)
     g.scale.setScalar(scale)

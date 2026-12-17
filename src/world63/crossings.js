@@ -1,3 +1,4 @@
+import { rectangle, runway } from './collision.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { block } from './terrain.js'
@@ -29,8 +30,10 @@ function stairs(scene,from,to,count,width,rng) {
     const slab = (a,b,index) => {
       const center = pos.clone().addScaledVector(right,(a+b)*span/2)
       center.y += rng(-.012,.015)+.026
-      box(scene,center,span*(b-a),stride.y+.066,depth+rng(.052,.118),steps[index],.041)
-        .rotation.y = yaw+rng(-.024,.024)
+      const size = depth+rng(.052,.118), angle = yaw+rng(-.024,.024)
+      box(scene,center,span*(b-a),stride.y+.066,size,steps[index],.041).rotation.y = angle
+      scene.userData.surfaces?.push(rectangle(center.clone().setY(center.y + stride.y/2 + .033),
+        span*(b-a), size, angle))
     }
     const joint = rng(-.221,.152)
     if (i%3===1) slab(-.5,.5,2)
@@ -58,6 +61,7 @@ function bridge(scene,from,to,width,sag,rng) {
     p.y += .085+lift-4*drop*t*(1-t)
     return p
   }
+  scene.userData.surfaces?.push(runway(along(0,0,.0445), along(1,0,.0445), width, sag))
   const length = axis.length()
   const n = Math.max(8,Math.round(length/.204))
   for (let i=0;i<n;i++) {
@@ -106,6 +110,7 @@ export function crossings(scene, { plaza,lookout,turn,walk,court }) {
     [1184,495,plaza,.73,.606,.46],[990,586,0,-.59,.582,.453],
     [1279,307,walk,.62,.635,.436],[533,370,1.97,-.7,.462,.372],
   ]) {
+    scene.userData.surfaces?.push(rectangle(deck(x,y,h).setY(h+.091), w, d, yaw))
     box(scene,deck(x,y,h+.034),w,.114,d,steps[1],.041).rotation.y = yaw
   }
   ramp(scene,deck(1138,453,plaza+.056),deck(1175,380,lookout+.059),6,.874,1.099)
