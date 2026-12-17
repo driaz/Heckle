@@ -34,3 +34,9 @@ dist-ssr
 !/shots/b-round1.jpg
 !/shots/c-30min.jpg
 !/shots/c-final.jpg
+!/shots/char-turnaround.jpg
+!/shots/char-viewer.jpg
+
+# Rebuilt with tools/blender.sh
+/assets/character/
+/tools/character/__pycache__/
