@@ -13,10 +13,14 @@ const common = `
   varying vec2 coord;
   uniform sampler2D depths;
   uniform float zoom;
-  const int taps = PLAY ? 10 : 40;
+  const int taps = PLAY ? (BASELINE ? 10 : 20) : 40;
   uniform mat4 inverseProjection;
-  const vec2 pixel = 1. / vec2(1672.,941.);
+  uniform vec2 resolution;
+  #define pixel (1. / resolution)
   vec3 positionAt(vec2 uv) {
+    // Use the centre of the same texel that supplied the nearest depth.
+    // Otherwise a subpixel offset can look like a crease on a smooth face.
+    if (PLAY && !BASELINE) uv = (floor(uv*resolution) + .5)*pixel;
     vec4 q = inverseProjection * vec4(uv*2.-1., texture2D(depths, uv).r*2.-1., 1.);
     return q.xyz/q.w;
   }
@@ -39,7 +43,7 @@ const occlusion = common + `
     for (int i = 0; i < taps; ++i) {
       dir = mat2(-.73737,.67549,-.67549,-.73737)*dir;
       float radius = (float(i)+.6)/float(taps);
-      vec2 offset = dir*pixel*(2. + (PANORAMA ? radius*radius*24.*zoom : radius*radius*1170./-p.z));
+      vec2 offset = dir*pixel*(2. + (PANORAMA ? radius*radius*24.*zoom : radius*radius*1170.*(resolution.y/941.)/-p.z));
       vec3 delta = positionAt(coord + offset) - p;
       float dist = length(delta);
       ao += max(0., dot(n,delta)/max(.001,dist) - .075)*(1.-smoothstep(.05,.98,dist));
@@ -128,9 +132,12 @@ const composite = common + `
   }
 `
 
-export function createRenderer(renderer, scene, camera, play = false) {
+export function createRenderer(renderer, scene, camera, play = false, compareBaseline = false) {
+  // The old game settings are only available to the local A/B test.
+  const baseline = import.meta.env.DEV && play && compareBaseline
+  const resolution = new T.Vector2(1672, 941)
   const target = new T.WebGLRenderTarget(1672, 941, {
-    type: T.HalfFloatType, samples: play ? 0 : 4, depthTexture: new T.DepthTexture(1672, 941),
+    type: T.HalfFloatType, samples: baseline ? 0 : 4, depthTexture: new T.DepthTexture(1672, 941),
   })
   const shade = new T.WebGLRenderTarget(1672, 941, { depthBuffer: false })
   renderer.info.autoReset = false
@@ -142,9 +149,14 @@ export function createRenderer(renderer, scene, camera, play = false) {
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   function pass(fragmentShader, uniforms = {}) {
     const material = new T.ShaderMaterial({
-      defines: { PLAY: play ? 'true' : 'false', PANORAMA: camera.isOrthographicCamera ? 'true' : 'false' },
+      defines: {
+        PLAY: play ? 'true' : 'false',
+        BASELINE: baseline ? 'true' : 'false',
+        PANORAMA: camera.isOrthographicCamera ? 'true' : 'false',
+      },
       vertexShader, fragmentShader, depthTest: false, depthWrite: false,
       uniforms: {
+        resolution: { value: resolution },
         depths: { value: target.depthTexture },
         zoom: { value: camera.zoom },
         inverseProjection: { value: camera.projectionMatrixInverse },
@@ -184,7 +196,13 @@ export function createRenderer(renderer, scene, camera, play = false) {
   }
   function resize(width, height) {
     target.setSize(width, height)
-    shade.setSize(Math.ceil(width/2), Math.ceil(height/2))
+    if (baseline) {
+      shade.setSize(Math.ceil(width/2), Math.ceil(height/2))
+      return
+    }
+    // Match the depth and occlusion grids even at odd viewport sizes.
+    resolution.set(width, height)
+    shade.setSize(width, height)
   }
   return { draw, dispose, resize }
 }

@@ -14,7 +14,14 @@ export async function play(renderer, query) {
   const view = followCamera(surfaces)
   const { camera } = view
   const rusty = await addRusty(scene, surfaces)
-  const output = createRenderer(renderer, scene, camera, true)
+  if (import.meta.env.DEV && query.get('render-test') === 'compare') {
+    const { compare } = await import('./compare.js')
+    await compare({ renderer, scene, player, camera, rusty })
+    // Reset the test pose and clock before handing the page back to the player.
+    location.replace(location.pathname)
+    return
+  }
+  const output = createRenderer(renderer, scene, camera, true, query.get('quality') === 'baseline')
   view.update(player.position, 0, true)
   rusty.pose(player, 0)
   if (import.meta.env.DEV && query.has('review')) {
