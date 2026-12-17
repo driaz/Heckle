@@ -21,14 +21,21 @@ async function showCharacter() {
   const model = new URL('../../assets/character/main_char.glb', import.meta.url)
   const { scene: character } = await new GLTFLoader().loadAsync(model.href)
   const { scene, camera } = createWorld('b')
+  const renderer = new WebGLRenderer({ antialias: true })
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   character.traverse(part => {
-    if (part.isMesh) part.castShadow = part.receiveShadow = true
+    if (!part.isMesh) return
+    part.castShadow = part.receiveShadow = true
+    for (const map of [part.material.map, part.material.normalMap]) {
+      if (map) map.anisotropy = anisotropy
+    }
   })
   character.position.copy(ground(432, 845))
   character.position.y = .042
   character.rotation.y = -.58
   // Keep World 63's key, bounce and rim in the same relationship to the
-  // opening camera. The turf above the masonry casts the island shadows.
+  // opening camera. The lawn casts the island shadow, so omit the
+  // underlying sod and masonry from the viewer's shadow pass.
   const up = new Vector3(0, 1, 0)
   scene.traverse(part => {
     if (part.isDirectionalLight) {
@@ -41,7 +48,9 @@ async function showCharacter() {
         part.shadow.normalBias = .004
       }
     }
-    if (part.geometry?.attributes.seam) part.castShadow = false
+    if (part.isMesh && ['sod', 'rock'].includes(part.material.customProgramCacheKey())) {
+      part.castShadow = false
+    }
   })
   scene.add(character)
 
@@ -53,7 +62,6 @@ async function showCharacter() {
   camera.updateProjectionMatrix()
   camera.lookAt(focus)
 
-  const renderer = new WebGLRenderer({ antialias: true })
   renderer.setSize(1672, 941, false)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap

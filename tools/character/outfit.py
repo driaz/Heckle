@@ -1,45 +1,59 @@
 """Separate torso, brush, kerchief, limbs and leatherwork."""
-from math import sin, cos, pi
-from forms import Part, V, X, Y, Z, power
+from math import sin, cos, pi, exp
+from forms import Part, V, X, Y, Z, power, SCALE
 
 
 def body():
     torso = Part('Body')
-    torso.loft('bib', [(231,10,14),(237,34,36),(248,53,48),(266,64,56),
-                       (289,64,60),(316,59,56),(346,54,49),(372,53,45),
-                       (399,55,45),(414,47,41),(425,35,35),(450,32,32)], 32)
+    torso.loft('bib', [(228,12,17),(234,37,39),(245,55,52),(264,67,60),
+                       (289,69,63),(316,65,60),(346,58,53),(372,55,48),
+                       (399,57,47),(414,50,43),(425,38,37),(450,34,34)], 36, fringe=470)
     brush = Part('Brush')
-    # Tilt the successive sections from vertical at the root to horizontal.
-    # The brush is broadest just below its rounded, honey-coloured tip.
-    path = [(0,30,289,24),(-8,50,279,30),(-18,72,270,34),(-29,93,268,39),
-            (-40,113,271,43),(-52,131,279,46),(-64,146,293,50),(-76,159,311,54),
-            (-87,170,332,59),(-96,179,354,63),(-104,188,375,68),(-111,196,395,73),
-            (-118,204,415,76),(-124,211,433,77),(-130,218,449,73),
-            (-136,225,464,65),(-140,230,476,53),(-143,234,485,40),
-            (-146,238,491,23),(-147,240,494,3)]
-    brush.sweep('tail', path, 36, X)
+    # The sweep ends at the widest section. Beyond it the radius and
+    # centre describe a hemisphere, tangent to the sweep at its equator.
+    path = [(0,29,291,25),(-7,48,281,30),(-13,67,273,34),(-21,86,269,38),
+            (-30,105,269,42),(-40,122,273,45),(-51,137,281,49),(-62,150,294,52),
+            (-73,162,310,56),(-83,172,328,60),(-92,181,346,65),(-100,190,365,70),
+            (-107,198,383,74),(-113,206,400,78),(-118,214,415,81),
+            (-122,222,429,82)]
+    frames = []
+    for j, row in enumerate(path):
+        pos = V(row[:3])
+        tangent = (V(path[min(j+1,len(path)-1)][:3])-V(path[max(0,j-1)][:3])).normalized()
+        x = X.cross(tangent).normalized()
+        frames.append((pos,x,tangent.cross(x),row[3]))
+    centre,x,y,radius = frames[-1]
+    for k in range(1,10):
+        angle = (pi/2-.0006)*k/9
+        frames.append((centre+tangent*radius*sin(angle),x,y,radius*cos(angle)))
+    def section(a,j):
+        pos,x,y,r = frames[j]
+        t = j/(len(frames)-1)
+        lobe = 1 + (.012*sin(7*a+4*t)+.008*sin(13*a-3*t))*sin(pi*t)
+        return pos + r*lobe*(x*sin(a)-y*cos(a)) + Z*(r*.045*sin(2*a)*t)
+    brush.rings('tail',48,len(frames),section,fringe=2650)
     return [torso,brush]
 
 
 def kerchief():
     cloth = Part('Neckerchief')
     def drape(a,j):
-        v = j/12
+        v = j/18
         # A narrow, rounded point on the chest, drawn up taut at the knot.
         c = max(0,cos(a))
         bottom = 413 - 67*max(0,1-abs(a)/1.34)**1.23
-        top = 441 - 12*c + 3*sin(a*2)
-        r = 53+6*sin(pi*v) - 4*v + 2.3*sin(12*v+2*a)*sin(pi*v)
+        top = 441 - 15*c + 4*sin(a*2)
+        r = 55+5*sin(pi*v)-3*v + 3.2*sin(13*v+2*a)*sin(pi*v)
+        r += 5*exp(-((v-.89)/.082)**2) + 2.4*cos(18*v-3*a)*sin(pi*v)
         if j == 0:
             r -= 3
-        return (sin(a)*r, -cos(a)*(r+10*c*(1-v)+3*c), bottom*(1-v)+top*v)
-    cloth.rings('scarf', 56, 13, drape)
+        return (sin(a)*r, -cos(a)*(r+11*c*(1-v)+5*c), bottom*(1-v)+top*v)
+    cloth.rings('scarf', 64, 19, drape)
     cloth.oval('knot', (0,58,429),(18,17,16), 16, 8)
     cloth.oval('red', (0,61,429),(9,17,16.5), 14, 8)
     for side in [-1,1]:
-        cloth.sweep('red', [(side*10,62,428,8,6),(side*26,68,427,16,9),
-                            (side*44,74,426,18,11),(side*64,83,424,12,6),
-                            (side*84,90,425,1)], 12)
+        cloth.lock('red', [(side*8,61,427),(side*32,73,441),
+                           (side*57,78,414),(side*84,91,428)],17,10,fringe=0)
     cloth.sweep('rust', [(6,60,426,8),(18,73,408,14),(36,82,394,11),
                          (55,85,385,.8)], 10)
     return cloth
@@ -47,9 +61,10 @@ def kerchief():
 
 def arm(side, suffix):
     limb = Part('Arm.'+suffix,side)
-    limb.sweep('coat', [(37,1,409,15),(49,0,400,24),(65,0,385,24),
-                        (83,0,368,22),(101,0,351,23),(122,0,333,24),
-                        (142,0,316,23)], 20)
+    limb.sweep('coat', [(37,1,408,18),(46,1,402,25),(55,1,393,28),
+                        (69,2,380,28),(84,3,366,25.5),(98,2,353,27),
+                        (111,1,341,28.5),(124,0,330,28),(142,0,315,25)],
+               24, fringe=235)
     glove = Part('Glove.'+suffix,side)
     # Local z points down the arm. The palms turn in a little.
     along = V((.743,0,-.669))
@@ -57,45 +72,47 @@ def arm(side, suffix):
     across = up*.73+Y*.683
     normal = -up*.683+Y*.73
     axes = (up,Y,along)
-    wrist = V((133,0,324))
-    glove.loft('cuff', [(-18,25,25),(-17,30,30),(-14,32,32),(-11,32,32),
-                         (10,32,32),(13,32,32),(16,30,30),(17,24,24)], 24, wrist, axes)
+    wrist = V((132,0,326))
+    glove.loft('cuff', [(-20,27,27),(-19,33,33),(-16,36,36),(-12,36,36),
+                         (10,36,36),(14,36,36),(18,34,34),(19,28,28)], 24, wrist, axes)
     # The buckle faces up and out, visible both from the front and the side.
-    outside = up*.84-Y*.543
-    tangent = up*.543+Y*.84
-    for tile, offset, w, depth in [('leather',28,22,6),('gold',33,18,4),('gold',36,15,2)]:
+    outside = up*.68-Y*.733
+    tangent = up*.733+Y*.68
+    for tile, offset, w, depth in [('leather',31,24,7),('gold',37,20,4),('gold',40,16,2.5)]:
         glove.loft(tile, [(0,w-2,10),(1,w,12),(depth-1,w,12),(depth,w-2,10)],
                    16, wrist+outside*offset, (tangent,along,outside), .4)
     for s in [-1,1]:
-        glove.oval('brass', wrist+outside*38+tangent*(s*11), (2,2,2), 8, 4)
-    palm = V((164,0,293))
-    glove.oval('glove',palm,(40,23,39),20,10,(across,normal,along))
+        glove.oval('brass', wrist+outside*43+tangent*(s*13), (2,2,2), 8, 4)
+    palm = V((163,0,294))
+    glove.oval('glove',palm,(45,29,42),24,12,(across,normal,along))
     # Three softly curled fingers and a lower, opposed thumb.
     for i, (dx, dy, dz, length) in enumerate([
-        (20,18,-2,56),(5,0,-15,66),(-13,-17,-24,58)]):
+        (23,20,-1,56),(6,1,-14,65),(-14,-19,-22,58)]):
         root = palm + V((dx,dy,dz))
-        aim = V((.85-.18*i,.43-.29*i,-.64-.12*i)).normalized()
+        aim = V((.86-.205*i,.48-.34*i,-.63-.12*i)).normalized()
         def finger(t, radius):
             p = root + aim*(length*t) + V((-4*t*t,-5*t*t,-2*t*t))
             return (*p,radius)
         glove.sweep('glove', [finger(t,r) for t,r in [
-            (-.24,13),(.1,14.5),(.58,13),(.8,12.6),(.91,10),(.98,6),(1,1.5)]], 12)
-    glove.sweep('glove',[(151,-9,300,16),(141,-21,285,16),(137,-30,267,14),
-                         (135,-36,251,12.5),(134,-37,244,9),(133,-38,241,3)], 12)
+            (-.22,15),(.1,16.7),(.5,15.5),(.74,14.8),(.85,13.6),(.94,10),(.986,5.4),(1,1)]], 16)
+    glove.sweep('glove',[(152,-9,303,18),(139,-20,287,18.5),(130,-31,271,16.5),
+                         (127,-38,258,15),(126,-39,251,13),(126,-39,246,9),
+                         (126,-39,243,3)], 16)
     return [limb,glove]
 
 
 def leg(side,suffix):
     limb = Part('Leg.'+suffix,side)
-    limb.loft('coat',[(118,24,25,72),(143,29,30,69),(173,30,31,62),
-                      (201,31,33,54),(228,33,34,47),(253,34,35,42),
-                      (276,31,30,36),(292,21,21,32)],20)
+    limb.loft('coat',[(119,27,28,75),(140,32,33,72),(162,34,35,68),
+                      (180,35,37,63),(199,34,36,57),(217,36,38,51),
+                      (239,37,40,45),(256,36,38,41),(275,32,34,38),
+                      (293,21,21,33)],24,fringe=280)
     return limb
 
 
 def boot(side,suffix):
     boot = Part('Boot.'+suffix,side)
-    origin = V((75,0,0))
+    origin = V((79,0,0))
     x, y = V((.973,.231,0)), V((-.231,.973,0))
     axes = (x,y,Z)
 
@@ -150,6 +167,15 @@ def boot(side,suffix):
         tangent = Z.cross(n).normalized()
         for tile,h,r in [('brass',0,14),('gold',3,12),('gold',5,9)]:
             boot.oval(tile,p+n*h,(r,r,4),14,6,(tangent,n.cross(tangent),n))
+    # Scale around the ankle, keeping the soles on the ground. Give the
+    # forefoot extra width, with a higher curved toe spring at the front.
+    for i,(px,py,pz) in enumerate(boot.vertices):
+        local = V((px*side,py,pz))/SCALE-origin
+        u, v = x.dot(local), y.dot(local)
+        front = max(0,min(1,(-v-28)/80))
+        z = local.z*1.077 + 8*front**3
+        pos = origin+x*(u*(1.10+.065*front))+y*(v*1.10)+Z*z
+        boot.vertices[i] = (pos.x*side*SCALE,pos.y*SCALE,pos.z*SCALE)
     return boot
 
 

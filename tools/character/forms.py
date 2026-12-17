@@ -1,5 +1,5 @@
 """Closed ring surfaces. Units follow the turnaround, with the soles at z=0."""
-from math import cos, sin, pi, copysign
+from math import cos, sin, pi, copysign, sqrt
 from random import Random
 import bpy
 from mathutils import Vector as V
@@ -13,9 +13,10 @@ def power(t, exponent):
     return copysign(abs(t)**exponent, t)
 
 
-def materials(atlas):
+def materials(atlases):
+    colour, normals = atlases
     result = {}
-    for name, rough, metal in [('Satin', .78, 0), ('Glass', .24, 0), ('Hardware', .32, .52)]:
+    for name, rough, metal in [('Coat', .74, 0), ('Leather', .57, 0), ('Glass', .23, 0), ('Hardware', .32, .52)]:
         material = bpy.data.materials.new(name)
         material.use_nodes = True
         tree = material.node_tree
@@ -23,8 +24,14 @@ def materials(atlas):
         shader.inputs['Roughness'].default_value = rough
         shader.inputs['Metallic'].default_value = metal
         image = tree.nodes.new('ShaderNodeTexImage')
-        image.image = atlas
+        image.image = colour
         tree.links.new(image.outputs['Color'], shader.inputs['Base Color'])
+        if name in ('Coat','Leather'):
+            fibres = tree.nodes.new('ShaderNodeTexImage')
+            fibres.image = normals
+            normal = tree.nodes.new('ShaderNodeNormalMap')
+            tree.links.new(fibres.outputs['Color'], normal.inputs['Color'])
+            tree.links.new(normal.outputs['Normal'], shader.inputs['Normal'])
         result[name] = material
     return result
 
@@ -62,9 +69,17 @@ class Part:
         self.vertices, self.faces, self.coords = [], [], []
         self.slots, self.indices = [], []
         self.fur_normals = {}
+        self.rng = Random(self.name)
 
-    def rings(self, tile, sides, rows, sample, glass=False):
-        slot = 'Hardware' if tile in ('gold','brass') else 'Glass' if glass else 'Satin'
+    def rings(self, tile, sides, rows, sample, glass=False, fringe=0):
+        if tile in ('gold','brass'):
+            slot = 'Hardware'
+        elif glass or tile == 'nose':
+            slot = 'Glass'
+        elif self.name.startswith(('Boot.','Glove.')):
+            slot = 'Leather'
+        else:
+            slot = 'Coat'
         if slot not in self.slots:
             self.slots.append(slot)
         material = self.slots.index(slot)
@@ -93,53 +108,105 @@ class Part:
             ids = range(sides) if order > 0 else reversed(range(sides))
             face([(i,j) for i in ids])
 
-        # A short nap breaks up the silhouette where the coat is longest.
-        # Sample the underlying UVs so every tuft follows the painted bands.
-        if tile in ('tail', 'bib') or self.name.startswith(('Arm.', 'Leg.')):
-            self.nap(tile, sample, rows, material)
+        if fringe:
+            self.nap(tile, sample, rows, material, fringe)
 
-    def nap(self, tile, sample, rows, material):
-        rng = Random(self.name)
-        brush = tile == 'tail'
-        direction = -1 if tile == 'bib' or self.name.startswith('Leg.') else 1
-        count = 1100 if brush else 340 if tile == 'bib' else 110
+    def nap(self, tile, sample, rows, material, count):
+        """Three triangles per curved wisp. Follow the surface and its UVs."""
+        rng = self.rng
+        direction = -1 if tile in ('bib','face') or self.name.startswith('Leg.') else 1
+        def at(a,v):
+            row = min(rows-2, int(v*(rows-1)))
+            return V(sample(a,row)).lerp(V(sample(a,row+1)),v*(rows-1)-row)
         for _ in range(count):
-            a = rng.uniform(-pi+.12,pi-.12)
-            j = rng.randrange(1,rows-2)
-            f = rng.random()
-            def at(angle, t):
-                return V(sample(angle,j)).lerp(V(sample(angle,j+1)),t)
-            root = at(a,f)
-            along = (at(a,1)-at(a,0)).normalized()
-            across = (at(a+.01,f)-at(a-.01,f)).normalized()
+            a = rng.uniform(-pi+.045,pi-.045)
+            v = rng.uniform(.07,.93)
+            if tile == 'face' and abs(a) < 1.02:
+                # Leave the eyelids, muzzle and brow arches unobstructed.
+                a += 1.02 if a > 0 else -1.02
+            if tile == 'tail':
+                v = rng.uniform(.19,.975)
+                length = rng.uniform(8,17)*(1.25 if v>.72 else 1)
+            elif tile == 'ear':
+                length = rng.uniform(5,10)
+            elif tile in ('coat','ivory') and self.name.startswith(('Head','Expression')):
+                length = rng.uniform(6,13)
+                v = rng.uniform(.44,.982)
+            else:
+                length = rng.uniform(4,9)
+            root = at(a,v)
+            du = (at(a+.01,v)-at(a-.01,v))*50
+            dv = (at(a,v+.005)-at(a,v-.005))*100
+            across, along = du.normalized(), dv.normalized()
             normal = across.cross(along).normalized()
-            length = rng.uniform(8,15) if brush else rng.uniform(5,9)
-            half = rng.uniform(.17,.3)*length
-            tip = root+along*(length*direction)+normal*length*.21+across*rng.uniform(-2,2)
-            points = [root-across*half-normal*1.3, root+normal*.5,
-                      root+across*half-normal*1.3, tip]
+            cheek = tile == 'face' and .18<v<.47 and abs(a)<2.67
+            if cheek:
+                length = rng.uniform(7,15)
+            half = min(length*rng.uniform(.095,.21),du.length*.23)
+            if half < .18:
+                continue
+            advance = min(length/max(1,dv.length),.14)*direction
+            end = max(.001,min(.999,v+advance))
+            bend = across*rng.uniform(-.23,.23)*length
+            mid = at(a,v*.42+end*.58) + normal*(length*.115) + bend*.36
+            tip = at(a,end)+normal*(length*.22)+bend
+            tip += along*(length*direction-(end-v)*dv.length)*.66
+            if cheek:
+                # Brush away from the muzzle and toward the nape.
+                flow = across*(1 if a>0 else -1)-along*.25
+                across = flow.cross(normal).normalized()*direction
+                mid = root+flow*(length*.6)+normal*1.2
+                tip = root+flow*length+normal*3.5+along*rng.uniform(-2,2)
+            if tile == 'tail' and v > .71:
+                # Trailing guard hairs continue beyond the turn of the tip.
+                tip += V((-.44,.81,.38))*((v-.71)*length*1.5)
             base = len(self.vertices)
-            self.vertices.extend((p.x*SCALE*self.mirror,p.y*SCALE,p.z*SCALE) for p in points)
-            for k in range(4):
-                n = (normal+across*((k-1)*.12 if k < 3 else 0)).normalized()
-                self.fur_normals[base+k] = (self.mirror*n.x,n.y,n.z)
-            u, v = .5+a/(2*pi), (j+f)/(rows-1)
-            coords = [(u-.005,v),(u,v),(u+.005,v),(u,v+.024*direction)]
-            for tri in [(0,1,3),(1,2,3),(2,0,3),(2,1,0)]:
+            width = min(.006,half/(2*pi*max(1,du.length)))
+            u = .5+a/(2*pi)
+            rows_uv = [(root-normal*.92,v,1),(mid,v*.42+end*.58,.61),(tip,end,0)]
+            coords = []
+            for p,t,scale in rows_uv:
+                for k in ([-scale,scale] if scale else [0]):
+                    q = p+across*(k*half)
+                    self.vertices.append((q.x*SCALE*self.mirror,q.y*SCALE,q.z*SCALE))
+                    n = (normal+across*(k*.16)+along*(.14*direction*(1-scale))).normalized()
+                    self.fur_normals[len(self.vertices)-1] = (self.mirror*n.x,n.y,n.z)
+                    coords.append(uv(tile,u+k*width,t))
+            for tri in [(0,1,3),(0,3,2),(2,3,4)]:
                 if direction*self.mirror < 0:
                     tri = tri[::-1]
                 self.faces.append(tuple(base+k for k in tri))
                 self.indices.append(material)
                 for k in tri:
-                    self.coords.extend(uv(tile,*coords[k]))
+                    self.coords.extend(coords[k])
 
-    def loft(self, tile, rows, sides=20, origin=(0,0,0), axes=(X,Y,Z), exponent=1):
+    def lock(self, tile, controls, width, depth, fringe=64, steps=10):
+        """A bent lock with a full belly and a few shallow longitudinal ridges."""
+        p,q,r,s = map(V,controls)
+        phase = self.rng.uniform(0,2*pi)
+        frames = []
+        for j in range(steps+1):
+            t = j/steps
+            c = 1-t
+            point = p*c**3 + 3*q*t*c*c + 3*r*t*t*c + s*t**3
+            tangent = ((q-p)*c*c + 2*(r-q)*c*t + (s-r)*t*t).normalized()
+            x = Y.cross(tangent).normalized()
+            y = tangent.cross(x)
+            radius = (.53+.65*sin(pi*(t+.06)))*sqrt(max(.001,1-t**2))
+            frames.append((point,x*radius*width,y*radius*depth))
+        def surface(a,j):
+            point,x,y = frames[j]
+            lobe = 1+.043*cos(5*a+phase+j*.095)+.024*sin(8*a-phase)
+            return point + lobe*(x*sin(a)-y*cos(a))
+        self.rings(tile,16,steps+1,surface,fringe=fringe)
+
+    def loft(self, tile, rows, sides=20, origin=(0,0,0), axes=(X,Y,Z), exponent=1, fringe=0):
         """Each row contains height, half-width, depth and optional x/y offsets."""
         x, y, z = axes
         def point(a, j):
             h, w, d, dx, dy = (*rows[j], 0, 0)[:5]
             return V(origin) + z*h + x*(dx + w*power(sin(a),exponent)) + y*(dy-d*power(cos(a),exponent))
-        self.rings(tile, sides, len(rows), point)
+        self.rings(tile, sides, len(rows), point, fringe=fringe)
 
     def oval(self, tile, center, radii, sides=16, steps=9, axes=(X,Y,Z), glass=False):
         x, y, z = (a*r for a,r in zip(axes,radii))
@@ -148,7 +215,7 @@ class Part:
             return V(center) + cos(t)*(x*sin(a)-y*cos(a)) + z*sin(t)
         self.rings(tile, sides, steps+1, point, glass)
 
-    def sweep(self, tile, path, sides=10, guide=Y):
+    def sweep(self, tile, path, sides=10, guide=Y, fringe=0):
         """Sweep an elliptical profile along a curved spine with a fixed up guide."""
         points = [V(p[:3]) for p in path]
         frames = []
@@ -160,4 +227,4 @@ class Part:
         def point(a, j):
             p, x, y = frames[j]
             return p + x*sin(a) - y*cos(a)
-        self.rings(tile, sides, len(path), point)
+        self.rings(tile, sides, len(path), point, fringe=fringe)

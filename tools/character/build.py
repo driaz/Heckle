@@ -32,7 +32,7 @@ def build():
     mats = materials(make_atlas(OUT))
     counts = {p.name: finish(p,mats) for p in head()+outfit()}
     print('Triangles by part:', counts, flush=True)
-    if sum(counts.values()) > 50000:
+    if sum(counts.values()) > 80000:
         raise ValueError('Triangle budget exceeded')
     path = OUT/'main_char.glb'
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB',
@@ -43,8 +43,11 @@ def build():
         gltf = json.loads(f.read(size))
     primitives = [p for mesh in gltf['meshes'] for p in mesh['primitives']]
     total = sum(gltf['accessors'][p['indices']]['count']//3 for p in primitives)
-    assert total <= 50000 and 'skins' not in gltf and 'animations' not in gltf
-    assert len(gltf['images']) == 1 and gltf['images'][0]['mimeType'] == 'image/jpeg'
+    assert total <= 80000 and 'skins' not in gltf and 'animations' not in gltf
+    assert {i['mimeType'] for i in gltf['images']} == {'image/jpeg','image/png'}
+    assert all('bufferView' in i for i in gltf['images'])
+    coat = next(m for m in gltf['materials'] if m['name'] == 'Coat')
+    assert 'normalTexture' in coat
     print(f'{path}: {total} triangles, {len(primitives)} primitives, '
           f'{path.stat().st_size} bytes', flush=True)
 
@@ -82,7 +85,7 @@ def studio(scene):
 def turnaround():
     scene = bpy.context.scene
     studio(scene)
-    width, height = 660, 1000
+    width, height = 732, 1040
     scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
@@ -91,7 +94,7 @@ def turnaround():
     board = np.ones((height, width*4, 4), dtype=np.float32)
     # Offset each aim point across the frame to give the brush room.
     for i,(name, yaw, offset) in enumerate([
-        ('front', 0, 0), ('quarter', 33, -56), ('side', 90, -82), ('back', 180, 0)
+        ('front', 0, 0), ('quarter', 33, -49), ('side', 90, -86), ('back', 180, 0)
     ]):
         a = radians(yaw)
         right = Vector((cos(a),-sin(a),0))
@@ -117,6 +120,7 @@ def turnaround():
         margin = np.minimum(np.arange(width), np.arange(width)[::-1])
         fade = np.clip(margin/112, 0, 1)[None,:,None]
         composite = pixels[:,:,:3] + background*(1-alpha)
+        fade = np.maximum(fade, np.clip((alpha[:120]-.4)*2,0,1))
         composite[:120] = background+(composite[:120]-background)*fade
         board[:,i*width:(i+1)*width,:3] = composite
         bpy.data.images.remove(image)

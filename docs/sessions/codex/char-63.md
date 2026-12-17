@@ -119,3 +119,82 @@ Each invocation requires separate owner approval under AGENTS.md.
 
 No firewall or sandbox denials. No dependencies changed or production
 build ran. The pre-existing untracked dev script was left alone.
+
+## Second pass • comparison before edits
+
+I compared the first committed viewer and turnaround with both the action
+portrait and the A-pose sheet. Ranked by what I noticed most at full frame:
+
+1. The head silhouette has hard cuts. The crest ends in broad wedges, the
+   cheek locks form straight rows and the ear rims are thin and smooth.
+   The reference has a common flow from each broad mass into smaller hairs.
+2. The shoulder, hip and cuff heights roughly match the sheet. The straight
+   arms and calves, narrow palms and square toe boxes make the model feel
+   lighter and taller, especially in the viewer. Increase volume around
+   those landmarks and leave room between the legs.
+3. The coat loses depth in the viewer, especially in shadow. I checked the
+   original GLB. It contains the colour atlas and vertex normals, but no
+   tangent-space relief. The fur, leather and fabric share one roughness.
+4. The brush bends into a blunt end. From the rear its last stripe closes
+   around a pale circle. The portrait carries the hair over a rounded
+   turn and out to a loose edge. The side view also needs a gentler arc.
+5. The eyes bulge in profile, the smile is heavily drawn and the scarf
+   is stiff under the chin. The portrait has an open mouth, but the
+   turnaround sets the neutral expression for this static model.
+
+### Changes and checks
+
+Kept the A-pose, joint heights and viewer camera. I gave the upper arms,
+forearms and calves more taper, filled out the palms and fingers, and
+enlarged the boots around the ankle with a wider forefoot and a curved
+toe spring. The lids now follow shallower eyes. The nose has a tighter
+highlight, the mouth a lighter line, and the kerchief has deeper folds.
+I kept the neutral smile. The gloves and boots have their own material.
+
+I reviewed three fresh sets of four orthographic views and the matching
+viewer captures. The first pass showed a narrow ring around the end of
+the brush. Moving the band cleaned up the colour but extending the tip
+left a corner in profile. The final brush uses a hemispherical end with
+longer hairs sweeping over the turn. The front and three-quarter views
+show a fuller stance, curled crest and thicker ear rims. In profile the
+orange cheek ruff now grows out of one continuous surface, removing the
+seams between the original clumps. The back shows the change in direction
+of the coat at the nape. The tail still swings farther to one side than
+in the rear drawing. The cream cheek locks are more regular than in the
+portrait, and the individual hairs at the silhouette are coarser.
+
+The colour and relief share the same directional fibre fields. The GLB
+carries the normal map on the coat and leather. Three.js filters both
+maps anisotropically where available. Under the same world lights the
+belly, forearms and brush show more strand detail. The viewer's lawn
+continues to cast shadows. I omitted the underlying sod from that pass
+to keep the first frame within budget. No changes to the world, game,
+player or narrator modules.
+
+| Final measurement | Result |
+| --- | ---: |
+| GLB | 10,374,484 bytes |
+| Character | 76,280 triangles, 16 meshes, 23 primitives |
+| Colour | 2048 × 2048 JPEG, 870,254 bytes |
+| Tangent-space normals | 2048 × 2048 PNG, 6,831,228 bytes |
+| Viewer geometry including character | 564,549 triangles |
+| First frame with shadows and postprocessing | 978,278 submitted triangles, 258 calls |
+
+The same wrapper rebuilds all three ignored files. I checked the material
+bindings and verified both embedded images byte for byte against the
+generated files. The mesh has finite attributes, unit normals, valid UVs
+and indices, and no animation or skin. The selected frames are unchanged
+copies of the final [turnaround](../../../shots/char-turnaround.jpg)
+at 2928 × 1040 and [viewer](../../../shots/char-viewer.jpg) at 1672 × 941.
+ESLint and the Git whitespace check passed.
+
+### Second pass commands outside the sandbox
+
+- `./tools/blender.sh` three times, with four views per invocation
+- `./tools/dev.sh` on port 5174, stopped with Ctrl-C
+- `open 'http://localhost:5174/char-63.html?capture'` once. The dev page reloaded when the GLB changed.
+- `git add -- docs/sessions/codex/char-63.md shots/char-turnaround.jpg shots/char-viewer.jpg src/character/viewer.js tools/character`
+- `git commit -m "Soften the character silhouette and carry directional fur relief into the GLB"`
+- `git push origin codex/char-63`
+
+Each invocation requires separate approval. No firewall or sandbox denials.
