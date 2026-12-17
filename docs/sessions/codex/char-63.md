@@ -198,3 +198,85 @@ ESLint and the Git whitespace check passed.
 - `git push origin codex/char-63`
 
 Each invocation requires separate approval. No firewall or sandbox denials.
+
+## Rusty • Meshy rig repair
+
+Run `./tools/blender.sh rusty` to rebuild the ignored
+`assets/character/rusty.glb` directly from the animated GLB in `ref/meshy/`.
+The wrapper with no arguments still builds the static character. This
+repair targets the supplied skeleton, bind pose, mesh islands and four
+clips. It uses Blender 5.2.3 LTS and its bundled Python modules.
+
+Added six connected tail bones under the hips. A blend along the curved
+tail guide replaces arm, pinky and thigh influences. The brush follows
+hip motion with a delayed swing in each clip. The head and both eye
+shells now move together. Repainted the neck transition, scarf, gloves,
+wrist straps and boots. Finger curl comes from the proximal finger joints
+with reduced influence so the glove tips stay together. The distal
+finger tracks and their names remain, with less independent articulation.
+
+The first rear run review showed the trailing boot passing through the
+brush. Baked clearance corrections into the upper arm, thigh and running
+knee rotations, with more room for the hands during the idle stretch.
+Adjusted pelvis height using boot samples at quarter-frame intervals.
+These corrections change the limb poses and preserve the clip names,
+durations, key times and horizontal root motion. No runtime IK is needed.
+
+| Measured item | Result |
+| --- | --- |
+| Output | 16,554,768 bytes |
+| Skeleton | 56 original joints plus six tail joints, 39 with positive weights |
+| Geometry | 19,541 vertices, 29,804 triangles, one skinned draw |
+| Start island including shadow and post passes | 885,326 submitted triangles, 214 calls |
+| Embedded images | Three original 2048 × 2048 PNGs |
+| Clips | Running, Walking, Idle_03, Regular_Jump |
+
+### Motion review
+
+The viewer now opens the repaired file at the same scale. Keys 1–4 play
+idle, walk, run and jump. Space cycles through them. During verification
+I exercised all four keys and reviewed fresh island captures at multiple
+points in the run, jump and idle. The dev-only `/char-63.html?review` mode
+also loads the reference and saves two JPEGs with fresh server filenames
+in `shots/`. Each compares eight equally spaced samples excluding the
+duplicate endpoint, using the same locked camera and lighting for both rigs.
+
+- [Face from the front](../../../shots/rusty-run-face.jpg) shows the eyes,
+  smile and chin staying together through the arm swing.
+- [Tail base from behind](../../../shots/rusty-run-tail.jpg) shows the
+  narrow kink disappearing and the trailing boot clearing the tail.
+
+I sampled Three.js skinning at 30 Hz and compared edge lengths to their
+bind lengths, excluding edges shorter than .005 model units. Peak run
+stretch in the face above the jaw fell from 2.96× to 1.00×. In the tail
+behind the attachment it fell from 2.89× to 1.13×. In the adjoining
+pelvis patch it fell from 2.11× to 1.48×. The idle glove peak fell from
+2.99× to 1.50×. A separate 120 Hz intersection check found no crossings
+between the sampled tail and boots, gloves or head, between the gloves
+and head, or between boots. This is a sampled check of selected regions.
+The shoulder and hip folds still stretch in extreme poses. The jump
+looks down steeply and the idle stretch looks up. The hands can still
+overlap the sleeves during the cross-body gesture. At 240 Hz one running
+sample dipped .00013 model units below the floor. There is no terrain
+adaptation or foot locking.
+
+Checked the exported positions, normals, UVs, tangents, indices and
+three image buffers byte for byte against the input. All matched.
+Verified original joint names and inverse binds, normalized weights
+and rotation keys, clip times, and an unchanged `ref/` tree. ESLint,
+shell syntax and Git whitespace checks passed. No dependencies changed.
+
+### Rig repair commands outside the sandbox
+
+- `./tools/blender.sh rusty` three times. The first stopped before export
+  because Blender imported more than one mesh object. The second built
+  the initial repair and the third baked the clearance corrections.
+- `./tools/dev.sh` once on port 5174, stopped with Ctrl-C after review.
+- `open 'http://localhost:5174/char-63.html?review'` once. The dev server
+  reloaded the viewer as the build and review code changed.
+- `git add -f -- tools/blender.sh tools/character/rusty.py tools/character/rusty_weights.py src/character/viewer.js src/character/review.js shots/rusty-run-face.jpg shots/rusty-run-tail.jpg docs/sessions/codex/char-63.md`
+- `git commit -m "Repair Rusty’s skin and tail rig and compare the running cycle in Three.js"`
+- `git push origin codex/char-63`
+
+No firewall or sandbox denials. The pre-existing untracked dev script
+was left untouched.

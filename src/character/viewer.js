@@ -5,9 +5,9 @@ import { enableOrbit } from '../world63/orbit.js'
 import { createRenderer } from '../world63/render.js'
 import { createWorld } from '../world63/world.js'
 
-async function capture(renderer) {
+async function capture(renderer, canvas = renderer.domElement) {
   const { triangles, calls } = renderer.info.render
-  const body = await new Promise(resolve => renderer.domElement.toBlob(resolve, 'image/jpeg', .97))
+  const body = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .97))
   const response = await fetch('/__world63/capture', {
     method: 'POST',
     headers: { 'X-World-Stats': `${triangles} triangles, ${calls} calls` },
@@ -18,8 +18,15 @@ async function capture(renderer) {
 }
 
 async function showCharacter() {
-  const model = new URL('../../ref/meshy/Meshy_AI_Rusty_Trailtail_20261217_animate.glb', import.meta.url)
-  const { scene: rig, animations } = await new GLTFLoader().loadAsync(model.href)
+  const model = new URL('../../assets/character/rusty.glb', import.meta.url)
+  const fixed = await new GLTFLoader().loadAsync(model.href)
+  const { scene: rig, animations } = fixed
+  const renderer = new WebGLRenderer({ antialias: true })
+  if (import.meta.env.DEV && new URLSearchParams(location.search).has('review')) {
+    const { compareRun } = await import('./review.js')
+    await compareRun(renderer, fixed, canvas => capture(renderer, canvas))
+    rig.updateMatrixWorld(true)
+  }
 
   // Centre the stance on the hips. The tail offsets the bounding box considerably.
   const bounds = new Box3().setFromObject(rig, true)
@@ -39,7 +46,6 @@ async function showCharacter() {
     document.title = `Heckle · ${clips[index].getClip().name} · Space to switch`
   }
   const { scene, camera } = createWorld('b')
-  const renderer = new WebGLRenderer({ antialias: true })
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   character.traverse(part => {
     if (!part.isMesh) return
@@ -118,5 +124,5 @@ async function showCharacter() {
 
 showCharacter().catch(error => {
   console.error(error)
-  document.body.textContent = 'Could not load the animated character from ref/meshy/.'
+  document.body.textContent = 'Could not load Rusty. Run ./tools/blender.sh rusty to rebuild the character.'
 })
