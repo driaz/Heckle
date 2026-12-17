@@ -56,5 +56,5 @@ Report the triangle count and texture sizes at the end.
 
 ## Finish
 
-Branch: `codex/char-63`, created from `codex/world-63`. Commit and push
-before stopping.
+Branch: codex/char-63, created from main. Commit and push before
+stopping.
