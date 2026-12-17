@@ -1,4 +1,4 @@
-import { PCFShadowMap, Vector3, WebGLRenderer } from 'three'
+import { AnimationMixer, Box3, Group, PCFShadowMap, Vector3, WebGLRenderer } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ground } from '../world63/model.js'
 import { enableOrbit } from '../world63/orbit.js'
@@ -18,8 +18,26 @@ async function capture(renderer) {
 }
 
 async function showCharacter() {
-  const model = new URL('../../assets/character/main_char.glb', import.meta.url)
-  const { scene: character } = await new GLTFLoader().loadAsync(model.href)
+  const model = new URL('../../ref/meshy/Meshy_AI_Rusty_Trailtail_20261217_animate.glb', import.meta.url)
+  const { scene: rig, animations } = await new GLTFLoader().loadAsync(model.href)
+
+  // Centre the stance on the hips. The tail offsets the bounding box considerably.
+  const bounds = new Box3().setFromObject(rig, true)
+  const hips = rig.getObjectByName('mixamorigHips').getWorldPosition(new Vector3())
+  rig.position.set(-hips.x, -bounds.min.y, -hips.z)
+  const character = new Group()
+  character.scale.setScalar(1.8 / (bounds.max.y - bounds.min.y))
+  character.add(rig)
+  const mixer = new AnimationMixer(rig)
+  const clips = ['Idle_03', 'Walking', 'Running', 'Regular_Jump'].map(name =>
+    mixer.clipAction(animations.find(clip => clip.name === name)))
+  let current = 0
+  function play(index) {
+    clips[current].stop()
+    current = index
+    clips[index].reset().play()
+    document.title = `Heckle · ${clips[index].getClip().name} · Space to switch`
+  }
   const { scene, camera } = createWorld('b')
   const renderer = new WebGLRenderer({ antialias: true })
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -66,17 +84,39 @@ async function showCharacter() {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.domElement.setAttribute('aria-label',
-    'Character on the start island. Drag to orbit, scroll to zoom, double-click to reset.')
+    'Drag to orbit, scroll to zoom, double-click to reset. Space cycles clips. Keys 1–4 play idle, walk, run and jump.')
   document.body.replaceChildren(renderer.domElement)
   const { draw } = createRenderer(renderer, scene, camera)
-  draw()
+  function renderPose(delta) {
+    mixer.update(delta)
+    renderer.shadowMap.needsUpdate = true
+    draw()
+  }
+  play(2)
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('capture')) {
+    // Use the same point in the running stride on every capture.
+    renderPose(.12)
     await capture(renderer)
   }
-  enableOrbit(camera, renderer.domElement, 'b', draw)
+  // Animation already redraws every frame, including orbit changes.
+  enableOrbit(camera, renderer.domElement, 'b', () => {})
+  window.addEventListener('keydown', event => {
+    if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.code === 'Space') {
+      event.preventDefault()
+      play((current + 1) % clips.length)
+    } else if (/^[1-4]$/.test(event.key)) {
+      play(Number(event.key) - 1)
+    }
+  })
+  let previous
+  renderer.setAnimationLoop(time => {
+    renderPose(previous === undefined ? 0 : Math.min((time - previous) / 1000, .1))
+    previous = time
+  })
 }
 
 showCharacter().catch(error => {
   console.error(error)
-  document.body.textContent = 'Could not load the character. Rebuild the GLB with tools/blender.sh and reload.'
+  document.body.textContent = 'Could not load the animated character from ref/meshy/.'
 })
