@@ -9,6 +9,9 @@ and tell the owner.
 Section 2 is a set of defaults. The owner's session prompt can override any
 of them for that session.
 
+Revised Dec 24, 2026: pre-approved commands; Codex's built-in image
+generation allowed.
+
 ## 1. Security, egress, git (not overridable)
 
 ### Workspace
@@ -22,6 +25,10 @@ of them for that session.
 - No other shell network calls: no `curl`, `wget`, or scripts that fetch.
 - No third-party generation APIs (Meshy, Tripo, image or audio generators)
   until a later revision of this file allows one by name.
+- Codex's built-in image generation is allowed, and it is the only
+  generator allowed. Save what it makes inside this repo and list every
+  generated image in the session note. If it fails, report it. Do not try
+  another generator, host, or tool.
 - Do not add runtime requests to new external hosts (CDNs, fonts, analytics,
   remote textures or models). New assets ship from the repo.
 - If a request fails silently, the firewall blocked it on purpose. Do not
@@ -57,18 +64,42 @@ of them for that session.
   with the narrator off for all testing and captures.
 
 ### Commands that run outside the sandbox
-Each of these needs the owner's approval every time. Ask once, plainly, and
-wait.
-- Any git command that writes to `.git/`: `add`, `checkout`, `branch`,
-  `commit`, `fetch`, `pull`, `push`.
-- The dev server (`./tools/dev.sh`).
+The owner keeps a short list of pre-approved commands in Codex's own rules
+on the box. A command on that list runs without asking. Anything else that
+needs to leave the sandbox needs the owner's approval every time: ask once,
+plainly, and wait.
+
+Pre-approved, in exactly these forms:
+- `git add`, `git commit`, `git checkout`, `git branch`.
+- `git fetch origin` and `git pull origin <branch>`.
+- `git push origin <branch>` and `git push -u origin <branch>`, for your
+  own `codex/` branch only.
+- `./tools/dev.sh`.
+- `./tools/blender.sh`, which runs Blender headless on a script inside this
+  repo. Blender runs no other way.
+
+Still asks every time:
 - `open <dev-server-url>`.
-- Blender, and only through a single wrapper script at `tools/blender.sh`
-  that runs it headless on a script inside this repo. Create the wrapper in
-  its own commit if it does not exist.
+- `npm install` and any other package command.
+- Any other command outside the sandbox, and any command above written in
+  a different form.
+
+Rules about the list itself:
+- Use the exact forms above. Always name `origin` and the branch.
+- If a command is refused or asks for approval, do not rewrite it to get a
+  different answer, for example through `bash -c`, `git -C`, an alias, or a
+  script. Report it and wait.
+- Never ask the owner to "always allow" a command, and never propose a
+  rule. The owner changes the list by hand.
+- Never create or change anything under a `.codex/` folder, in this repo
+  or anywhere else.
+- Change `tools/blender.sh` only in a commit of its own, and name that
+  commit in the session note.
 
 ### Git
 - Never commit to or push `main`. Work on a branch named `codex/<topic>`.
+  GitHub rejects direct pushes to `main`; do not test it.
+- Never force push, and never delete a remote branch.
 - Commits are made as `driaz-ops`. Do not change git identity or signing
   config.
 - You cannot open pull requests. Push the branch; the owner opens the PR.
@@ -76,16 +107,16 @@ wait.
   nothing. Check it and say so.
 
 ### Dependencies
-- `npm install` from the existing lockfile is fine. Ask before adding,
-  upgrading, or removing any package.
+- `npm install` from the existing lockfile is fine, and it still asks the
+  owner each time. Ask before adding, upgrading, or removing any package.
 
 ## 2. Process defaults (a session prompt may override)
 
 ### Reference material
 - `ref/` holds the art references. Treat it as read-only.
-- `docs/blockfield/TECHNIQUES.md` and `docs/blockfield/assets/` record what
-  worked on the previous world build. Read them before building terrain,
-  turf, rock, or lighting.
+- `docs/blockfield/TECHNIQUES.md` and `docs/blockfield/assets/`, if
+  present, record what worked on the previous world build. Read them before
+  building terrain, turf, rock, or lighting.
 
 ### Captures
 - Judge your work from captures the game writes itself to `shots/`, read
@@ -112,4 +143,5 @@ wait.
 ### Session note
 - End every session by committing `docs/sessions/<branch>.md`: what you
   built, what is still off, triangle and draw-call counts, every command
-  approved outside the sandbox, and anything the firewall or sandbox denied.
+  you had to ask approval for, every command a rule refused, and anything
+  the firewall or sandbox denied.
