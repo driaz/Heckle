@@ -9,11 +9,11 @@ function stick(pad, axis) {
   return [x*scale, y*scale]
 }
 
-export function controls(canvas) {
+export function controls(canvas, reportPads) {
   const keys = new Set()
   let pressed = false, button = false, dx = 0, dy = 0
   window.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target?.matches?.('input, textarea, button')) return
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (!e.repeat && e.code === 'Space') pressed = true
     keys.add(e.code)
@@ -34,7 +34,19 @@ export function controls(canvas) {
   const down = (a,b) => Number(keys.has(a) || keys.has(b))
 
   return function sample(view, dt) {
-    const pad = document.hasFocus() ? navigator.getGamepads?.().find(p => p?.mapping === 'standard') : null
+    const focused = document.hasFocus()
+    let pads = [], status = ''
+    if (!focused) status = 'Click the game to focus'
+    else if (!navigator.getGamepads) status = 'Gamepad API unavailable'
+    else {
+      try {
+        pads = Array.from(navigator.getGamepads()).filter(p => p && p.connected !== false)
+      } catch (error) {
+        status = 'Gamepad access failed · ' + error.name
+      }
+    }
+    const pad = pads.find(p => p.mapping === 'standard')
+    reportPads?.(pads, pad, status)
     const [right, forward] = stick(pad, 0)
     const [yaw, pitch] = stick(pad, 2)
     view.orbit(dx*camera.mouseSensitivity + yaw*camera.stickSpeed*dt,

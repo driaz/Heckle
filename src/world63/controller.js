@@ -18,6 +18,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   const lawns = surfaces.filter(s => s.island !== null)
   let island = support.island
   let grace = 0, buffer = 0, finished = false
+  let usedDouble = false, flip = 0, flipDuration = 0
 
   function remember() {
     // A slab, bridge end or pad may be above the lawn. Floating crossings
@@ -25,7 +26,9 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     let lawn = support.island !== null ? support : null
     if (!lawn) {
       for (const s of lawns) {
-        if (inset(s, position) < 0) continue
+        // Bridge rails can catch a boot just outside the bank. Give the
+        // checkpoint the same foot overhang as a direct lawn landing.
+        if (inset(s, position) < -tune.footRadius) continue
         const h = s.height(position)
         if (h <= position.y && position.y - h < 1.3 && (!lawn || h > lawn.center.y)) lawn = s
       }
@@ -47,46 +50,67 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     }
   }
 
+  function advance(pos, speed, x, z, grounded) {
+    previous.copy(pos)
+    const moving = x || z
+    const rate = grounded ? (moving ? tune.acceleration : tune.braking)
+      : (moving ? tune.airAcceleration : tune.airBraking)
+    const dx = x*tune.runSpeed - speed.x, dz = z*tune.runSpeed - speed.z
+    const fraction = Math.min(1, rate*tick / Math.hypot(dx, dz))
+    speed.x += dx * fraction
+    speed.z += dz * fraction
+    pos.addScaledVector(speed, tick)
+    pos.y -= .5 * tune.gravity * tick**2
+    speed.y -= tune.gravity * tick
+
+    const climb = grounded ? tune.stepHeight : 0
+    slide(surfaces, previous, pos, speed, climb, tune.footRadius)
+    const floor = speed.y <= 0 && floorBelow(surfaces, pos, previous.y + climb, tune.footRadius, previous.y)
+    return floor && floor.height(pos) >= pos.y - climb ? floor : null
+  }
+
+  // Only probe on a fresh press during descent. A floor just ahead can
+  // catch a buffered jump, while a ledge behind us must never eat a rescue.
+  function landingSoon(x, z) {
+    if (velocity.y >= 0) return false
+    const pos = position.clone(), speed = velocity.clone()
+    for (let t = tick; t < tune.jumpBuffer; t += tick) {
+      if (advance(pos, speed, x, z, false)) return true
+    }
+    return false
+  }
+
   function step({ x = 0, z = 0, pressed = false, held = false }) {
-    previous.copy(position)
     if (pressed) buffer = tune.jumpBuffer
     if (support) grace = tune.ledgeGrace
-    if (buffer > 0 && grace > 0) {
+    if ((pressed || buffer > 0) && (support || grace > 0)) {
       buffer = grace = 0
       support = null
       velocity.y = tune.jumpSpeed
+    } else if (pressed && !usedDouble && !landingSoon(x, z)) {
+      buffer = 0
+      usedDouble = true
+      velocity.y = Math.sqrt(2*tune.gravity*tune.doubleJumpHeight)
+      flipDuration = Math.min(tune.flipTime, velocity.y/tune.gravity - tick)
     }
     buffer = Math.max(0, buffer - tick)
     grace = Math.max(0, grace - tick)
-
-    const moving = x || z
-    const rate = support ? (moving ? tune.acceleration : tune.braking)
-      : (moving ? tune.airAcceleration : tune.airBraking)
-    const dx = x*tune.runSpeed - velocity.x, dz = z*tune.runSpeed - velocity.z
-    const fraction = Math.min(1, rate*tick / Math.hypot(dx, dz))
-    velocity.x += dx * fraction
-    velocity.z += dz * fraction
-    if (!held) velocity.y = Math.min(velocity.y, tune.releaseSpeed)
-    position.addScaledVector(velocity, tick)
-    position.y -= .5 * tune.gravity * tick**2
-    velocity.y -= tune.gravity * tick
-
-    const climb = support ? tune.stepHeight : 0
-    slide(surfaces, previous, position, velocity, climb, tune.footRadius)
-    const floor = velocity.y <= 0 && floorBelow(surfaces, position, previous.y + climb, tune.footRadius)
-    if (floor && floor.height(position) >= position.y - climb) {
-      support = floor
-      position.y = floor.height(position)
+    if (!held && !usedDouble) velocity.y = Math.min(velocity.y, tune.releaseSpeed)
+    if (usedDouble) flip = Math.min(1, flip + tick/flipDuration)
+    support = advance(position, velocity, x, z, !!support)
+    if (support) {
+      usedDouble = false
+      flip = 0
+      position.y = support.height(position)
       velocity.y = 0
       remember()
-    } else {
-      support = null
     }
     if (position.y < tune.fallLimit) {
       emit('death', position)
       position.copy(checkpoint)
       velocity.set(0, 0, 0)
-      grace = buffer = 0
+      grace = buffer = flip = 0
+      usedDouble = false
       support = floorBelow(surfaces, checkpoint, checkpoint.y + .001, tune.footRadius)
       emit('respawn', position)
       return true
@@ -94,5 +118,10 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
-  return { position, velocity, step, get grounded() { return !!support }, get island() { return island } }
+  return {
+    position, velocity, step,
+    get grounded() { return !!support },
+    get island() { return island },
+    get flip() { return flip },
+  }
 }

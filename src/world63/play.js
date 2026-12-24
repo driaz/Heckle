@@ -5,11 +5,12 @@ import { createPlayer, tick } from './controller.js'
 import { followCamera } from './follow.js'
 import { addRusty } from './rusty.js'
 import { start, mapCamera } from './route.js'
+import { coinCounter } from './coins.js'
 
 export async function play(renderer, query) {
   const canvas = renderer.domElement
   const surfaces = []
-  const { scene } = createWorld(null, surfaces)
+  const { scene, coins } = createWorld(null, surfaces)
   const player = createPlayer(surfaces, start)
   const view = followCamera(surfaces)
   const { camera } = view
@@ -43,12 +44,20 @@ export async function play(renderer, query) {
   resize()
   const hint = document.createElement('div')
   hint.className = 'hint'
-  hint.textContent = 'Run  WASD / left stick    ·    Jump  Space / A    ·    Look  drag / right stick    ·    Map  hold M / Y'
+  hint.textContent = 'Run  WASD / left stick    ·    Jump  Space / A (again to flip)    ·    Look  drag / right stick    ·    Map  hold M / Y'
   document.body.append(hint)
+  const counter = coinCounter(coins)
+  const score = document.createElement('output')
+  score.className = 'coins'
+  score.setAttribute('aria-label', 'Coins collected')
+  score.textContent = '0 / ' + counter.total
+  document.body.append(score)
   const map = document.querySelector('.map')
   const marker = map.querySelector('span')
   const overhead = mapCamera()
-  const sample = controls(canvas)
+  const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
+  if (import.meta.env.DEV) (await import('./tune-panel.js')).tunePanel(view)
+  const sample = controls(canvas, reportPads)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
@@ -71,6 +80,10 @@ export async function play(renderer, query) {
     while (elapsed >= tick) {
       input.pressed = pending
       reset = player.step(input) || reset
+      if (counter.collect(player.position)) {
+        score.textContent = counter.count + ' / ' + counter.total
+        renderer.shadowMap.needsUpdate = true
+      }
       pending = false
       elapsed -= tick
     }

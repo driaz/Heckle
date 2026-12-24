@@ -51,6 +51,7 @@ export function repeat(scene, build, placements) {
     matrix.scale(new T.Vector3(scale,scale,scale))
     return matrix.setPosition(position)
   })
+  const batches = []
   prototype.traverse(part => {
     if (!part.isMesh) return
     const instances = new T.InstancedMesh(part.geometry,part.material,placements.length)
@@ -59,5 +60,7 @@ export function repeat(scene, build, placements) {
     })
     instances.castShadow = instances.receiveShadow = true
     scene.add(instances)
+    batches.push(instances)
   })
+  return batches
 }

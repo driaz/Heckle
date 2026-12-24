@@ -35,5 +35,10 @@ export function followCamera(surfaces) {
     camera.lookAt(focus)
   }
 
-  return { camera, orbit, update, get yaw() { return yaw } }
+  function resetOrbit() {
+    yaw = tune.initialYaw
+    pitch = tune.initialPitch
+  }
+
+  return { camera, orbit, update, resetOrbit, get yaw() { return yaw } }
 }

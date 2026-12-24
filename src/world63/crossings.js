@@ -1,4 +1,4 @@
-import { rectangle, runway } from './collision.js'
+import { disc, rectangle, runway } from './collision.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { block } from './terrain.js'
@@ -32,8 +32,10 @@ function stairs(scene,from,to,count,width,rng) {
       center.y += rng(-.012,.015)+.026
       const size = depth+rng(.052,.118), angle = yaw+rng(-.024,.024)
       box(scene,center,span*(b-a),stride.y+.066,size,steps[index],.041).rotation.y = angle
-      scene.userData.surfaces?.push(rectangle(center.clone().setY(center.y + stride.y/2 + .033),
-        span*(b-a), size, angle))
+      scene.userData.surfaces?.push({
+        ...rectangle(center.clone().setY(center.y + stride.y/2 + .033), span*(b-a), size, angle),
+        depth: 1.2 + stride.y, riser: stride.y,
+      })
     }
     const joint = rng(-.221,.152)
     if (i%3===1) slab(-.5,.5,2)
@@ -79,9 +81,14 @@ function bridge(scene,from,to,width,sag,rng) {
       const post = mesh(scene,new RoundedBoxGeometry(.146,.72,.151,1,.018),
         planks[1],along(t,side,.192))
       post.rotation.y = yaw
+      scene.userData.surfaces?.push(disc(along(t,side,.552),.1,.72,'bridge post'))
       for (const h of [.365,.412]) rod(scene,along(t,side,h),along(t,side,h+.04),.114,.114,rope,10)
     }
     const rail = t => along(t,side,.411,sag+.109)
+    scene.userData.surfaces?.push({
+      ...runway(along(0,side,.438),along(1,side,.438),.054,sag+.109),
+      depth: .51, barrier: 'rope',
+    })
     for (let i=1;i<n;i+=2) {
       const t = (i+.5)/n
       rod(scene,along(t,side,-.064),rail(t),.014,.014,cord,6)

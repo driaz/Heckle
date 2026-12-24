@@ -263,11 +263,23 @@ export function castle(scene,court) {
   const surfaces = scene.userData.surfaces
   if (surfaces) {
     const at = (x,y,z) => g.position.clone().add(V(x,y,z))
-    const solid = (p,w,d,height) => surfaces.push({ ...rectangle(p,w,d), depth: height })
+    const solid = (p,w,d,height,yaw=0) => surfaces.push({ ...rectangle(p,w,d,yaw), depth: height })
     solid(at(0,2.32,-.54),4.96,1.24,2.32)
     solid(at(.303,2.804,-1.17),1.29,.92,2.804)
-    for (const x of [-2.699,2.842]) surfaces.push(disc(at(x,3.35,-.683),.96,3.35))
-    for (const side of [-1,1]) solid(at(-1.226+1.124*side,.71,2.257+.21*side),.54,.54,.71)
+    surfaces.push(disc(at(.342,4.893,-1.17),.07,2.144,'flagpole'))
+    solid(at(.342,3.043,-1.17),.75,.63,.294,-.38)
+    for (const x of [-2.699,2.842]) {
+      surfaces.push(disc(at(x,3.35,-.683),.96,3.35,'tower'))
+      for (let i=0;i<8;i++) {
+        const a = (i+.093)*tau/8
+        solid(at(x+.897*Math.sin(a),3.639,-.683+.897*Math.cos(a)),.378,.303,.304,a)
+      }
+    }
+    for (const side of [-1,1]) {
+      solid(at(-1.226+1.124*side,.71,2.257+.21*side),.54,.54,.71,-.58)
+      solid(at(side*.73,.99,.055),.33,.4,.99)
+    }
+    for (let j=0;j<9;j+=2) solid(at((j-4)*.531,2.628,-.116),.442,.452,.325)
     for (let j=0;j<7;j++) {
       surfaces.push(rectangle(at(-.042-Math.max(0,j-1)*.206+(j%2 ? .082 : -.081),
         .084+j*.001,.19+j*.385),2.2,.385))
