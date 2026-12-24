@@ -1,5 +1,18 @@
 # Session 5 — World 63 controller feel
 
+## Final result · December 24, 2026
+
+The owner approved the feel after the second gamepad round. No slider changes
+were supplied, so the final [settings](../../../src/world63/tuning.js) are
+the ones tested in `b4299e3`. The first checkpoint, `2fa40c8`, added the
+gamepad readout and recorded the baseline. The second added solid obstacles,
+silent pickups, the double jump, live controls and both review sheets.
+
+The final checks passed with those settings. Rusty reached the fort using
+only single jumps, crossed all four bridges both ways and collected each of
+the 31 coins in individual contact tests. The shortcut check reproduced
+all 16 mapped examples. They remain open for the owner's decision.
+
 ## First playtest
 
 Started `codex/feel-63` from main at `76d3ecc`. Opened the standalone
@@ -91,7 +104,7 @@ Open **Tune Rusty** below the coin count in development. Changes apply while
 playing. Use **Show / hide changes to copy**, then copy the selected text
 before a reload. The panel uses the lil-gui module already shipped with Three.js.
 
-| Setting | Old | Round two |
+| Setting | Old | Final |
 | --- | ---: | ---: |
 | bodyRadius | Foot radius 0.105 used at trunks | 0.23 |
 | bodyHeight | 1.00 hardcoded | 1.14 |
@@ -99,13 +112,13 @@ before a reload. The panel uses the lil-gui module already shipped with Three.js
 | flipTime | — | 0.30 s |
 
 No existing speed, braking, steering, camera, first jump or forgiveness values
-changed. Those await the next physical playtest. All four baseline numbers
-still match. Pressing again at the first apex gives 1.420 units of lift,
+changed. The final run matched all four baseline measurements.
+Pressing again at the first apex gives 1.420 units of lift,
 3.127 total height, 7.700 units of level range and 1.167 s airborne.
 The [contact sheet](../../../shots/feel-doublejump.jpg) follows one
 actual run with air braking onto the first orange block.
 
-### Route check at round-two values
+### Route check at final values
 
 The [route map](../../../shots/feel-route.jpg) subtracts the uncovered width
 from each level range. Real height differences and braking are tested separately.
@@ -125,7 +138,9 @@ The complete single-jump route passed through the fort, death and respawn.
 The flag drop still passes all 33 release timings from 283 through 550 ms
 on the tested line. A late landing can touch the new end post or rope. The
 checkpoint now allows the same foot overhang on these as on the lawn. Staying
-on full stick still overshoots. The physical landing test is pending.
+on full stick still overshoots. The timing window measures the simulated
+approach. The owner approved the overall feel without reporting a separate
+success rate for this landing.
 
 ### Shortcut review
 
@@ -134,9 +149,8 @@ a held single jump missed from the same sampled takeoff. The check compares a
 standing start and a half-unit run-up, several second-press timings and a
 quarter second of stable footing. It also prints alternative pairs along the
 route and among the side islands. Different rim positions, delayed ledge
-jumps and arbitrary steering can change reachability. These are candidates
-for review, not proof that every possible single-jump approach fails.
-No shortcut was blocked.
+jumps and arbitrary steering can change reachability. The sampled runs
+cannot rule out other single-jump approaches. No shortcut was blocked.
 
 | Map | From → to | What it skips or opens | Recommendation |
 | --- | --- | --- | --- |
@@ -157,7 +171,7 @@ No shortcut was blocked.
 | O | Court → high coin island | Backtracking along the high walk | Keep |
 | P | Start lawn → low terrace | Early access to the lower branch | Keep |
 
-### Checks and permissions for round two
+### Final checks and permissions
 
 - `node tools/check-controller.js` checked jump timing, held input, buffered
   jumps, reversal, landing and respawn resets, the route and all 31 pickups
@@ -178,6 +192,10 @@ No shortcut was blocked.
   No builds or narrator sessions. The original game entry and its dependencies
   were left untouched and its paid default page was not opened.
 
-Next I would check stick release on the flag drop and right-stick tracking
-during the flip against the owner's playtest. Retest with the selected values
-before calling the tuning final.
+### What to tune next
+
+Keep the approved movement and camera settings. If players repeatedly
+overshoot the flag drop, test air braking first and compare the release
+window with the 33 successful timings above. The next design decision is
+whether to preserve the summit and bridge crossings by limiting B, E, F
+or I in a later layout session.
