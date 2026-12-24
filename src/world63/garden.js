@@ -101,7 +101,7 @@ function whorl(parent, y, r, h, count, rng, color, top, small) {
 
 export function trunkCollider(scene, position, scale) {
   const top = position.clone().setY(position.y + 3.39*scale)
-  scene.userData.surfaces?.push(disc(top, .34*scale, 3.39*scale))
+  scene.userData.surfaces?.push(disc(top, .405*scale, 3.39*scale, 'trunk'))
 }
 
 export function fir(scene, position, scale, rng, small=false) {
@@ -210,10 +210,13 @@ export function railFence(scene, bases, scale) {
   const toward = V(-forward.z,0,forward.x)
   const offset = (p, side, up, out) => p.clone().addScaledVector(forward,side*scale)
     .addScaledVector(toward,out*scale).add(V(0,up*scale,0))
-  const railTop = p => offset(p,0,.601,-.079)
-  scene.userData.surfaces?.push({ ...runway(railTop(bases[0]), railTop(bases.at(-1)), .14*scale), depth: .61*scale })
+  const railTop = (p,end) => offset(p,end,.601,-.079)
+  scene.userData.surfaces?.push({
+    ...runway(railTop(bases[0],-.39), railTop(bases.at(-1),.39), .14*scale),
+    depth: .61*scale, barrier: 'fence',
+  })
   for (const base of bases) {
-    scene.userData.surfaces?.push(disc(offset(base,0,.94,0), .15*scale, .94*scale))
+    scene.userData.surfaces?.push(disc(offset(base,0,.94,0), .15*scale, .94*scale, 'post'))
     const g = group(scene,base)
     g.rotation.y = Math.atan2(toward.x,toward.z)
     g.scale.setScalar(scale)

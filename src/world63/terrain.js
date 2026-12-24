@@ -184,10 +184,13 @@ export function terrain(scene, ground=originalGround) {
   }
 
   const slabs = limestone.map(color => surface('slab',color))
-  const tile = (pos, width, height, depth, yaw, shade) => {
+  const tile = (pos, width, height, depth, yaw, shade, riser = 0) => {
     const slab = box(scene, pos, width, height, depth, slabs[shade], 0.046)
     slab.rotation.y = yaw + rng(-0.033,0.033)
-    scene.userData.surfaces?.push(rectangle(pos.clone().setY(pos.y + height/2), width, depth, slab.rotation.y))
+    scene.userData.surfaces?.push({
+      ...rectangle(pos.clone().setY(pos.y + height/2), width, depth, slab.rotation.y),
+      depth: height + (riser ? 1.1 : 0), riser,
+    })
     const p = slab.geometry.attributes.position
     for (let i=0;i<p.count;i++) {
       const offset = Math.sin(p.getX(i)*18 + p.getY(i)*13 + p.getZ(i)*10)
@@ -214,7 +217,7 @@ export function terrain(scene, ground=originalGround) {
       const tread = (lo,hi,shade) => {
         const center = at((lo+hi)/2,rng(-.025,.025))
         center.y += rng(-.026,.008) + .021
-        tile(center,hi-lo,stride.y+.026,depth+rng(-.04,.042),yaw,shade)
+        tile(center,hi-lo,stride.y+.026,depth+rng(-.04,.042),yaw,shade,stride.y)
       }
       if (joint == null) tread(left,rightEnd,(i+1)%4)
       else {
@@ -238,7 +241,9 @@ export function terrain(scene, ground=originalGround) {
         }
         block(scene,point,[0,1,0,1],top-.29,.87,false,rng,.95,0,3)
         block(scene,point,[0,1,0,1],top,.326,true,rng,1,-1,3)
-        scene.userData.surfaces?.push(footprint([point(0,0), point(0,1), point(1,1), point(1,0)], top))
+        scene.userData.surfaces?.push({
+          ...footprint([point(0,0), point(0,1), point(1,1), point(1,0)], top), depth: 1.16,
+        })
         flora.bank(point,terraces.length+i*2+(side>0 ? 1 : 0))
       }
       if (west) bank(left,-1,west)

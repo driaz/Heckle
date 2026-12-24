@@ -19,6 +19,17 @@
         transition: opacity .5s 2s;
       }
       .hide { opacity: 0 }
+      .coins {
+        position: fixed; top: 12px; right: 12px; display: flex; align-items: center;
+        gap: .55em; padding: .4em .85em .4em .5em; border-radius: 2em;
+        background: #102940eb; color: #fff8dd; pointer-events: none;
+        font: 750 18px/1 system-ui; font-variant-numeric: tabular-nums;
+      }
+      .coins::before {
+        content: '?'; text-align: center; line-height: 1.2em; width: 1.2em;
+        border-radius: 50%; color: #925005; background: #ffce35;
+        border: 2px solid #fff298; box-shadow: inset 0 0 0 2px #ed9a12, 0 2px #a15b10;
+      }
       .map {
         position: fixed; z-index: 1; width: min(96vw, 96vh * 2176 / 1410);
         box-shadow: 0 0 0 100vmax #091f34bc; border-radius: 12px; overflow: hidden;

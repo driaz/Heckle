@@ -13,7 +13,13 @@ export async function addRusty(scene, surfaces) {
   // Leave headroom under the fort arch and space to turn on the small stones.
   actor.scale.setScalar(1.14 / (bounds.max.y - bounds.min.y))
   actor.rotation.y = Math.PI
-  actor.add(rig)
+  // Rotate just the model about its centre. Heading, feet, contact shadow
+  // and the camera's tracking target all stay in world space.
+  const pivot = new T.Group()
+  pivot.position.y = (bounds.max.y - bounds.min.y)/2
+  rig.position.y -= pivot.position.y
+  pivot.add(rig)
+  actor.add(pivot)
   rig.traverse(part => {
     if (part.isMesh) {
       part.receiveShadow = true
@@ -46,6 +52,7 @@ export async function addRusty(scene, surfaces) {
   function pose(player, dt) {
     const { velocity, position, grounded } = player
     actor.position.copy(position)
+    pivot.rotation.x = player.flip < 1 ? 2*Math.PI*T.MathUtils.smoothstep(player.flip,0,1) : 0
     const speed = Math.hypot(velocity.x, velocity.z)
     if (speed > .05) {
       const angle = Math.atan2(velocity.x, velocity.z) - actor.rotation.y

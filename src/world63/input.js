@@ -13,7 +13,7 @@ export function controls(canvas, reportPads) {
   const keys = new Set()
   let pressed = false, button = false, dx = 0, dy = 0
   window.addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target?.matches?.('input, textarea, button')) return
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
     if (!e.repeat && e.code === 'Space') pressed = true
     keys.add(e.code)

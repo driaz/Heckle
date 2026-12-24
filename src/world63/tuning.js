@@ -7,12 +7,16 @@ export const movement = {
   airAcceleration: 39,
   airBraking: 32,
   jumpSpeed: 9.6,
+  doubleJumpHeight: 1.42,
+  flipTime: .30, // seconds, limited to the second ascent
   gravity: 27,
   releaseSpeed: 4.6, // cap upward velocity on early release
   ledgeGrace: .1,
   jumpBuffer: .12,
   stepHeight: .34,
   footRadius: .105,
+  bodyRadius: .23,
+  bodyHeight: 1.14,
   fallLimit: -5,
   stickDeadZone: .16,
   turnRate: 23,

@@ -1,6 +1,6 @@
 import { repeat } from './batch.js'
 import { bush, fir, railFence, trunkCollider } from './garden.js'
-import { coin, blocks } from './landmarks.js'
+import { placeCoins, blocks } from './landmarks.js'
 import { V, randomStream } from './model.js'
 import { deck } from './panorama.js'
 
@@ -62,7 +62,7 @@ export function groves(scene, {plaza,walk,court,lookout}) {
   for (const x of [1177,1192,1206]) token(x,206+.005*(x-1192)**2,4.97,.2,-.846)
   token(1240,559,.848,.262,-.84)
   for (const x of [1347,1370,1392]) token(x,594+.14*(x-1369),.476,.296,-.87)
-  repeat(scene,g=>coin(g,V(0,0,0),1,0,true),coins)
+  placeCoins(scene,coins,true)
   blocks(scene,deck(965,289,3.52),.629)
 }
 

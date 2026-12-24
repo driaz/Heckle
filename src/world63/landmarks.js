@@ -1,4 +1,5 @@
 import { disc, rectangle, runway } from './collision.js'
+import { repeat } from './batch.js'
 import * as T from 'three'
 import { V, tau, box, group, mesh, rod, ground, paint } from './model.js'
 import { surface } from './surfaces.js'
@@ -89,10 +90,12 @@ export function spring(scene, position, scale=1) {
   emblem.position.y = .837
 }
 
-export function coin(scene, position, size, yaw, small=false) {
-  const token = group(scene, position)
-  token.scale.setScalar(size)
-  token.rotation.y = yaw
+export function placeCoins(scene, placements, small=false) {
+  const batches = repeat(scene, token => coin(token,small), placements)
+  scene.userData.coins.push({ batches, placements })
+}
+
+function coin(token, small) {
   const body = group(token, V(0,0,0))
   body.rotation.x = Math.PI/2
   lathe(body, [[0,-.21],[.92,-.21],[.982,-.176],[1,-.127],[1,.127],[.982,.176],
@@ -136,7 +139,7 @@ export function blocks(scene, position, scale=1) {
 export function flag(scene, position, scale=1) {
   scene.userData.surfaces?.push(rectangle(position.clone().setY(position.y + .337*.87*scale),
     .84*.89*scale, .65*.96*scale, -.38))
-  scene.userData.surfaces?.push(disc(position.clone().setY(position.y + 2.14*scale), .07*scale, 2.14*scale))
+  scene.userData.surfaces?.push(disc(position.clone().setY(position.y + 2.14*scale), .07*scale, 2.14*scale, 'flagpole'))
   const g = group(scene, position)
   g.scale.set(.89,.87,.96).multiplyScalar(scale)
   box(g,V(0,.167,0),.84,.34,.65,white,.065).rotation.y = -.38
@@ -156,7 +159,7 @@ export function flag(scene, position, scale=1) {
 }
 
 export function ramp(scene, bottom, top, count=8, width=1, marking=1) {
-  scene.userData.surfaces?.push(runway(bottom, top, 1.374*width))
+  scene.userData.surfaces?.push({ ...runway(bottom, top, 1.374*width), depth: .38 })
   const dir = top.clone().sub(bottom)
   const len = dir.length()
   const g = group(scene, bottom)
@@ -187,10 +190,13 @@ export function ramp(scene, bottom, top, count=8, width=1, marking=1) {
 export function landmarks(scene, project=ground) {
   const wide = project!==ground
   spring(scene,project(524,726),wide ? 1.3 : 1)
-  coin(scene,project(713,648,.42),wide ? .386 : .325,-.86)
-  coin(scene,project(913,430,1.33),.274,-.93)
-  coin(scene,project(1537,538,-1.24),.383,-.94)
-  for (let i=0; i<3; i++) coin(scene,project((wide ? 506 : 516)+i*54,(wide ? 142 : 168)+i*2.2,3.93),.409,-.974)
+  const coins = [
+    [project(713,648,.42),wide ? .386 : .325,-.86],
+    [project(913,430,1.33),.274,-.93],
+    [project(1537,538,-1.24),.383,-.94],
+  ]
+  for (let i=0; i<3; i++) coins.push([project((wide ? 506 : 516)+i*54,(wide ? 142 : 168)+i*2.2,3.93),.409,-.974])
+  placeCoins(scene,coins)
   blocks(scene,project(765,322,2.04),wide ? .956 : 1)
   ramp(scene,project(1254,483,.24),project(wide ? 1331 : 1350,282,2.577),8,wide ? 1.077 : 1,wide ? 1.19 : 1)
   flag(scene,project(1322,169,3.68),wide ? .905 : 1)
