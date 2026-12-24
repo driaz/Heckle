@@ -48,7 +48,8 @@ export async function play(renderer, query) {
   const map = document.querySelector('.map')
   const marker = map.querySelector('span')
   const overhead = mapCamera()
-  const sample = controls(canvas)
+  const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
+  const sample = controls(canvas, reportPads)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
