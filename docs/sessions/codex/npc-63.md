@@ -1,5 +1,26 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — two quiet toe taps
+
+Removed the arm fold. Rusty relaxes his gloves at his sides, leans onto
+the left leg, taps his right boot twice and glances ahead. The second tap
+is smaller. The 2.8 s gesture plays over the breathing and tail loop.
+It adds no audio, movement or collision changes. The first wait is five
+seconds and each repeat follows a fresh 8–15 s pause.
+
+Measured the skinned boots through the gesture. The right toe lifted
+about .044 and .036 world units. The heel and planted sole moved less
+than .003 world units. At 30, 60 and 120 fps the rig produced two taps
+per gesture, no idle footsteps and correct delays and movement resets.
+Controller, ESLint and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=toe-taps'`.
+I inspected the play and front views in `shots/b-1798179926039-42a98afa.jpg`
+and removed the temporary review hook. The close view submitted 606,359
+triangles and 33 calls. Scene totals remain 1,083,992 triangles and 118
+cached calls before culling, plus one call during coin sparkles. No new
+generated assets, command refusals, sandbox or firewall denials.
+
 ## December 25 — forward gaze and folded arms
 
 Rusty now looks along the path, with the head marker about 2 degrees

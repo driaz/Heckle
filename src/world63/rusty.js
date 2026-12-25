@@ -17,8 +17,9 @@ function standingIdle(clip) {
   // Look along the path. Soften the bent right elbow and let the gloves
   // hang in a loose curl instead of holding the stretch's opening pose.
   turnJoint(rest, 'Head', -.35)
-  turnJoint(rest, 'RightForeArm', -.46)
-  turnJoint(rest, 'RightHand', .42, 0, -.13)
+  turnJoint(rest, 'RightArm', -.13, 0, .1)
+  turnJoint(rest, 'RightForeArm', -.71)
+  turnJoint(rest, 'RightHand', .58, 0, -.13)
   turnJoint(rest, 'LeftForeArm', .12)
   turnJoint(rest, 'LeftHand', .06, 0, .1)
   for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
@@ -71,28 +72,41 @@ function standingIdle(clip) {
   return rest.resetDuration()
 }
 
-// Local joint quaternions for Rusty's lower left palm and upper right
-// glove. The two poses share the same breathing and tail tracks.
-function foldedArms(rest) {
-  const folded = rest.clone()
-  folded.name = 'FoldedArms'
-  const pose = {
-    LeftShoulder: [-.50331,-.52138,-.65097,.22601],
-    LeftArm: [.17012,-.82821,.36663,-.38821],
-    LeftForeArm: [.36792,.00896,.00354,.92981],
-    LeftHand: [-.46878,-.00443,.2245,-.8543],
-    RightShoulder: [.32165,-.59415,-.73617,-.03978],
-    RightArm: [.16055,.70051,-.23195,-.65552],
-    RightForeArm: [.47117,.22912,.1282,.84206],
-    RightHand: [-.08053,.11019,.62935,.76504],
+// Additive keys leave the breathing, glove movement and tail loop running.
+// The leg rotations are local XYZ offsets in radians, solved for this rig
+// with the left sole fixed and the right boot pivoting about its heel.
+function toeTap() {
+  const duration = 2.8
+  const times = Array.from({ length: 85 }, (_, i) => i/30)
+  const ease = T.MathUtils.smoothstep
+  const pulse = (t, start, peak, end) => ease(t, start, peak) - ease(t, peak, end)
+  const lean = times.map(t => ease(t, 0, .58) - ease(t, 1.78, 2.65))
+  const tap = times.map(t => pulse(t, .62, .86, 1.03) + .85*pulse(t, 1.16, 1.38, 1.53))
+  const glance = times.map(t => pulse(t, 1.4, 2.05, duration))
+  const tracks = [new T.VectorKeyframeTrack('mixamorigHips.position', times,
+    lean.flatMap(w => [.061*w, -.013*w, 0]))]
+
+  function turn(bone, weights, base, raised = base) {
+    const values = []
+    const start = new T.Quaternion().setFromEuler(new T.Euler(...base))
+    const end = new T.Quaternion().setFromEuler(new T.Euler(...raised))
+    for (const [i, weight] of weights.entries()) {
+      const target = start.clone().slerp(end, tap[i])
+      values.push(...new T.Quaternion().slerp(target, weight).toArray())
+    }
+    tracks.push(new T.QuaternionKeyframeTrack('mixamorig'+bone+'.quaternion', times, values))
   }
-  for (const [bone, values] of Object.entries(pose)) {
-    const name = 'mixamorig' + bone + '.quaternion'
-    const index = folded.tracks.findIndex(track => track.name === name)
-    const rotation = new T.Quaternion(...values).normalize()
-    folded.tracks[index] = new T.QuaternionKeyframeTrack(name, [0], rotation.toArray())
-  }
-  return folded
+  turn('LeftUpLeg', lean, [-.1565,-.0061,.0783])
+  turn('LeftLeg', lean, [.3014,-.0471,.0719])
+  turn('LeftFoot', lean, [-.1283,.0932,-.1182])
+  turn('RightUpLeg', lean, [-.0272,-.0013,.0939], [-.1488,-.0102,.1369])
+  turn('RightLeg', lean, [-.065,-.0275,.0171], [.2974,-.0518,-.0334])
+  turn('RightFoot', lean, [.0849,.0734,-.0962], [-.303,.0409,.0503])
+  turn('Spine1', lean, [0, .025, -.048])
+  turn('LeftArm', lean, [.08, 0, .045])
+  turn('RightArm', lean, [-.08, 0, -.09])
+  turn('Head', glance, [-.075, .13, .02])
+  return new T.AnimationClip('ToeTap', duration, tracks, T.AdditiveAnimationBlendMode)
 }
 
 export async function addRusty(scene, surfaces) {
@@ -127,24 +141,30 @@ export async function addRusty(scene, surfaces) {
   jump.paused = true
   const clip = animations.find(a => a.name === 'Idle_03')
   const rest = mixer.clipAction(standingIdle(clip)).play()
-  const fold = mixer.clipAction(foldedArms(rest.getClip())).setEffectiveWeight(0).play()
+  const tap = mixer.clipAction(toeTap()).setEffectiveWeight(0).play()
+  tap.paused = true
 
   function blend(action, weight, dt) {
     action.weight = T.MathUtils.damp(action.weight, weight, 1/tune.animationBlend, dt)
   }
 
-  // Keep the original idle schedule. Ease the arms in and back out while
-  // both standing loops run in sync, even when one has zero weight.
+  // A movement interrupt fades the current pose out and resets the wait.
   const firstDelay = 5
-  let foldTime = -firstDelay
-  function foldWeight(still, dt) {
+  let tapTime = -firstDelay
+  function updateTap(still, dt) {
     if (!still) {
-      foldTime = -firstDelay
-      return 0
+      tapTime = -firstDelay
+      blend(tap, 0, dt)
+      return
     }
-    foldTime += dt
-    if (foldTime >= clip.duration) foldTime -= clip.duration + T.MathUtils.randFloat(8, 15)
-    return T.MathUtils.smoothstep(Math.min(foldTime, clip.duration-foldTime), 0, .8)
+    tapTime += dt
+    const duration = tap.getClip().duration
+    if (tapTime >= duration) {
+      tap.time = 0
+      tapTime -= duration + T.MathUtils.randFloat(8, 15)
+    }
+    if (tapTime >= 0) tap.time = tapTime
+    blend(tap, tapTime >= 0 ? 1 : 0, dt)
   }
 
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
@@ -173,9 +193,8 @@ export async function addRusty(scene, surfaces) {
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    const folded = foldWeight(grounded && speed === 0, dt)
-    blend(rest, grounded ? 1-moving-folded : 0, dt)
-    blend(fold, folded, dt)
+    updateTap(grounded && speed === 0, dt)
+    blend(rest, grounded ? 1-moving : 0, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)
     blend(jump, grounded ? 0 : 1, dt)
