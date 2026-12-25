@@ -1,5 +1,23 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — stronger standing breath
+
+Increased the chest and shoulder offsets by 50% on all axes. The breath
+still takes 3.6 seconds. At the 1672 × 941 play camera the left shoulder
+now moves about 2.7 pixels, up from 1.8. The motion remains subtle in the
+rear view. No extra gesture or tail motion in this pass.
+
+The rig checks confirmed a smooth loop and planted hips and feet before
+and after a stretch. At 30, 60 and 120 fps the five-second delay, random
+8–15 s waits and movement resets still passed. Controller, ESLint and
+whitespace checks passed. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=standing'`.
+I inspected `shots/b-1798178936636-294369aa.jpg` and removed the temporary
+review hook. The normal play view submitted 1,005,870 triangles and 83
+calls. Scene totals remain 1,083,992 triangles and 118 cached calls before
+culling, with one extra call during a coin burst. No generated assets,
+command refusals, sandbox or firewall denials.
+
 ## December 25 — breathing between stretches
 
 Rusty's relaxed pose now loops through a 3.6 s breath. His upper spine

@@ -15,9 +15,9 @@ function breathingPose(clip) {
     rest.tracks[index] = new T.VectorKeyframeTrack(name, [0, peak, cycle],
       [x,y,z, x+dx,y+dy,z+dz, x,y,z], T.InterpolateSmooth)
   }
-  lift('Spine2', 1.5, 0, .012, .004)
-  lift('LeftShoulder', 1.65, .002, .003, 0)
-  lift('RightShoulder', 1.65, -.002, .003, 0)
+  lift('Spine2', 1.5, 0, .018, .006)
+  lift('LeftShoulder', 1.65, .003, .0045, 0)
+  lift('RightShoulder', 1.65, -.003, .0045, 0)
   return rest.resetDuration()
 }
 
