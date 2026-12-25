@@ -1,5 +1,19 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — Tiny’s higher warning growl
+
+Daniel heard a squeak in the bark. Replaced the upward pitch sweep with
+a 340 ms higher, steadier growl with an irregular low flutter. Kept the
+alert gain, trigger, running sounds and chase timing. The local Web Audio
+preview is `assets/audio/sfx/preview-tiny-growl.wav`.
+
+Verified finite samples and a silent endpoint at 44.1, 48 and 96 kHz.
+The preview after the alert matches the prior patter byte for byte.
+All four chase tests, ESLint and whitespace checks passed. Vite reported
+the reload. No rendering changes. The full fur scene remains at 1,091,192
+triangles and 127 cached calls plus one during sparkles. No AI media,
+new approval requests, command refusals, sandbox or firewall denials.
+
 ## December 25 — a short bark and gentler paws
 
 Replaced Tiny's alert squeak with a 265 ms synthesized bark that drops

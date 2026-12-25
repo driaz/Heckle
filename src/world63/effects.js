@@ -32,9 +32,9 @@ function boing(context) {
   })
 }
 
-// A short, raspy "ruff". Open the resonances quickly for the bark,
-// then close down to a low, breathy growl before the chase starts.
-function bark(context) {
+// Tiny's small-dog warning. A high, uneven buzz with a lower growling
+// pulse underneath. Keep the pitch fairly level to avoid a chirp.
+function growl(context) {
   const random = randomStream(6309)
   function resonance(width) {
     const r = Math.exp(-Math.PI*width/context.sampleRate)
@@ -47,19 +47,20 @@ function bark(context) {
       return y
     }
   }
-  const chest = resonance(160), mouth = resonance(260), rasp = resonance(490)
-  let phase = 0, flutter = 0
-  return sample(context, .265, (t, dt) => {
-    const open = (1-Math.exp(-110*t))*Math.exp(-((t/.125)**2))
+  const chest = resonance(225), mouth = resonance(310), rasp = resonance(530)
+  let phase = 0, flutter = 0, rumble = 0
+  return sample(context, .34, (t, dt) => {
     const air = random(-1,1)
-    flutter += (air-flutter)*(1-Math.exp(-900*dt))
-    phase += tau*(139 + 158*open + 95*flutter + 14*Math.sin(tau*37*t))*dt
-    const pulse = Math.exp(5*(Math.cos(phase)-1)) - .184
-    const growl = pulse*(.8 + .35*Math.sin(.5*phase) + .4*flutter)
-    const source = growl + air*(.18 + .38*t/.265)
-    const sound = chest(source,405+440*open) + .68*mouth(source,1030+470*open)
-      + .24*rasp(source,2290+380*open)
-    return Math.tanh(4*sound)*(1-Math.exp(-200*t))*Math.exp(-5*t - (t/.205)**6)
+    flutter += (air-flutter)*(1-Math.exp(-850*dt))
+    rumble += tau*(32 + 6*Math.sin(tau*7*t) + 24*flutter)*dt
+    const grit = Math.sin(rumble)
+    phase += tau*(287 - 75*t + 22*grit + 182*flutter)*dt
+    const pulse = Math.exp(6*(Math.cos(phase)-1)) - .167
+    const source = pulse*(.86 + .48*Math.sin(.5*phase)) + air*(.32 + .45*t)
+    const sound = chest(source,695+65*grit) + .68*mouth(source,1460+110*grit)
+      + .31*rasp(source,2650+260*grit)
+    const envelope = (1-Math.exp(-100*t))*Math.exp(-1.3*t - (t/.278)**9)
+    return Math.tanh(4*sound)*(.74 + .26*grit)*envelope
   })
 }
 
@@ -187,7 +188,7 @@ async function loadCoin(context) {
 export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
-  const alertSound = bark(context)
+  const alertSound = growl(context)
   const left = paw(context, 6361, 223)
   const right = paw(context, 6316, 195)
   const steps = contacts.map(contact => grassStep(context, contact))
