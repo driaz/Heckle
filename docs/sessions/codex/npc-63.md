@@ -1,5 +1,20 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — softer grass auditions
+
+Daniel heard a sharp, dirt-like edge in the grass sound. The local
+`assets/audio/sfx/preview-grass-soft.wav` edit eases in the first 15 ms
+of each of the six original Web Audio contacts and softens the treble
+with a blend of dry and low-pass filtered audio. Peak level fell 4.9 dB
+and overall RMS fell 3.5 dB. Contact timing is unchanged.
+
+OpenAI Sound also returned a separate fresh-grass audition for download,
+`music-4.5s-1c1a1a2b012d.wav` (864,044 bytes, task
+`audiogen_6b2dfa9d2c69ba8ae2382c88a12e20f6`). This take has not been
+auditioned or imported here. The generic run remains active in the game.
+No new command approvals, refusals or denials. Counts remain 1,066,816
+triangles and 118 cached calls before culling.
+
 ## December 25 — quieter footsteps
 
 Daniel approved the jump and found the steps too prominent. Footstep
