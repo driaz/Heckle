@@ -28,12 +28,40 @@ export async function addRusty(scene, surfaces) {
   })
 
   const mixer = new T.AnimationMixer(rig)
-  const actions = ['Idle_03','Walking','Running','Regular_Jump'].map((name,i) => {
+  const [walk, run, jump, stretch] = ['Walking','Running','Regular_Jump','Idle_03'].map(name => {
     const clip = animations.find(a => a.name === name)
-    return mixer.clipAction(clip).setEffectiveWeight(i === 0 ? 1 : 0).play()
+    return mixer.clipAction(clip).setEffectiveWeight(0).play()
   })
-  const [ , walk, run, jump] = actions
   jump.paused = true
+  // Idle_03 starts and ends in the same relaxed pose. Keep that pose
+  // separate so a stretch can fade out smoothly if Rusty starts moving.
+  const clip = stretch.getClip()
+  const rest = mixer.clipAction(T.AnimationUtils.subclip(clip, 'Rest', 0, 1)).play()
+  rest.paused = stretch.paused = true
+
+  function blend(action, weight, dt) {
+    action.weight = T.MathUtils.damp(action.weight, weight, 1/tune.animationBlend, dt)
+  }
+
+  // Negative time counts down the quiet interval before the next stretch.
+  const firstDelay = 5
+  let stretchTime = -firstDelay
+  function updateStretch(still, dt) {
+    if (!still) {
+      stretchTime = -firstDelay
+      return false
+    }
+    stretchTime += dt
+    if (stretchTime < 0) return false
+    if (stretchTime >= clip.duration) {
+      stretchTime -= clip.duration + T.MathUtils.randFloat(8, 15)
+      stretch.time = 0
+      return false
+    }
+    stretch.time = stretchTime
+    return true
+  }
+
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
     transparent: true, depthWrite: false,
     vertexShader: `varying vec2 point;
@@ -60,10 +88,12 @@ export async function addRusty(scene, surfaces) {
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    const weights = grounded ? [1-moving, moving-running, running, 0] : [0,0,0,1]
-    actions.forEach((action,i) => {
-      action.weight = T.MathUtils.damp(action.weight, weights[i], 1/tune.animationBlend, dt)
-    })
+    const stretching = updateStretch(grounded && speed === 0, dt)
+    blend(rest, grounded && !stretching ? 1-moving : 0, dt)
+    blend(stretch, stretching ? 1 : 0, dt)
+    blend(walk, grounded ? moving-running : 0, dt)
+    blend(run, grounded ? running : 0, dt)
+    blend(jump, grounded ? 0 : 1, dt)
     walk.timeScale = T.MathUtils.clamp(speed/tune.walkSpeed, .65, 1.6)
     run.timeScale = T.MathUtils.clamp(1.42*speed/tune.runSpeed, .85, 1.65)
     // Skip the clip's long wind-up. Hold the extended legs on longer falls.

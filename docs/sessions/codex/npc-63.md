@@ -1,5 +1,27 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — Rusty's idle stretch timing
+
+Rusty holds the relaxed first frame of Idle_03 for five seconds while
+stationary on the ground. He then performs one full 4.27 s stretch and
+rests for a fresh random 8–15 s after it ends. Movement or leaving the
+ground cancels a stretch and resets the wait. The existing animation
+blend eases interruptions. The map pauses the timer along with gameplay.
+The standing pose is still between stretches. No changes to the GLB,
+controller, movement speeds, footsteps or coin effects.
+
+Verified on the real rig at 30, 60 and 120 fps with controlled random
+draws for short, long and midpoint waits. Checked walking, running,
+small movements, jumping, mid-stretch cancellation and no idle footsteps.
+Controller, ESLint and whitespace checks passed. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=rest'`. The game strip
+`shots/b-1798178581189-646bc84d.jpg` shows the same pose at 4.9 and
+9.5 seconds with the full stretch between them. The temporary capture
+hook was removed. The close view submitted 606,359 triangles in 33 calls.
+Scene totals remain 1,083,992 triangles and 118 cached calls before
+culling, with one extra call during the coin burst. No generated assets,
+command refusals, sandbox or firewall denials.
+
 ## December 25 — longer gold sparkle fade
 
 Kept the seven glints and quick outward burst. Each glint is about 20%
