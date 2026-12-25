@@ -16,7 +16,7 @@ function standingIdle(clip) {
   const cycle = 3.6
   // Look along the path. Soften the bent right elbow and let the gloves
   // hang in a loose curl instead of holding the stretch's opening pose.
-  turnJoint(rest, 'Head', -.35)
+  turnJoint(rest, 'Head', -.35 - T.MathUtils.degToRad(3))
   turnJoint(rest, 'RightArm', -.13, 0, .1)
   turnJoint(rest, 'RightForeArm', -.71)
   turnJoint(rest, 'RightHand', .58, 0, -.13)
@@ -70,6 +70,22 @@ function standingIdle(clip) {
   sway('mixamorigRightForeArm', -3, .15, relax)
   sway('mixamorigRightHand', -3.5, .33, relax)
   return rest.resetDuration()
+}
+
+// Sample either side of the forward pose. The neck shares the turn so
+// Rusty can look around without turning his shoulders or steering the player.
+function lookAround() {
+  function turn(bone, pitch, yaw, tilt) {
+    const keys = [-1, 0, 1].flatMap(side => {
+      const angle = new T.Euler(pitch*Math.abs(side), yaw*side, tilt*side)
+      return new T.Quaternion().setFromEuler(angle).toArray()
+    })
+    return new T.QuaternionKeyframeTrack('mixamorig'+bone+'.quaternion', [0,1,2], keys)
+  }
+  return new T.AnimationClip('LookAround', 2, [
+    turn('Neck', -.008, .06, 0),
+    turn('Head', -.019, .16, .03),
+  ], T.AdditiveAnimationBlendMode)
 }
 
 // Additive keys leave the breathing, glove movement and tail loop running.
@@ -143,6 +159,9 @@ export async function addRusty(scene, surfaces) {
   const rest = mixer.clipAction(standingIdle(clip)).play()
   const tap = mixer.clipAction(toeTap()).setEffectiveWeight(0).play()
   tap.paused = true
+  const look = mixer.clipAction(lookAround()).setEffectiveWeight(0).play()
+  look.paused = true
+  look.time = 1
 
   function blend(action, weight, dt) {
     action.weight = T.MathUtils.damp(action.weight, weight, 1/tune.animationBlend, dt)
@@ -151,9 +170,17 @@ export async function addRusty(scene, surfaces) {
   // A movement interrupt fades the current pose out and resets the wait.
   const firstDelay = 5
   let tapTime = -firstDelay
-  function updateTap(still, dt) {
+  let glanceAt = null, hold = 0, side = Math.random() < .5 ? -1 : 1
+  function scheduleGlance(delay) {
+    glanceAt = tapTime + delay
+    hold = T.MathUtils.randFloat(.4, .85)
+  }
+
+  function updateIdle(still, dt) {
     if (!still) {
       tapTime = -firstDelay
+      glanceAt = null
+      blend(look, 0, dt)
       blend(tap, 0, dt)
       return
     }
@@ -165,6 +192,23 @@ export async function addRusty(scene, surfaces) {
     }
     if (tapTime >= 0) tap.time = tapTime
     blend(tap, tapTime >= 0 ? 1 : 0, dt)
+
+    // Only start a glance when there's room to settle before the toe taps.
+    if (tapTime >= 0) glanceAt = null
+    else if (glanceAt === null) scheduleGlance(T.MathUtils.randFloat(1.5, 2.6))
+    if (glanceAt === null || glanceAt > -2 || tapTime < glanceAt) {
+      blend(look, 0, dt)
+      return
+    }
+    const glanceTime = tapTime - glanceAt
+    const out = T.MathUtils.smoothstep(glanceTime, 0, .38)
+    const back = T.MathUtils.smoothstep(glanceTime, .38+hold, .93+hold)
+    look.time = 1 + side*(out-back)
+    look.weight = 1
+    if (back === 1) {
+      side = -side
+      scheduleGlance(T.MathUtils.randFloat(2.6, 4.8))
+    }
   }
 
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
@@ -193,7 +237,7 @@ export async function addRusty(scene, surfaces) {
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    updateTap(grounded && speed === 0, dt)
+    updateIdle(grounded && speed === 0, dt)
     blend(rest, grounded ? 1-moving : 0, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)

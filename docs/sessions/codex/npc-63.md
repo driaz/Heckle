@@ -1,5 +1,24 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — raised chin and occasional glances
+
+Raised Rusty's resting chin three degrees to about five degrees above
+level. A head and neck turn now starts 1.5–2.6 seconds into a quiet
+interval. Rusty holds the glance for 0.4–0.85 seconds, returns to center
+and looks the other way on the next glance. He waits 2.6–4.8 seconds
+between looks and skips a glance if the toe taps are too close.
+Movement and jumps fade the turn out and restart the wait.
+
+The rig checks at 30, 60 and 120 fps covered alternating glances, short
+holds, no overlap with the toe taps and movement interruptions. The two
+toe lifts remained silent. Controller, ESLint and whitespace checks passed.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=glances'`.
+I checked the rear and front views in `shots/b-1798180140131-d124be62.jpg`
+and removed the temporary review hook. The close view submitted 551,811
+triangles and 16 calls. Full scene totals remain 1,083,992 triangles and
+118 cached calls before culling, plus one call during coin sparkles.
+No generated assets, command refusals, sandbox or firewall denials.
+
 ## December 25 — two quiet toe taps
 
 Removed the arm fold. Rusty relaxes his gloves at his sides, leans onto
