@@ -1,5 +1,23 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — breathing between stretches
+
+Rusty's relaxed pose now loops through a 3.6 s breath. His upper spine
+rises slightly and his shoulders follow, with a longer exhale. The motion
+uses the existing rest blend, so it eases out when Rusty moves, jumps or
+stretches. The GLB and stretch schedule are unchanged.
+
+Measured the rig before and after a stretch. The shoulders travel about
+0.8% of Rusty's height and the hips and feet remain planted. Checks at
+30, 60 and 120 fps confirmed the five-second delay, 8–15 s waits and
+movement resets. Controller, lint and whitespace checks passed.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=breath'`.
+I inspected `shots/b-1798178729150-094579be.jpg` and removed the temporary
+capture hook. The close view submitted 606,359 triangles in 33 calls.
+The scene remains at 1,083,992 triangles and 118 cached calls before
+culling, plus one call during coin sparkles. No new generated assets,
+command refusals, sandbox or firewall denials.
+
 ## December 25 — Rusty's idle stretch timing
 
 Rusty holds the relaxed first frame of Idle_03 for five seconds while

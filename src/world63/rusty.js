@@ -3,6 +3,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
 import { floorBelow } from './collision.js'
 
+// Build the breath into the relaxed pose so it fades with the idle blend.
+// Lift the rib cage first, let the shoulders follow, then ease back down.
+function breathingPose(clip) {
+  const rest = T.AnimationUtils.subclip(clip, 'Rest', 0, 1)
+  const cycle = 3.6
+  function lift(bone, peak, dx, dy, dz) {
+    const name = 'mixamorig' + bone + '.position'
+    const index = rest.tracks.findIndex(track => track.name === name)
+    const [x, y, z] = rest.tracks[index].values
+    rest.tracks[index] = new T.VectorKeyframeTrack(name, [0, peak, cycle],
+      [x,y,z, x+dx,y+dy,z+dz, x,y,z], T.InterpolateSmooth)
+  }
+  lift('Spine2', 1.5, 0, .012, .004)
+  lift('LeftShoulder', 1.65, .002, .003, 0)
+  lift('RightShoulder', 1.65, -.002, .003, 0)
+  return rest.resetDuration()
+}
+
 export async function addRusty(scene, surfaces) {
   const url = new URL('../../assets/character/rusty.glb', import.meta.url)
   const { scene: rig, animations } = await new GLTFLoader().loadAsync(url.href)
@@ -36,8 +54,8 @@ export async function addRusty(scene, surfaces) {
   // Idle_03 starts and ends in the same relaxed pose. Keep that pose
   // separate so a stretch can fade out smoothly if Rusty starts moving.
   const clip = stretch.getClip()
-  const rest = mixer.clipAction(T.AnimationUtils.subclip(clip, 'Rest', 0, 1)).play()
-  rest.paused = stretch.paused = true
+  const rest = mixer.clipAction(breathingPose(clip)).play()
+  stretch.paused = true
 
   function blend(action, weight, dt) {
     action.weight = T.MathUtils.damp(action.weight, weight, 1/tune.animationBlend, dt)
