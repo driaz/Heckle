@@ -22,7 +22,7 @@ export function coinSparkles(scene, camera, coinCount) {
         float star = 1. - smoothstep(.56, 1., d);
         float glow = exp(-5. * dot(p, p));
         vec3 gold = mix(vec3(1.5, .56, .025), vec3(2., 1.65, .74), glow * star);
-        gl_FragColor = vec4(gold, max(star, .32 * glow));
+        gl_FragColor = vec4(gold, max(star, .4 * glow));
       }`,
   })
   const mesh = new T.InstancedMesh(new T.PlaneGeometry(), material, rays * coinCount)
@@ -43,8 +43,8 @@ export function coinSparkles(scene, camera, coinCount) {
       const angle = phase + tau*i/rays + random(-.17, .17)
       const offset = new T.Vector3(Math.cos(angle), Math.sin(angle), random(-.3, .3))
       offset.applyQuaternion(camera.quaternion).multiplyScalar(radius + random(.13, .28))
-      live.push({ center, offset, age: 0, life: random(.28, .38),
-        size: random(.09, .16), tilt: random(-.42, .42) })
+      live.push({ center, offset, age: 0, life: random(.38, .50),
+        size: random(.11, .19), tilt: random(-.42, .42) })
     }
   }
 
@@ -59,11 +59,13 @@ export function coinSparkles(scene, camera, coinCount) {
         live.splice(i, 1)
         continue
       }
-      sprite.position.copy(spark.center).addScaledVector(spark.offset, 1-.84*(1-u)**3)
+      // Keep the initial pop quick, then let the glints hang as they fade.
+      const spread = Math.min(1, spark.age/.33)
+      sprite.position.copy(spark.center).addScaledVector(spark.offset, 1-.84*(1-spread)**3)
       sprite.position.y += .32*u - .12*u*u
       sprite.quaternion.copy(camera.quaternion)
       sprite.rotateZ(spark.tilt + .55*u)
-      sprite.scale.setScalar(spark.size * Math.min(1, .4+5*u) * (1-u*u))
+      sprite.scale.setScalar(spark.size * Math.min(1, .4+15*spark.age) * (1-u*u))
       sprite.updateMatrix()
       mesh.setMatrixAt(mesh.count++, sprite.matrix)
     }

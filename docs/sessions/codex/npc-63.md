@@ -1,5 +1,31 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — longer gold sparkle fade
+
+Kept the seven glints and quick outward burst. Each glint is about 20%
+larger with a stronger halo and lasts 380–500 ms, up from 280–380 ms.
+Sound and character animation are unchanged. The full scene remains at
+1,083,992 triangles and 118 cached calls before culling, with one extra
+call while sparkles are visible. The last capture frame submitted
+983,600 triangles in 82 calls.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=glints'`.
+I inspected the fresh game strip `shots/b-1798178308837-05888695.jpg` at
+contact and 85, 295 and 405 ms, then removed the temporary review hook.
+All 25 simultaneous bursts cleared by 500 ms at 30, 60 and 120 fps.
+ESLint and whitespace checks passed. No generated assets, command
+refusals, sandbox or firewall denials.
+
+### Rusty's idle trigger
+
+Checked the real rig and mixer. Idle_03 starts at spawn and loops every
+4.27 seconds. Its clock keeps advancing through movement and jumps.
+When grounded below 1.47 units/s, Rusty blends back into the current
+phase, reaching about 95% idle 0.23 seconds after a full stop. There
+is no wait before the stretch, so short pauses can reveal it mid-motion.
+This was a diagnostic check only. A delay before the stretch remains an
+option for a future tuning pass.
+
 ## December 25 — gold pickup burst and softer chime
 
 Each coin now releases seven small gold glints at its center. They drift
