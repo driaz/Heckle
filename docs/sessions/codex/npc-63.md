@@ -1,5 +1,20 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — a bigger sound for Tiny
+
+Daniel wanted more contrast between Tiny's size and his warning sound.
+The new 430 ms Web Audio snarl drops into a chestier rumble with slower
+flutter. In the first 200 ms of the 48 kHz audition the strongest frequency
+fell from about 280 Hz to 115 Hz. Peak gain is unchanged. The patter after
+the alert matches the previous preview byte for byte. The new local preview
+is `assets/audio/sfx/preview-tiny-snarl.wav`.
+
+Checked finite samples and a silent endpoint at 44.1, 48 and 96 kHz.
+All four chase tests, ESLint and whitespace checks passed. No scene changes.
+The full fur scene stays at 1,091,192 triangles and 127 cached calls plus
+one during sparkles. No AI media, new approval requests, command refusals,
+sandbox or firewall denials.
+
 ## December 25 — Tiny’s higher warning growl
 
 Daniel heard a squeak in the bark. Replaced the upward pitch sweep with

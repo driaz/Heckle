@@ -32,8 +32,8 @@ function boing(context) {
   })
 }
 
-// Tiny's small-dog warning. A high, uneven buzz with a lower growling
-// pulse underneath. Keep the pitch fairly level to avoid a chirp.
+// Tiny sounds bigger than he looks. A brief snarl settles into a low
+// chest rumble, with enough midrange to carry on small speakers.
 function growl(context) {
   const random = randomStream(6309)
   function resonance(width) {
@@ -47,20 +47,21 @@ function growl(context) {
       return y
     }
   }
-  const chest = resonance(225), mouth = resonance(310), rasp = resonance(530)
+  const chest = resonance(150), mouth = resonance(240), rasp = resonance(470)
   let phase = 0, flutter = 0, rumble = 0
-  return sample(context, .34, (t, dt) => {
+  return sample(context, .43, (t, dt) => {
     const air = random(-1,1)
-    flutter += (air-flutter)*(1-Math.exp(-850*dt))
-    rumble += tau*(32 + 6*Math.sin(tau*7*t) + 24*flutter)*dt
+    const bite = Math.exp(-7*t)
+    flutter += (air-flutter)*(1-Math.exp(-620*dt))
+    rumble += tau*(21 + 4*Math.sin(tau*5*t) + 27*flutter)*dt
     const grit = Math.sin(rumble)
-    phase += tau*(287 - 75*t + 22*grit + 182*flutter)*dt
-    const pulse = Math.exp(6*(Math.cos(phase)-1)) - .167
-    const source = pulse*(.86 + .48*Math.sin(.5*phase)) + air*(.32 + .45*t)
-    const sound = chest(source,695+65*grit) + .68*mouth(source,1460+110*grit)
-      + .31*rasp(source,2650+260*grit)
-    const envelope = (1-Math.exp(-100*t))*Math.exp(-1.3*t - (t/.278)**9)
-    return Math.tanh(4*sound)*(.74 + .26*grit)*envelope
+    phase += tau*(96 + 42*bite + 11*grit + 140*flutter)*dt
+    const pulse = Math.exp(8*(Math.cos(phase)-1)) - .143
+    const source = pulse*(.9 + .36*Math.sin(.5*phase)) + air*(.26 + .32*bite)
+    const sound = chest(source,320+125*bite+37*grit) + .76*mouth(source,790+230*bite+80*grit)
+      + (.24+.28*bite)*rasp(source,1730+210*grit)
+    const envelope = (1-Math.exp(-84*t))*Math.exp(-1.65*t - (t/.345)**7)
+    return Math.tanh(4.5*sound)*(.76 + .24*grit)*envelope
   })
 }
 
