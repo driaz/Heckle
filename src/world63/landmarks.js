@@ -96,20 +96,25 @@ export function placeCoins(scene, placements, small=false) {
 }
 
 function coin(token, small) {
-  const body = group(token, V(0,0,0))
+  // Turn the entire face around so the stamp reads correctly on both sides.
+  const face = group(token, V(0,0,0))
+  const body = group(face, V(0,0,0))
   body.rotation.x = Math.PI/2
-  lathe(body, [[0,-.21],[.92,-.21],[.982,-.176],[1,-.127],[1,.127],[.982,.176],
+  lathe(body, [[1,0],[1,.127],[.982,.176],
     [.94,.21],[.829,.21],[.79,.182],[.76,.145],[0,.145]], gold, small ? 28 : 80)
-  rod(token,V(0,0,.139),V(0,0,.155),.767,.767,amber,small ? 28 : 64)
+  rod(face,V(0,0,.139),V(0,0,.155),.767,.767,amber,small ? 28 : 64)
   const stamp = paint(0xffd232,.31)
   stamp.emissive.setHex(0xe7a00b)
   const hook = new T.CatmullRomCurve3([
     V(-.24,.182,.18),V(-.16,.35,.18),V(.054,.385,.18),V(.218,.26,.18),
     V(.202,.1,.18),V(.022,-.048,.18),V(-.015,-.181,.18),
   ])
-  mesh(token,new T.TubeGeometry(hook,small ? 12 : 32,.092,small ? 5 : 10),stamp)
-  for (const t of [0,1]) mesh(token,new T.SphereGeometry(.092,small ? 6 : 12,small ? 4 : 8),stamp,hook.getPoint(t))
-  rod(token,V(-.015,-.385,.15),V(-.015,-.385,.24),.106,.099,stamp,small ? 10 : 24)
+  mesh(face,new T.TubeGeometry(hook,small ? 12 : 32,.092,small ? 5 : 10),stamp)
+  for (const t of [0,1]) mesh(face,new T.SphereGeometry(.092,small ? 6 : 12,small ? 4 : 8),stamp,hook.getPoint(t))
+  rod(face,V(-.015,-.385,.15),V(-.015,-.385,.24),.106,.099,stamp,small ? 10 : 24)
+  const back = face.clone()
+  back.rotation.y = Math.PI
+  token.add(back)
 }
 
 export function blocks(scene, position, scale=1) {

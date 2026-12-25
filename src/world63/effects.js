@@ -93,6 +93,7 @@ async function loadCoin(context) {
   const sound = await context.decodeAudioData(await response.arrayBuffer())
   const rate = sound.sampleRate
   const clip = context.createBuffer(sound.numberOfChannels, Math.round(rate*.32), rate)
+  const pitch = 1.4
   for (let c = 0; c < sound.numberOfChannels; c++) {
     const source = sound.getChannelData(c)
     function read(x) {
@@ -105,8 +106,8 @@ async function loadCoin(context) {
     // ring, and the octave glint fades before the second strike.
     for (let i = 0; i < data.length; i++) {
       const t = i/rate
-      const ring = read(i*1.32) + .21*read((i-.013*rate)*1.328)
-      const glint = .28*read(i*2.64)*Math.exp(-t/.017)
+      const ring = read(i*pitch) + .21*read((i-.013*rate)*pitch*1.006)
+      const glint = .33*read(i*pitch*2)*Math.exp(-t/.021)
       const fade = Math.min(1, t/.001, (data.length-1-i)/(.15*rate))
       data[i] = (ring + glint)*fade
     }

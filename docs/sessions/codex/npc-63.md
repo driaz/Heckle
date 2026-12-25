@@ -1,5 +1,29 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — 25 spinning coins
+
+Removed six of 31 coins (19.4%) from the denser groups, including one
+of a nearly overlapping pair. The longer jump arc retains both ends and
+its middle marker. The remaining coins turn in place every five seconds
+and show the raised question mark on both sides. During play they receive
+shadows but no longer cast a fixed silhouette into the cached shadow map.
+The full scene with both faces, Rusty and three patrols has 1,083,992
+triangles and 118 cached calls before culling, within the 2M and 300 limits.
+
+Raised the existing sample's pitch another 6% and gave the upper octave
+a slightly stronger, longer attack at the same .16 gain. The untracked
+auditions are `assets/audio/sfx/preview-coin-bright.wav` and
+`assets/audio/sfx/preview-coin-bright-row.wav`. No new generated assets.
+
+Daniel approved updating `tools/check-controller.js` for the new count and
+rotation. Controller, obstacle, shortcut, ESLint and whitespace checks
+passed. At 30, 60 and 120 fps the coins completed a full turn in five
+seconds. Ray tests hit the stamp on both sides. Simulated Web Audio
+verified 25 unique pickups, mute, movement sounds and both tracks.
+Three rapid pickups stayed below clipping. Vite reported the reload.
+Visual pacing and the final mix still need a live playtest. No command
+approval prompts, refusals, sandbox or firewall denials.
+
 ## December 25 — brighter gold coin pickup
 
 World 63 now pitches the existing coin sample up 32% and blends in a

@@ -47,19 +47,18 @@ export function groves(scene, {plaza,walk,court,lookout}) {
   // a specific elevation independently of the angle of its gold relief.
   const coins = []
   const token = (x,y,h,r=.219,yaw=-.78) => coins.push([deck(x,y,h),r,yaw])
-  for (const x of [488,506,525]) token(x,221+.004*(x-502)**2,4.48,.247,-.965)
-  for (const [x,y] of [[699,434],[713,428],[728,434]]) token(x,y,1.63+(453-y)/35,.227,-.77)
-  for (const [x,y,h] of [[835,314,3.16],[852,298,3.48],[872,288,3.74],[893,285,3.79],[911,293,3.58]]) {
+  for (const x of [488,525]) token(x,221+.004*(x-502)**2,4.48,.247,-.965)
+  for (const x of [699,728]) token(x,434,1.63+19/35,.227,-.77)
+  for (const [x,y,h] of [[835,314,3.16],[872,288,3.74],[911,293,3.58]]) {
     token(x,y,h,.232,-.94+(x-835)*.003)
   }
   token(757,591,.59,.28,-.89)
   token(800,497,1.66,.253,-1.16)
-  token(793,503,1.52,.267,-.8)
   token(1025,375,2.87,.273,-.8)
   token(1049,372,2.92,.267,-.75)
   token(1089,256,4.46,.212,-.96)
   token(1104,257,4.48,.206,-.88)
-  for (const x of [1177,1192,1206]) token(x,206+.005*(x-1192)**2,4.97,.2,-.846)
+  for (const x of [1177,1206]) token(x,206+.005*(x-1192)**2,4.97,.2,-.846)
   token(1240,559,.848,.262,-.84)
   for (const x of [1347,1370,1392]) token(x,594+.14*(x-1369),.476,.296,-.87)
   placeCoins(scene,coins,true)

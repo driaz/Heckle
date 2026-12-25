@@ -92,7 +92,6 @@ export async function play(renderer, query) {
       reset = player.step(input, audio.jump) || reset
       if (counter.collect(player.position)) {
         score.textContent = counter.count + ' / ' + counter.total
-        renderer.shadowMap.needsUpdate = true
       }
       pending = false
       elapsed -= tick
@@ -100,6 +99,7 @@ export async function play(renderer, query) {
     view.update(player.position, dt, reset)
     rusty.pose(player, dt, audio.step)
     patrols.update(dt)
+    counter.update(dt)
     output.draw()
   })
 }
