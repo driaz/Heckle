@@ -87,12 +87,33 @@ function soften(data, rate, cutoff, mix, attack, initial) {
   }
 }
 
-export function movementEffects(context, output) {
+async function loadCoin(context) {
+  const response = await fetch('/audio/coin.wav')
+  if (!response.ok) throw new Error('Coin sound unavailable')
+  const sound = await context.decodeAudioData(await response.arrayBuffer())
+  // Keep the two bright attacks, then fade the long ring for fast pickups.
+  const rate = sound.sampleRate
+  const clip = context.createBuffer(sound.numberOfChannels, Math.round(rate*.32), rate)
+  for (let c = 0; c < sound.numberOfChannels; c++) {
+    const data = clip.getChannelData(c)
+    sound.copyFromChannel(data, c)
+    for (let i = 0; i < data.length; i++) {
+      data[i] *= Math.min(1, i/(.001*rate), (data.length-1-i)/(.15*rate))
+    }
+  }
+  return clip
+}
+
+export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const steps = contacts.map(contact => grassStep(context, contact))
   let next = 0
+  let coinSound, nextCoin = 0
+  loadCoin(context).then(clip => { coinSound = clip }).catch(error => {
+    console.warn('World 63 coin sound could not load', error)
+  })
 
-  function play(buffer, volume, rate) {
+  function play(buffer, volume, rate, when = 0) {
     // Never queue stale moves behind the browser's autoplay gate.
     if (context.state !== 'running' || document.hidden) return
     const source = context.createBufferSource()
@@ -102,7 +123,15 @@ export function movementEffects(context, output) {
     level.gain.value = volume
     source.connect(level)
     level.connect(output)
-    source.start()
+    source.start(when)
+    return true
+  }
+
+  function coin() {
+    if (!coinSound) return
+    // Overlapping pickups can register in a single simulation tick.
+    const when = Math.max(context.currentTime, nextCoin)
+    if (play(coinSound, effects.coin, 1, when)) nextCoin = when + .055
   }
 
   function jump(double) {
@@ -119,5 +148,5 @@ export function movementEffects(context, output) {
     const weight = .48 + .52*Math.min(1, speed/movement.runSpeed)
     play(clip, effects.step*weight, 1)
   }
-  return { jump, step }
+  return { jump, step, coin }
 }

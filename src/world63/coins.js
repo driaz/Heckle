@@ -3,7 +3,7 @@ import { movement } from './tuning.js'
 
 // Each coin consists of several material batches. Keep their instance
 // indices in sync by moving the last live coin into the vacated slot.
-export function coinCounter(groups) {
+export function coinCounter(groups, onPickup) {
   const total = groups.reduce((sum, group) => sum + group.placements.length, 0)
   const matrix = new Matrix4()
   let count = 0
@@ -28,6 +28,7 @@ export function coinCounter(groups) {
           mesh.visible = last > 0
         }
         count++
+        onPickup?.()
       }
     }
     return count !== before

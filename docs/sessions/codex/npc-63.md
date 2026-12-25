@@ -1,5 +1,23 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — coin pickups and Sly-Sneaky-March
+
+[World 63](http://localhost:5173/world-63.html) now defaults to
+Sly-Sneaky-March. [Cloud-Hopping](http://localhost:5173/world-63.html?music=cloud)
+remains available at the same .21525 gain. The game uses the existing
+`public/audio/coin.wav` at .16 gain, with a 1 ms fade-in and a soft cutoff
+at 320 ms in memory. The source file is unchanged. Each new pickup fires
+one sound. A 55 ms minimum spacing separates overlapping pickups.
+
+The local audition is `assets/audio/sfx/preview-coin.wav`. Simulated Web
+Audio with the actual files verified all 31 pickups, repeat suppression,
+simultaneous pickups, mute, hidden and suspended audio, and both music
+selections. The lower jump and soft step waveforms still matched their
+previews. Controller, ESLint and whitespace checks passed. Vite reloaded
+the changes. The balance in live play remains to be heard. No new
+generations, approvals, refusals or denials. Counts remain 1,066,816
+triangles and 118 cached calls before culling.
+
 ## December 25 — extra-soft footsteps and lower music
 
 Daniel chose the second soft grass preview for all surfaces. World 63

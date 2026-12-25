@@ -1,12 +1,12 @@
 import { music } from './tuning.js'
-import { movementEffects } from './effects.js'
+import { gameEffects } from './effects.js'
 
 // Overlap the quiet lead-in with the tail in memory. The first pass plays
 // the original introduction, subsequent passes jump past the overlap.
 async function loopTrack(context, gain, track) {
-  const url = track === 'march'
-    ? new URL('../../ref/audio/Sly-Sneaky-March.wav', import.meta.url)
-    : new URL('../../ref/audio/Cloud-Hopping.wav', import.meta.url)
+  const url = track === 'cloud'
+    ? new URL('../../ref/audio/Cloud-Hopping.wav', import.meta.url)
+    : new URL('../../ref/audio/Sly-Sneaky-March.wav', import.meta.url)
   const response = await fetch(url)
   if (!response.ok) throw new Error('Music unavailable')
   const buffer = await context.decodeAudioData(await response.arrayBuffer())
@@ -34,7 +34,7 @@ export function startAudio(track) {
   gain.gain.value = music.volume
   gain.connect(master)
   master.connect(context.destination)
-  const effects = movementEffects(context, master)
+  const effects = gameEffects(context, master)
   let muted = false, triedPad = false
   function volume() {
     master.gain.setTargetAtTime(muted || document.hidden ? 0 : 1, context.currentTime, .01)

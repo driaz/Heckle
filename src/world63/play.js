@@ -56,7 +56,7 @@ export async function play(renderer, query) {
   hint.className = 'hint'
   hint.textContent = 'Run  WASD / left stick    ·    Jump  Space / A (again to flip)    ·    Look  drag / right stick    ·    Map  hold Tab / Y    ·    Mute  M'
   document.body.append(hint)
-  const counter = coinCounter(coins)
+  const counter = coinCounter(coins, audio.coin)
   const score = document.createElement('output')
   score.className = 'coins'
   score.setAttribute('aria-label', 'Coins collected')
