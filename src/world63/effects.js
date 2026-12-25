@@ -1,4 +1,4 @@
-import { tau } from './model.js'
+import { randomStream, tau } from './model.js'
 import { effects, movement } from './tuning.js'
 
 // Render the jump once at the playback sample rate.
@@ -31,39 +31,66 @@ function bounce(context) {
   })
 }
 
-async function loadSteps(context) {
-  const url = new URL('../../assets/audio/sfx/generic-run.wav', import.meta.url)
-  const response = await fetch(url)
-  if (!response.ok) throw new Error('Running sound unavailable')
-  const run = await context.decodeAudioData(await response.arrayBuffer())
-  const rate = run.sampleRate
-  // The recording runs slower than Rusty. Keep its alternating steps in
-  // order, but let each boot contact set the timing. Offsets are in ms.
-  const starts = [72, 391, 720, 1041, 1369, 1682, 2010, 2331, 2660, 2976]
-  const length = Math.round(.165 * rate)
-  return starts.map(ms => {
-    const start = Math.round(ms * rate / 1000)
-    const clip = context.createBuffer(run.numberOfChannels, length, rate)
-    let peak = 0
-    for (let c = 0; c < run.numberOfChannels; c++) {
-      const data = clip.getChannelData(c)
-      run.copyFromChannel(data, c, start)
-      for (let i = 0; i < length; i++) {
-        data[i] *= Math.min(1, i/(.002*rate), (length-1-i)/(.015*rate))
-        peak = Math.max(peak, Math.abs(data[i]))
-      }
-    }
-    // Match the existing peak-level control without changing stereo balance.
-    return { clip, peak: Math.max(peak, .01) }
-  })
+// Recreate the six contacts in the approved soft-grass audition. Render
+// at its original 48 kHz so the seeded rustle is the same on every device.
+// Each row sets noise seed, boot frequency, toe delay, playback rate and trim.
+const contacts = [
+  [2980637140, 144.106, .029104, 1.026239, 1.671],
+  [2355041119, 129.675, .026773,  .962502, 1.684],
+  [2980637140, 144.106, .029104, 1.018521, 1.605],
+  [ 384016707, 128.529, .019431, 1.026004, 1.430],
+  [ 522655130, 135.527, .019947, 1.036806, 1.577],
+  [2355041119, 129.675, .026773,  .985412, 1.701],
+]
+
+function grassStep(context, [seed, hz, toe, speed, trim]) {
+  const rate = 48000
+  const random = randomStream(seed)
+  const raw = new Float32Array(.17*rate)
+  let soft = 0, bright = 0, rustle = 0
+  for (let i = 0; i < raw.length; i++) {
+    const t = i/rate
+    const noise = random(-1,1)
+    soft += (noise-soft)*2600/rate
+    bright += (noise-bright)*19000/rate
+    if (random() < 155/rate) rustle = random(.3, 1)
+    rustle *= Math.exp(-190/rate)
+    const body = Math.sin(tau*hz*t + 1.7*(1-Math.exp(-135*t)))
+    const thud = (.49*body + 1.25*soft)*Math.exp(-42*t)
+    const tap = Math.exp(-160*t) + (t >= toe ? .52*Math.exp((toe-t)*115) : 0)
+    const brush = (bright-soft)*((.32+rustle)*Math.exp(-19*t) + .22*tap)
+    raw[i] = (thud+brush)*Math.min(1, t/.001, (raw.length-1-i)/(.009*rate))
+  }
+
+  // Pitch first, then apply both softening passes. Keep the reduced
+  // peaks instead of normalizing away the gentler attack.
+  const clip = context.createBuffer(1, Math.ceil((raw.length-1)/speed), rate)
+  const data = clip.getChannelData(0)
+  for (let i = 0; i < data.length; i++) {
+    const x = i*speed, j = Math.floor(x)
+    data[i] = trim*(raw[j] + (raw[j+1]-raw[j])*(x-j))
+  }
+  soften(data, rate, 2200, .74, .015, .28)
+  soften(data, rate, 1600, .39, .022, .63)
+  return clip
+}
+
+function soften(data, rate, cutoff, mix, attack, initial) {
+  const alpha = 1-Math.exp(-tau*cutoff/rate)
+  let low = 0, low2 = 0
+  for (let i = 0; i < data.length; i++) {
+    low += alpha*(data[i]-low)
+    low2 += alpha*(low-low2)
+    const u = Math.min(1, i/(rate*attack))
+    const gain = initial + (1-initial)*u*u*(3-2*u)
+    data[i] = (data[i] + mix*(low2-data[i]))*gain
+  }
 }
 
 export function movementEffects(context, output) {
   const jumpSound = bounce(context)
-  let steps = [], next = 0
-  loadSteps(context).then(clips => { steps = clips }).catch(error => {
-    console.warn('World 63 footsteps could not load', error)
-  })
+  const steps = contacts.map(contact => grassStep(context, contact))
+  let next = 0
 
   function play(buffer, volume, rate) {
     // Never queue stale moves behind the browser's autoplay gate.
@@ -85,12 +112,12 @@ export function movementEffects(context, output) {
   let lastStep = -Infinity
   function step(speed) {
     // Walk and run contacts can fall close together during a blend.
-    if (!steps.length || context.currentTime - lastStep < .13) return
+    if (context.currentTime - lastStep < .13) return
     lastStep = context.currentTime
-    const { clip, peak } = steps[next]
+    const clip = steps[next]
     next = (next + 1) % steps.length
     const weight = .48 + .52*Math.min(1, speed/movement.runSpeed)
-    play(clip, effects.step*weight/peak, 1)
+    play(clip, effects.step*weight, 1)
   }
   return { jump, step }
 }

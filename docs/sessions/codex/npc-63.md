@@ -1,5 +1,23 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — extra-soft footsteps and lower music
+
+Daniel chose the second soft grass preview for all surfaces. World 63
+now prepares its six contacts at 48 kHz in Web Audio and plays them in
+sequence at the existing animation contacts. The original generic run
+recording remains in the repo but is no longer loaded. Music gain for
+both tracks fell another 18%, from .2625 to .21525. Jump settings and
+the .14 step gain control are unchanged.
+
+Simulated playback with both tracks matched the six approved contacts
+within .01 dB each, with waveform correlations above .99999. The local
+check rendered `assets/audio/sfx/preview-final-grass.wav` for comparison.
+The lower jump preview, mute and duplicate-step guard checks passed.
+ESLint and Git whitespace checks passed. Vite reloaded both changed
+modules. Final listening balance on the box remains unverified. No new
+Sound generations, command approvals, refusals or denials. Scene counts
+remain 1,066,816 triangles and 118 cached calls before culling.
+
 ## December 25 — second grass edit
 
 Daniel preferred the soft preview and wanted a slightly gentler attack.
