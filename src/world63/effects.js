@@ -32,6 +32,29 @@ function boing(context) {
   })
 }
 
+// A short questioning chirp, with a soft attack and a small pitch fall.
+function squeak(context) {
+  let phase = 0
+  return sample(context, .19, (t, dt) => {
+    const rise = Math.sin(Math.PI*t/.19)
+    phase += tau*(525 + 380*rise*rise + 170*t/.19)*dt
+    return (Math.sin(phase) + .16*Math.sin(2*phase)) * rise**1.5
+  })
+}
+
+// A tiny padded thump and a short brush of grass. Use different contacts
+// for each foot so the rapid patter doesn't sound like a ticking clock.
+function paw(context, seed, hz) {
+  const random = randomStream(seed)
+  let brush = 0
+  return sample(context, .084, (t, dt) => {
+    brush += (random(-1,1)-brush)*(1-Math.exp(-tau*1750*dt))
+    const tap = Math.sin(tau*hz*t + 4*(1-Math.exp(-110*t)))
+    const pad = tap + .21*Math.sin(tau*hz*1.67*t)
+    return (.62*pad*Math.exp(-64*t) + brush*Math.exp(-42*t)) * (1-Math.exp(-440*t))
+  })
+}
+
 function bounce(context) {
   // A quick compression into one curved upward squeak. The brighter
   // harmonics fall away early, leaving a soft, rounded tip to the glide.
@@ -143,6 +166,9 @@ async function loadCoin(context) {
 export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
+  const alertSound = squeak(context)
+  const left = paw(context, 6361, 223)
+  const right = paw(context, 6316, 195)
   const steps = contacts.map(contact => grassStep(context, contact))
   let next = 0
   let coinSound, nextCoin = 0
@@ -188,5 +214,12 @@ export function gameEffects(context, output) {
   function spring() {
     play(springSound, effects.spring, 1)
   }
-  return { jump, step, coin, spring }
+  function alert() {
+    play(alertSound, effects.alert, 1)
+  }
+  function patter(isLeft, distance) {
+    const near = 1/(1+.11*distance*distance)
+    play(isLeft ? left : right, effects.patter*near, 1)
+  }
+  return { jump, step, coin, spring, alert, patter }
 }

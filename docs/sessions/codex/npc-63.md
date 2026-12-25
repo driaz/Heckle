@@ -1,5 +1,32 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — Tiny notices Rusty
+
+All three patrols now pause, hop and squeak when they spot Rusty. They
+use the existing Running clip to chase him, pull up short and return to
+the interrupted patrol. Contact remains harmless. The feet follow the
+grass height with a small correction for the run clip's low stance.
+Movement stays at least .35 units inside the home lawn. The plaza uses
+the higher of the two overlapping lawns. Each runner keeps a clear way
+back to its starting point, so hiding behind a spring or a tree can
+break pursuit. They do not navigate around obstacles or cross bridges.
+
+The Web Audio chirp plays once per encounter. A parked Rusty does not
+repeatedly trigger it. Two soft paw sounds alternate at frames 6 and 16
+of the 19-frame run. They fade with distance and stop when Tiny stops
+or heads home. The local audition is `assets/audio/sfx/preview-tiny-patter.wav`.
+No new runtime assets or AI media.
+
+Tested the real clips on both models and all lawns at 15, 30, 60 and
+120 fps. Ran `node --test tests/troublemakers.test.js`, the controller,
+obstacle and shortcut checks, ESLint and whitespace checks. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=chase'`. Saved
+`shots/b-1798181455050-4c059f7e.jpg` and `shots/b-1798181455089-fc8721d3.jpg`,
+then removed the temporary review hook. Spawn submitted 1,003,266 triangles
+and 85 calls. The full scene with fur remains at 1,091,192 triangles and
+127 cached calls, plus one during coin sparkles. No command refusals,
+sandbox or firewall denials.
+
 ## December 25 — working star springs
 
 Both star caps and coils now move independently of their fixed bases.

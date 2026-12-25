@@ -21,7 +21,7 @@ export async function play(renderer, query) {
   const compareTest = import.meta.env.DEV && query.get('render-test') === 'compare'
   const audio = !reviewing && !compareTest ? startAudio(query.get('music')) : null
   const [rusty, patrols] = await Promise.all([
-    addRusty(scene, surfaces), addPatrols(scene, query.get('tiny')),
+    addRusty(scene, surfaces), addPatrols(scene, surfaces, query.get('tiny')),
   ])
   if (compareTest) {
     const { compare } = await import('./compare.js')
@@ -105,7 +105,7 @@ export async function play(renderer, query) {
     }
     view.update(player.position, dt, reset)
     rusty.pose(player, dt, audio.step)
-    patrols.update(dt)
+    patrols.update(dt, player.position, audio)
     counter.update(dt)
     sparkles.update(dt)
     output.draw()

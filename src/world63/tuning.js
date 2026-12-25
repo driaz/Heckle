@@ -44,6 +44,10 @@ export const troublemakers = {
   scale: .27, // about .54 world units tall during the walk
   speed: .19,
   turnTime: .4,
+  sightRange: 3.9,
+  chaseSpeed: 1.35,
+  edgeMargin: .35,
+  alertTime: .28,
   // A and B in world X/Z, initial fraction of the leg, speed multiplier.
   patrols: [
     { a: [-18.65, 26.22], b: [-17.64, 26.37], offset: .22, speed: 1 },
@@ -54,4 +58,7 @@ export const troublemakers = {
 
 export const music = { volume: .21525 }
 
-export const effects = { jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18 }
+export const effects = {
+  jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18,
+  alert: .086, patter: .085,
+}
