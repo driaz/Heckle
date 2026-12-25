@@ -1,5 +1,29 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — forward gaze and folded arms
+
+Rusty now looks along the path, with the head marker about 2 degrees
+above level instead of 18 degrees down. Relaxed the bent elbow, wrists
+and fingers before the gesture. After five seconds at rest he folds his
+arms with the right glove above the left, then opens them again. Both
+poses keep the same breathing and tail motion. The old stretch supplies
+the reference frame and duration only. The 8–15 second waits and movement
+reset remain in place. The large gloves sit close together at the cuffs.
+
+Daniel approved both narrator-free review commands,
+`open 'http://localhost:5173/world-63.html?review=fold'` and
+`open 'http://localhost:5173/world-63.html?review=arms'`. Compared four
+poses in `shots/b-1798179595367-4eebca1b.jpg` and checked the transition
+from two angles in `shots/b-1798179707091-e5f42c67.jpg`. Removed both
+temporary review hooks. The last close view submitted 606,359 triangles
+and 33 calls. The full scene remains at 1,083,992 triangles and 118
+cached calls before culling, plus one call during coin sparkles.
+
+Rig tests at 30, 60 and 120 fps passed for timing, movement interrupts,
+jumping, gaze, planted feet and breathing and tail continuity. Controller,
+ESLint and whitespace checks passed. No generated assets, command
+refusals, sandbox or firewall denials.
+
 ## December 25 — gentle tail sway and relaxed hands
 
 Rusty's tail now sways over the existing 3.6 s standing breath. Four

@@ -3,10 +3,31 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
 import { floorBelow } from './collision.js'
 
+// Local rotations relative to Rusty's original standing frame.
+function turnJoint(clip, bone, x, y = 0, z = 0) {
+  const track = clip.tracks.find(t => t.name === 'mixamorig' + bone + '.quaternion')
+  const turn = new T.Quaternion().setFromEuler(new T.Euler(x, y, z))
+  new T.Quaternion().fromArray(track.values).multiply(turn).normalize().toArray(track.values)
+}
+
 // Bake the small idle motions into one loop so they fade together on movement.
 function standingIdle(clip) {
   const rest = T.AnimationUtils.subclip(clip, 'Rest', 0, 1)
   const cycle = 3.6
+  // Look along the path. Soften the bent right elbow and let the gloves
+  // hang in a loose curl instead of holding the stretch's opening pose.
+  turnJoint(rest, 'Head', -.35)
+  turnJoint(rest, 'RightForeArm', -.46)
+  turnJoint(rest, 'RightHand', .42, 0, -.13)
+  turnJoint(rest, 'LeftForeArm', .12)
+  turnJoint(rest, 'LeftHand', .06, 0, .1)
+  for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
+    turnJoint(rest, side+'HandThumb1', 0, 0, -.45*sign)
+    for (const finger of ['Index','Middle','Ring','Pinky']) {
+      turnJoint(rest, side+'Hand'+finger+'1', .15, 0, .23*sign)
+      turnJoint(rest, side+'Hand'+finger+'2', 0, 0, .24*sign)
+    }
+  }
   function lift(bone, peak, dx, dy, dz) {
     const name = 'mixamorig' + bone + '.position'
     const index = rest.tracks.findIndex(track => track.name === name)
@@ -50,6 +71,30 @@ function standingIdle(clip) {
   return rest.resetDuration()
 }
 
+// Local joint quaternions for Rusty's lower left palm and upper right
+// glove. The two poses share the same breathing and tail tracks.
+function foldedArms(rest) {
+  const folded = rest.clone()
+  folded.name = 'FoldedArms'
+  const pose = {
+    LeftShoulder: [-.50331,-.52138,-.65097,.22601],
+    LeftArm: [.17012,-.82821,.36663,-.38821],
+    LeftForeArm: [.36792,.00896,.00354,.92981],
+    LeftHand: [-.46878,-.00443,.2245,-.8543],
+    RightShoulder: [.32165,-.59415,-.73617,-.03978],
+    RightArm: [.16055,.70051,-.23195,-.65552],
+    RightForeArm: [.47117,.22912,.1282,.84206],
+    RightHand: [-.08053,.11019,.62935,.76504],
+  }
+  for (const [bone, values] of Object.entries(pose)) {
+    const name = 'mixamorig' + bone + '.quaternion'
+    const index = folded.tracks.findIndex(track => track.name === name)
+    const rotation = new T.Quaternion(...values).normalize()
+    folded.tracks[index] = new T.QuaternionKeyframeTrack(name, [0], rotation.toArray())
+  }
+  return folded
+}
+
 export async function addRusty(scene, surfaces) {
   const url = new URL('../../assets/character/rusty.glb', import.meta.url)
   const { scene: rig, animations } = await new GLTFLoader().loadAsync(url.href)
@@ -75,38 +120,31 @@ export async function addRusty(scene, surfaces) {
   })
 
   const mixer = new T.AnimationMixer(rig)
-  const [walk, run, jump, stretch] = ['Walking','Running','Regular_Jump','Idle_03'].map(name => {
+  const [walk, run, jump] = ['Walking','Running','Regular_Jump'].map(name => {
     const clip = animations.find(a => a.name === name)
     return mixer.clipAction(clip).setEffectiveWeight(0).play()
   })
   jump.paused = true
-  // Idle_03 starts and ends in the same relaxed pose. Keep that pose
-  // separate so a stretch can fade out smoothly if Rusty starts moving.
-  const clip = stretch.getClip()
+  const clip = animations.find(a => a.name === 'Idle_03')
   const rest = mixer.clipAction(standingIdle(clip)).play()
-  stretch.paused = true
+  const fold = mixer.clipAction(foldedArms(rest.getClip())).setEffectiveWeight(0).play()
 
   function blend(action, weight, dt) {
     action.weight = T.MathUtils.damp(action.weight, weight, 1/tune.animationBlend, dt)
   }
 
-  // Negative time counts down the quiet interval before the next stretch.
+  // Keep the original idle schedule. Ease the arms in and back out while
+  // both standing loops run in sync, even when one has zero weight.
   const firstDelay = 5
-  let stretchTime = -firstDelay
-  function updateStretch(still, dt) {
+  let foldTime = -firstDelay
+  function foldWeight(still, dt) {
     if (!still) {
-      stretchTime = -firstDelay
-      return false
+      foldTime = -firstDelay
+      return 0
     }
-    stretchTime += dt
-    if (stretchTime < 0) return false
-    if (stretchTime >= clip.duration) {
-      stretchTime -= clip.duration + T.MathUtils.randFloat(8, 15)
-      stretch.time = 0
-      return false
-    }
-    stretch.time = stretchTime
-    return true
+    foldTime += dt
+    if (foldTime >= clip.duration) foldTime -= clip.duration + T.MathUtils.randFloat(8, 15)
+    return T.MathUtils.smoothstep(Math.min(foldTime, clip.duration-foldTime), 0, .8)
   }
 
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
@@ -135,9 +173,9 @@ export async function addRusty(scene, surfaces) {
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    const stretching = updateStretch(grounded && speed === 0, dt)
-    blend(rest, grounded && !stretching ? 1-moving : 0, dt)
-    blend(stretch, stretching ? 1 : 0, dt)
+    const folded = foldWeight(grounded && speed === 0, dt)
+    blend(rest, grounded ? 1-moving-folded : 0, dt)
+    blend(fold, folded, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)
     blend(jump, grounded ? 0 : 1, dt)
