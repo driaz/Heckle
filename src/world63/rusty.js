@@ -3,9 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
 import { floorBelow } from './collision.js'
 
-// Build the breath into the relaxed pose so it fades with the idle blend.
-// Lift the rib cage first, let the shoulders follow, then ease back down.
-function breathingPose(clip) {
+// Bake the small idle motions into one loop so they fade together on movement.
+function standingIdle(clip) {
   const rest = T.AnimationUtils.subclip(clip, 'Rest', 0, 1)
   const cycle = 3.6
   function lift(bone, peak, dx, dy, dz) {
@@ -18,6 +17,36 @@ function breathingPose(clip) {
   lift('Spine2', 1.5, 0, .018, .006)
   lift('LeftShoulder', 1.65, .003, .0045, 0)
   lift('RightShoulder', 1.65, -.003, .0045, 0)
+
+  // These joints bend sideways around their local Z axes. Rotate from
+  // the authored pose to preserve the curve of the tail and the gloves.
+  const axis = new T.Vector3(0, 0, 1)
+  const times = Array.from({ length: 37 }, (_, i) => cycle*i/36)
+  function sway(bone, degrees, delay, wave) {
+    const name = bone + '.quaternion'
+    const index = rest.tracks.findIndex(track => track.name === name)
+    const base = new T.Quaternion().fromArray(rest.tracks[index].values)
+    const values = []
+    for (const t of times) {
+      const angle = T.MathUtils.degToRad(degrees) * wave(2*Math.PI*(t-delay)/cycle)
+      const turn = new T.Quaternion().setFromAxisAngle(axis, angle)
+      values.push(...turn.premultiply(base).normalize().toArray())
+    }
+    rest.tracks[index] = new T.QuaternionKeyframeTrack(name, times, values)
+  }
+
+  // Keep the root planted and let the brush trail the rest of the tail.
+  sway('RustyTail2', 1.6, 0, Math.sin)
+  sway('RustyTail3', 2.2, .12, Math.sin)
+  sway('RustyTail4', 2.9, .25, Math.sin)
+  sway('RustyTail5', 2.6, .39, Math.sin)
+
+  // Let each glove swing out a little on the inhale and settle after the elbow.
+  const relax = phase => .5 - .5*Math.cos(phase)
+  sway('mixamorigLeftForeArm', 4, .02, relax)
+  sway('mixamorigLeftHand', 3, .2, relax)
+  sway('mixamorigRightForeArm', -3, .15, relax)
+  sway('mixamorigRightHand', -3.5, .33, relax)
   return rest.resetDuration()
 }
 
@@ -54,7 +83,7 @@ export async function addRusty(scene, surfaces) {
   // Idle_03 starts and ends in the same relaxed pose. Keep that pose
   // separate so a stretch can fade out smoothly if Rusty starts moving.
   const clip = stretch.getClip()
-  const rest = mixer.clipAction(breathingPose(clip)).play()
+  const rest = mixer.clipAction(standingIdle(clip)).play()
   stretch.paused = true
 
   function blend(action, weight, dt) {

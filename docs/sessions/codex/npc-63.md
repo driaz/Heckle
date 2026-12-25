@@ -1,5 +1,27 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — gentle tail sway and relaxed hands
+
+Rusty's tail now sways over the existing 3.6 s standing breath. Four
+joints rotate in sequence so the brush follows the base. Each forearm
+swings out slightly and the wrist follows with a small delay. The two
+hands have different timing. All of this blends away when Rusty moves,
+jumps or stretches. The breathing amplitude and stretch schedule are
+unchanged.
+
+The play-camera projection showed about 20 pixels of total side-to-side
+travel at the last tail joint. Rig checks confirmed a continuous loop,
+planted feet and no idle footsteps before and after stretching. Timing
+and movement resets passed at 30, 60 and 120 fps. The controller, ESLint
+and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=tail'`.
+I inspected both views in `shots/b-1798179268238-723c16d5.jpg` and removed
+the temporary review hook. The close view submitted 606,359 triangles
+and 33 calls. Scene totals remain 1,083,992 triangles and 118 cached
+calls before culling, plus one call during coin sparkles. No generated
+assets, command refusals, sandbox or firewall denials.
+
 ## December 25 — stronger standing breath
 
 Increased the chest and shoulder offsets by 50% on all axes. The breath
