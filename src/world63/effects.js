@@ -91,14 +91,24 @@ async function loadCoin(context) {
   const response = await fetch('/audio/coin.wav')
   if (!response.ok) throw new Error('Coin sound unavailable')
   const sound = await context.decodeAudioData(await response.arrayBuffer())
-  // Keep the two bright attacks, then fade the long ring for fast pickups.
   const rate = sound.sampleRate
   const clip = context.createBuffer(sound.numberOfChannels, Math.round(rate*.32), rate)
   for (let c = 0; c < sound.numberOfChannels; c++) {
+    const source = sound.getChannelData(c)
+    function read(x) {
+      if (x < 0 || x >= source.length-1) return 0
+      const j = Math.floor(x)
+      return source[j] + (source[j+1]-source[j])*(x-j)
+    }
     const data = clip.getChannelData(c)
-    sound.copyFromChannel(data, c)
+    // Lift both strikes together. A faint detuned reflection widens the
+    // ring, and the octave glint fades before the second strike.
     for (let i = 0; i < data.length; i++) {
-      data[i] *= Math.min(1, i/(.001*rate), (data.length-1-i)/(.15*rate))
+      const t = i/rate
+      const ring = read(i*1.32) + .21*read((i-.013*rate)*1.328)
+      const glint = .28*read(i*2.64)*Math.exp(-t/.017)
+      const fade = Math.min(1, t/.001, (data.length-1-i)/(.15*rate))
+      data[i] = (ring + glint)*fade
     }
   }
   return clip

@@ -1,5 +1,27 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — brighter gold coin pickup
+
+World 63 now pitches the existing coin sample up 32% and blends in a
+quiet, slightly detuned reflection 13 ms later. A brief octave shimmer
+accents the attack. The sound still lasts 320 ms at .16 gain. The
+recording, music, jump and footsteps are unchanged.
+
+The local previews are `assets/audio/sfx/preview-coin-gold.wav` and
+`assets/audio/sfx/preview-coin-gold-row.wav`. I also re-rendered the
+previous `assets/audio/sfx/preview-coin.wav` from the original recording
+because the simulated channel copy had left that preview silent.
+The first strike moved from roughly 785 to 1,035 Hz. Three overlapping
+pickups stayed below clipping at both 55 and 165 ms spacing.
+
+Simulated Web Audio checks passed for 31 pickups, duplicate suppression,
+mute, suspended and hidden playback, both tracks and movement sounds.
+ESLint and whitespace checks passed. Vite reported a reload. The new
+balance still needs a listen in live play. No new generated assets,
+approval prompts, refusals or sandbox or firewall denials. The scene
+remains at 1,066,816 triangles and 118 cached calls before culling,
+within the approved 2M triangle limit.
+
 ## December 25 — coin pickups and Sly-Sneaky-March
 
 [World 63](http://localhost:5173/world-63.html) now defaults to
