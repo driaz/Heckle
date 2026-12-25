@@ -2,6 +2,9 @@
 
 December 24, 2026 · `codex/npc-63` from `75220ff`
 
+See the [December 25 follow-ups](codex/npc-63.md) for the local peach
+coat, how to rebuild it, and the later movement and audio changes.
+
 [Patrol with Rusty](../../shots/npc-patrol.jpg) · [Walk and turn](../../shots/npc-walk-strip.jpg)
 
 Three Tiny Troublemakers patrol the main route on the standalone World 63

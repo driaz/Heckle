@@ -1,4 +1,41 @@
-# World 63 — Rusty's movement sounds
+# World 63 — patrols, movement and sound
+
+## December 25 — Tiny Troublemaker’s optional peach coat
+
+Daniel chose to keep the fur GLB local. Both versions live in
+`assets/character/`. Git tracks `tiny_troublemaker.glb` and the build
+scripts. Run `./tools/blender.sh tiny` to make `tiny_troublemaker_fur.glb`
+with embedded 1024 px maps. The build preserves the original when present
+and recreates it from the Meshy source when absent. World 63 uses the coat
+when available. Use `?tiny=original` for the baseline. A clean checkout
+falls back to the original even with `?tiny=fur`.
+
+The coat follows `ref/Tiny_Troublemaker_Char_Sheet.png`. Directional
+strokes, short tapered tufts and gentle edge lighting leave the eyes,
+brows and mouth clear. The first pass was too pale and shaggy. Shorter
+tufts and warmer color fixed the white patches in the second playtest.
+Individual tufts can still catch light in close side views.
+
+Each variant uses a single mesh and material shared across three patrols.
+The coat adds 2,400 triangles per actor, from 17,382 to 19,782. The full
+scene with fur has 1,091,192 triangles and 118 cached calls before culling,
+plus one call during coin sparkles. The gameplay capture submitted
+1,090,428 triangles and 117 calls. The original scene has 1,083,992
+triangles with the same call count.
+
+Verified the original files against Git and compared the original vertices,
+UVs, skin, bind matrices and all three animation clips with the variant.
+Checked indices and normalized weights. Tested Vite model selection with
+both models and with the fur GLB excluded. Controller, obstacle, shortcut,
+ESLint and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=coat'`
+twice. Initial gameplay and comparison captures are
+`shots/b-1798180595660-46ef56af.jpg` and `shots/b-1798180595673-30ef345a.jpg`.
+Final gameplay and comparison are `shots/b-1798180652677-e88c5d27.jpg`
+and `shots/b-1798180652690-2ad09845.jpg`. Removed the temporary camera
+hook. The Blender launcher was pre-approved and unchanged. No AI images,
+command refusals, sandbox or firewall denials during this pass.
 
 ## December 25 — raised chin and occasional glances
 

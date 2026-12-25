@@ -60,12 +60,43 @@ function patrol(group, lawns, model, clip, path) {
   return { actor, pose, offset, cycle, duration, yaw }
 }
 
-export async function addPatrols(scene) {
-  const url = new URL('../../assets/character/tiny_troublemaker.glb', import.meta.url)
-  const model = await new GLTFLoader().loadAsync(url.href)
+// Soft grazing light on the coat. Evaluate the face mask before skinning
+// so the eyes and frown keep their original contrast throughout the walk.
+function peachCoat(material) {
+  material.customProgramCacheKey = () => 'tiny-peach-coat'
+  material.onBeforeCompile = program => {
+    program.vertexShader = 'varying float coat;\n' + program.vertexShader.replace(
+      '#include <begin_vertex>', `
+        #include <begin_vertex>
+        vec2 eyes = (vec2(abs(position.x),position.y) - vec2(.215,1.055)) / vec2(.205,.166);
+        vec2 mouth = (position.xy - vec2(0.,.886)) / vec2(.144,.081);
+        float face = 1. - smoothstep(.90,1.42,min(dot(eyes,eyes),dot(mouth,mouth)));
+        coat = 1. - face*smoothstep(.32,.43,position.z);
+      `)
+    program.fragmentShader = 'varying float coat;\n' + program.fragmentShader.replace(
+      '#include <opaque_fragment>', `
+        float fuzz = pow(1. - max(0.,dot(normal,normalize(vViewPosition))), 2.5);
+        outgoingLight += coat * diffuseColor.rgb * (.18 + .38 * fuzz);
+        #include <opaque_fragment>
+      `)
+  }
+}
+
+export async function addPatrols(scene, variant) {
+  // The fur build is local. Discover it without requesting a missing GLB
+  // on fresh checkouts, which only ship the original.
+  const models = import.meta.glob('../../assets/character/tiny_troublemaker*.glb', {
+    eager: true, query: '?url', import: 'default',
+  })
+  const fur = models['../../assets/character/tiny_troublemaker_fur.glb']
+  const original = variant === 'original' || !fur
+  const url = original ? models['../../assets/character/tiny_troublemaker.glb'] : fur
+  const model = await new GLTFLoader().loadAsync(url)
   const clip = T.AnimationClip.findByName(model.animations, 'Walking')
   model.scene.traverse(part => {
-    if (part.isMesh) part.receiveShadow = true
+    if (!part.isMesh) return
+    part.receiveShadow = true
+    if (!original) peachCoat(part.material)
   })
   const lawns = scene.children.filter(part => part.geometry?.hasAttribute('trail'))
   const group = new T.Group()

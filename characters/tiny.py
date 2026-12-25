@@ -1,6 +1,7 @@
 """./tools/blender.sh tiny — preserve the Meshy mesh, skin and original sample times."""
 import json
 from pathlib import Path
+import runpy
 import struct
 from tempfile import TemporaryDirectory
 
@@ -23,7 +24,7 @@ def array(index):
     a = doc['accessors'][index]
     view = a['bufferView']
     assert 'byteStride' not in views[view] and not a.get('byteOffset')
-    dtype = {5121: 'u1', 5126: '<f4'}[a['componentType']]
+    dtype = {5121: 'u1', 5123: '<u2', 5126: '<f4'}[a['componentType']]
     return np.frombuffer(parts[view], dtype).reshape(a['count'], -1)
 
 
@@ -94,7 +95,7 @@ def resize_images(folder):
         bpy.data.images.remove(texture)
 
 
-def save():
+def save(path):
     data = bytearray()
     for view, part in zip(views, parts):
         view.update(byteOffset=len(data), byteLength=len(part))
@@ -103,11 +104,12 @@ def save():
     doc['buffers'][0]['byteLength'] = len(data)
     meta = json.dumps(doc, separators=(',', ':')).encode()
     meta += b' ' * (-len(meta) % 4)
-    with OUTPUT.open('wb') as f:
+    with path.open('wb') as f:
         f.write(struct.pack('<4sIII4s', b'glTF', 2, 28+len(meta)+len(data), len(meta), b'JSON'))
         f.write(meta)
         f.write(struct.pack('<I4s', len(data), b'BIN\0'))
         f.write(data)
+    print('Wrote', path, path.stat().st_size, 'bytes')
 
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
@@ -116,5 +118,9 @@ for animation in doc['animations']:
         ground_walk(animation)
 with TemporaryDirectory(dir=OUTPUT.parent) as temp:
     resize_images(Path(temp))
-save()
-print('Wrote', OUTPUT, OUTPUT.stat().st_size, 'bytes')
+    # The original is the tracked baseline. Build it only if absent.
+    if not OUTPUT.exists():
+        save(OUTPUT)
+    fur = runpy.run_path(str(ROOT/'characters/tiny_fur.py'))
+    fur['coat'](doc, parts, array, Path(temp))
+    save(OUTPUT.with_name('tiny_troublemaker_fur.glb'))
