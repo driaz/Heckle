@@ -9,12 +9,12 @@ function stick(pad, axis) {
   return [x*scale, y*scale]
 }
 
-export function controls(canvas, reportPads) {
+export function controls(canvas, reportPads, onPadInput) {
   const keys = new Set()
   let pressed = false, button = false, dx = 0, dy = 0
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target?.matches?.('input, textarea, button')) return
-    if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault()
+    if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
     if (!e.repeat && e.code === 'Space') pressed = true
     keys.add(e.code)
   })
@@ -49,6 +49,7 @@ export function controls(canvas, reportPads) {
     reportPads?.(pads, pad, status)
     const [right, forward] = stick(pad, 0)
     const [yaw, pitch] = stick(pad, 2)
+    if (right || forward || yaw || pitch || pad?.buttons.some(b => b.pressed)) onPadInput?.()
     view.orbit(dx*camera.mouseSensitivity + yaw*camera.stickSpeed*dt,
       dy*camera.mouseSensitivity + pitch*camera.stickSpeed*dt)
     dx = dy = 0
@@ -60,7 +61,7 @@ export function controls(canvas, reportPads) {
     const jump = !!pad?.buttons?.[0]?.pressed
     const input = {
       x: (x*c + y*s)*scale, z: (x*s - y*c)*scale,
-      map: keys.has('KeyM') || !!pad?.buttons?.[3]?.pressed,
+      map: keys.has('Tab') || !!pad?.buttons?.[3]?.pressed,
       pressed: pressed || (jump && !button), held: jump || keys.has('Space'),
     }
     pressed = false

@@ -38,3 +38,17 @@ export const camera = {
   zoomOutRate: 6,
   minimumDistance: 1.25,
 }
+
+export const troublemakers = {
+  scale: .27, // about .54 world units tall during the walk
+  speed: .19,
+  turnTime: .4,
+  // A and B in world X/Z, initial fraction of the leg, speed multiplier.
+  patrols: [
+    { a: [-18.65, 26.22], b: [-17.64, 26.37], offset: .22, speed: 1 },
+    { a: [-15.12, 17.59], b: [-14.30, 18.20], offset: .67, speed: .96 },
+    { a: [7.78, 4.36], b: [7.97, 3.355], offset: .44, speed: 1.04 },
+  ],
+}
+
+export const music = { volume: .35 }

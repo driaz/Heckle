@@ -22,7 +22,7 @@ function label(ctx, text, x, y, size, color, weight = 700) {
   ctx.fillText(text, x, y)
 }
 
-async function save(renderer, canvas) {
+export async function save(renderer, canvas) {
   const { calls, triangles } = renderer.info.render
   const body = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .97))
   const result = await fetch('/__world63/capture', {

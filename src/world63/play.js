@@ -6,6 +6,8 @@ import { followCamera } from './follow.js'
 import { addRusty } from './rusty.js'
 import { start, mapCamera } from './route.js'
 import { coinCounter } from './coins.js'
+import { addPatrols } from './patrol.js'
+import { startMusic } from './music.js'
 
 export async function play(renderer, query) {
   const canvas = renderer.domElement
@@ -14,8 +16,11 @@ export async function play(renderer, query) {
   const player = createPlayer(surfaces, start)
   const view = followCamera(surfaces)
   const { camera } = view
-  const rusty = await addRusty(scene, surfaces)
-  if (import.meta.env.DEV && query.get('render-test') === 'compare') {
+  const reviewing = import.meta.env.DEV && query.has('review')
+  const compareTest = import.meta.env.DEV && query.get('render-test') === 'compare'
+  const onPadInput = !reviewing && !compareTest ? startMusic() : null
+  const [rusty, patrols] = await Promise.all([addRusty(scene, surfaces), addPatrols(scene)])
+  if (compareTest) {
     const { compare } = await import('./compare.js')
     await compare({ renderer, scene, player, camera, rusty })
     // Reset the test pose and clock before handing the page back to the player.
@@ -25,7 +30,12 @@ export async function play(renderer, query) {
   const output = createRenderer(renderer, scene, camera, true, query.get('quality') === 'baseline')
   view.update(player.position, 0, true)
   rusty.pose(player, 0)
-  if (import.meta.env.DEV && query.has('review')) {
+  if (reviewing && query.get('review') === 'npc') {
+    const { npcReview } = await import('./npc-review.js')
+    await npcReview({ renderer, scene, view, player, rusty, output, patrols })
+    return
+  }
+  if (reviewing) {
     const { review } = await import('./review.js')
     await review({ renderer, scene, surfaces, view, rusty, output })
     return
@@ -44,7 +54,7 @@ export async function play(renderer, query) {
   resize()
   const hint = document.createElement('div')
   hint.className = 'hint'
-  hint.textContent = 'Run  WASD / left stick    ·    Jump  Space / A (again to flip)    ·    Look  drag / right stick    ·    Map  hold M / Y'
+  hint.textContent = 'Run  WASD / left stick    ·    Jump  Space / A (again to flip)    ·    Look  drag / right stick    ·    Map  hold Tab / Y    ·    Mute  M'
   document.body.append(hint)
   const counter = coinCounter(coins)
   const score = document.createElement('output')
@@ -57,7 +67,7 @@ export async function play(renderer, query) {
   const overhead = mapCamera()
   const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
   if (import.meta.env.DEV) (await import('./tune-panel.js')).tunePanel(view)
-  const sample = controls(canvas, reportPads)
+  const sample = controls(canvas, reportPads, onPadInput)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
@@ -89,6 +99,7 @@ export async function play(renderer, query) {
     }
     view.update(player.position, dt, reset)
     rusty.pose(player, dt)
+    patrols.update(dt)
     output.draw()
   })
 }
