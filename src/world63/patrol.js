@@ -105,8 +105,8 @@ function peachCoat(material) {
 }
 
 export async function addPatrols(scene, surfaces, variant) {
-  // The fur build is local. Discover it without requesting a missing GLB
-  // on fresh checkouts, which only ship the original.
+  // Both models ship in Git. Keep the original available for comparison
+  // and as a fallback if the coat is absent during a local rebuild.
   const models = import.meta.glob('../../assets/character/tiny_troublemaker*.glb', {
     eager: true, query: '?url', import: 'default',
   })

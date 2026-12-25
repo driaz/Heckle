@@ -37,8 +37,11 @@ dist-ssr
 !/shots/char-turnaround.jpg
 !/shots/char-viewer.jpg
 
-# Rebuilt with tools/blender.sh
-/assets/character/
+# Keep the playable models in Git. Ignore intermediate Blender outputs.
+/assets/character/*
+!/assets/character/rusty.glb
+!/assets/character/tiny_troublemaker.glb
+!/assets/character/tiny_troublemaker_fur.glb
 /tools/character/__pycache__/
 
 # Local auditions rendered from the in-game Web Audio buffers

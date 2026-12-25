@@ -1,5 +1,21 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — include the approved coat in Git
+
+Daniel chose to ship the approved peach coat with the original. This
+supersedes the local-only decision below. Both Tiny GLBs and Rusty are
+explicit exceptions to the character build ignore rule. The default is
+`assets/character/tiny_troublemaker_fur.glb` (3,302,084 bytes). Use
+`?tiny=original` to compare the baseline. The fur build script remains
+available and the original file is unchanged.
+
+Checked the Git assets, embedded model data and variant selection.
+World 63 has a separate HTML entry outside the default build. No production
+build or deployment was run. The repo warns that bundles can contain keys.
+The full scene still uses 1,091,192 triangles and 127 cached calls with
+fur, plus one during sparkles. No generated media, approval prompts,
+command refusals, sandbox or firewall denials during this pass.
+
 ## December 25 — a bigger sound for Tiny
 
 Daniel wanted more contrast between Tiny's size and his warning sound.
@@ -102,13 +118,13 @@ call while sparkles are visible. Spawn submitted 1,003,266 triangles and
 
 ## December 25 — Tiny Troublemaker’s optional peach coat
 
-Daniel chose to keep the fur GLB local. Both versions live in
+Daniel initially chose to keep the fur GLB local. Both versions live in
 `assets/character/`. Git tracks `tiny_troublemaker.glb` and the build
 scripts. Run `./tools/blender.sh tiny` to make `tiny_troublemaker_fur.glb`
 with embedded 1024 px maps. The build preserves the original when present
 and recreates it from the Meshy source when absent. World 63 uses the coat
-when available. Use `?tiny=original` for the baseline. A clean checkout
-falls back to the original even with `?tiny=fur`.
+when available. Use `?tiny=original` for the baseline. If the coat file
+is absent, the game falls back to the original even with `?tiny=fur`.
 
 The coat follows `ref/Tiny_Troublemaker_Char_Sheet.png`. Directional
 strokes, short tapered tufts and gentle edge lighting leave the eyes,
