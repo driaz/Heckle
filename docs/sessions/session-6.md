@@ -9,7 +9,22 @@ page. Two are visible from spawn. They pass through Rusty and stop when the
 map pauses play. Each uses its own skeleton and mixer, with one shared
 geometry and material. The terrain, props, coins, Rusty and narrator are unchanged.
 
-## Daniel's playtest
+## Follow-up soundtrack trial
+
+Daniel approved the 1.5× size and asked to try the other supplied track.
+[World 63](http://localhost:5173/world-63.html) now plays Cloud-Hopping
+by default. [Compare Sly-Sneaky-March](http://localhost:5173/world-63.html?music=march)
+with the same controls, .35 gain and 80 ms overlap. Both WAVs stay in
+`ref/audio/` and only the selected track loads. Cloud-Hopping runs 104.52 s.
+Its stereo RMS measured −17.9 dBFS against −18.0 dBFS for the march.
+
+Vite reported the page reload. A local playback test with simulated Web
+Audio and the actual PCM samples verified both selections, gain and loop
+boundaries. Listening preference is still open. The scene remains at
+1,066,816 triangles and 118 cached calls before culling. No new approval
+requests, refusals, sandbox or firewall denials, or generated images.
+
+## Daniel's first playtest
 
 A gamepad button alone did not unlock music on the box. A key or click did.
 Daniel asked for playback on load if possible and suggested trying 1.5× or
@@ -112,5 +127,5 @@ with ESLint on the affected modules and Git whitespace checks.
 - No refused commands, firewall blocks, sandbox denials, package changes,
   generated images, video files or production builds. The two JPEGs are
   game captures. Only the supplied WAV is used.
-- Next, compare the current size at the plaza with 2× if legibility is
-  still an issue, and listen through the first full loop on the box.
+- Next, compare the two tracks during the route and listen through the
+  first full Cloud-Hopping loop on the box. Keep the approved 1.5× size.

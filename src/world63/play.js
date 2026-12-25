@@ -18,7 +18,7 @@ export async function play(renderer, query) {
   const { camera } = view
   const reviewing = import.meta.env.DEV && query.has('review')
   const compareTest = import.meta.env.DEV && query.get('render-test') === 'compare'
-  const onPadInput = !reviewing && !compareTest ? startMusic() : null
+  const onPadInput = !reviewing && !compareTest ? startMusic(query.get('music')) : null
   const [rusty, patrols] = await Promise.all([addRusty(scene, surfaces), addPatrols(scene)])
   if (compareTest) {
     const { compare } = await import('./compare.js')

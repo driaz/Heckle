@@ -2,10 +2,12 @@ import { music } from './tuning.js'
 
 // Overlap the quiet lead-in with the tail in memory. The first pass plays
 // the original introduction, subsequent passes jump past the overlap.
-async function loopMarch(context, gain) {
-  const url = new URL('../../ref/audio/Sly-Sneaky-March.wav', import.meta.url)
+async function loopTrack(context, gain, track) {
+  const url = track === 'march'
+    ? new URL('../../ref/audio/Sly-Sneaky-March.wav', import.meta.url)
+    : new URL('../../ref/audio/Cloud-Hopping.wav', import.meta.url)
   const response = await fetch(url)
-  if (!response.ok) throw new Error('March unavailable')
+  if (!response.ok) throw new Error('Music unavailable')
   const buffer = await context.decodeAudioData(await response.arrayBuffer())
   const fade = Math.round(buffer.sampleRate * .08)
   for (let c = 0; c < buffer.numberOfChannels; c++) {
@@ -24,7 +26,7 @@ async function loopMarch(context, gain) {
   source.start()
 }
 
-export function startMusic() {
+export function startMusic(track) {
   const context = new AudioContext()
   const gain = context.createGain()
   let muted = false, triedPad = false
@@ -51,7 +53,7 @@ export function startMusic() {
   const pending = setTimeout(() => {
     if (context.state !== 'running') document.body.append(prompt)
   }, 300)
-  loopMarch(context, gain).catch(error => {
+  loopTrack(context, gain, track).catch(error => {
     clearTimeout(pending)
     prompt.remove()
     console.warn('World 63 music could not load', error)
