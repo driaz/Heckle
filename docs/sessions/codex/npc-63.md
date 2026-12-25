@@ -1,5 +1,19 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — a short bark and gentler paws
+
+Replaced Tiny's alert squeak with a 265 ms synthesized bark that drops
+into a little growl. The patter gain is down about 15% from .085 to .072.
+The grass brush has a lower cutoff and the attack is softer. Chase timing,
+distance falloff, music and Rusty's sounds are unchanged. The local Web
+Audio preview is `assets/audio/sfx/preview-tiny-bark.wav`.
+
+Checked the waveforms at 44.1, 48 and 96 kHz. The four chase tests, ESLint
+and whitespace checks passed. The audio-only change keeps the full fur scene
+at 1,091,192 triangles and 127 cached calls plus one during coin sparkles.
+No AI media, new approval requests, command refusals, sandbox or firewall
+denials during this pass.
+
 ## December 25 — Tiny notices Rusty
 
 All three patrols now pause, hop and squeak when they spot Rusty. They

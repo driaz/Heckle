@@ -32,13 +32,34 @@ function boing(context) {
   })
 }
 
-// A short questioning chirp, with a soft attack and a small pitch fall.
-function squeak(context) {
-  let phase = 0
-  return sample(context, .19, (t, dt) => {
-    const rise = Math.sin(Math.PI*t/.19)
-    phase += tau*(525 + 380*rise*rise + 170*t/.19)*dt
-    return (Math.sin(phase) + .16*Math.sin(2*phase)) * rise**1.5
+// A short, raspy "ruff". Open the resonances quickly for the bark,
+// then close down to a low, breathy growl before the chase starts.
+function bark(context) {
+  const random = randomStream(6309)
+  function resonance(width) {
+    const r = Math.exp(-Math.PI*width/context.sampleRate)
+    let prev = 0, older = 0
+    return (input, hz) => {
+      const angle = tau*hz/context.sampleRate
+      const y = 2*r*Math.cos(angle)*prev - r*r*older + (1-r)*Math.sin(angle)*input
+      older = prev
+      prev = y
+      return y
+    }
+  }
+  const chest = resonance(160), mouth = resonance(260), rasp = resonance(490)
+  let phase = 0, flutter = 0
+  return sample(context, .265, (t, dt) => {
+    const open = (1-Math.exp(-110*t))*Math.exp(-((t/.125)**2))
+    const air = random(-1,1)
+    flutter += (air-flutter)*(1-Math.exp(-900*dt))
+    phase += tau*(139 + 158*open + 95*flutter + 14*Math.sin(tau*37*t))*dt
+    const pulse = Math.exp(5*(Math.cos(phase)-1)) - .184
+    const growl = pulse*(.8 + .35*Math.sin(.5*phase) + .4*flutter)
+    const source = growl + air*(.18 + .38*t/.265)
+    const sound = chest(source,405+440*open) + .68*mouth(source,1030+470*open)
+      + .24*rasp(source,2290+380*open)
+    return Math.tanh(4*sound)*(1-Math.exp(-200*t))*Math.exp(-5*t - (t/.205)**6)
   })
 }
 
@@ -48,10 +69,10 @@ function paw(context, seed, hz) {
   const random = randomStream(seed)
   let brush = 0
   return sample(context, .084, (t, dt) => {
-    brush += (random(-1,1)-brush)*(1-Math.exp(-tau*1750*dt))
+    brush += (random(-1,1)-brush)*(1-Math.exp(-tau*1350*dt))
     const tap = Math.sin(tau*hz*t + 4*(1-Math.exp(-110*t)))
     const pad = tap + .21*Math.sin(tau*hz*1.67*t)
-    return (.62*pad*Math.exp(-64*t) + brush*Math.exp(-42*t)) * (1-Math.exp(-440*t))
+    return (.62*pad*Math.exp(-64*t) + brush*Math.exp(-42*t)) * (1-Math.exp(-335*t))
   })
 }
 
@@ -166,7 +187,7 @@ async function loadCoin(context) {
 export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
-  const alertSound = squeak(context)
+  const alertSound = bark(context)
   const left = paw(context, 6361, 223)
   const right = paw(context, 6316, 195)
   const steps = contacts.map(contact => grassStep(context, contact))

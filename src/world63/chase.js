@@ -50,7 +50,7 @@ export function chase(actor, lawn, surfaces) {
   }
 
   function update(dt, target, onAlert) {
-    // A parked player shouldn't trigger the same squeak over and over.
+    // A parked player shouldn't trigger the same bark over and over.
     if (lastTarget && target.distanceToSquared(lastTarget) > 1) lastTarget = null
     cooldown = Math.max(0,cooldown-dt)
     const dx = target.x-pos.x, dz = target.z-pos.z
