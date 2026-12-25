@@ -1,7 +1,7 @@
-import { randomStream, tau } from './model.js'
+import { tau } from './model.js'
 import { effects, movement } from './tuning.js'
 
-// Render short mono samples once. Playing a step only needs a source and gain.
+// Render the jump once at the playback sample rate.
 function sample(context, seconds, render) {
   const rate = context.sampleRate
   const buffer = context.createBuffer(1, Math.ceil(rate*seconds), rate)
@@ -31,24 +31,39 @@ function bounce(context) {
   })
 }
 
-function foot(context) {
-  const random = randomStream(6317)
-  let soft = 0, bright = 0
-  return sample(context, .15, (t, dt) => {
-    // A soft, close boot impact and a short sole scuff on every surface.
-    const noise = random(-1,1)
-    soft += (noise-soft) * Math.min(1, dt*2600)
-    bright += (noise-bright) * Math.min(1, dt*15500)
-    const body = Math.sin(tau*138*t + 1.7*(1-Math.exp(-t*135)))
-    const thud = (.42*body + 1.25*soft)*Math.exp(-t*46)
-    const scuff = Math.exp(-t*88) + .38*Math.exp(-(((t-.026)/.012)**2))
-    return thud + (bright-soft)*scuff
+async function loadSteps(context) {
+  const url = new URL('../../assets/audio/sfx/generic-run.wav', import.meta.url)
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Running sound unavailable')
+  const run = await context.decodeAudioData(await response.arrayBuffer())
+  const rate = run.sampleRate
+  // The recording runs slower than Rusty. Keep its alternating steps in
+  // order, but let each boot contact set the timing. Offsets are in ms.
+  const starts = [72, 391, 720, 1041, 1369, 1682, 2010, 2331, 2660, 2976]
+  const length = Math.round(.165 * rate)
+  return starts.map(ms => {
+    const start = Math.round(ms * rate / 1000)
+    const clip = context.createBuffer(run.numberOfChannels, length, rate)
+    let peak = 0
+    for (let c = 0; c < run.numberOfChannels; c++) {
+      const data = clip.getChannelData(c)
+      run.copyFromChannel(data, c, start)
+      for (let i = 0; i < length; i++) {
+        data[i] *= Math.min(1, i/(.002*rate), (length-1-i)/(.015*rate))
+        peak = Math.max(peak, Math.abs(data[i]))
+      }
+    }
+    // Match the existing peak-level control without changing stereo balance.
+    return { clip, peak: Math.max(peak, .01) }
   })
 }
 
 export function movementEffects(context, output) {
   const jumpSound = bounce(context)
-  const footstep = foot(context)
+  let steps = [], next = 0
+  loadSteps(context).then(clips => { steps = clips }).catch(error => {
+    console.warn('World 63 footsteps could not load', error)
+  })
 
   function play(buffer, volume, rate) {
     // Never queue stale moves behind the browser's autoplay gate.
@@ -70,10 +85,12 @@ export function movementEffects(context, output) {
   let lastStep = -Infinity
   function step(speed) {
     // Walk and run contacts can fall close together during a blend.
-    if (context.currentTime - lastStep < .13) return
+    if (!steps.length || context.currentTime - lastStep < .13) return
     lastStep = context.currentTime
+    const { clip, peak } = steps[next]
+    next = (next + 1) % steps.length
     const weight = .48 + .52*Math.min(1, speed/movement.runSpeed)
-    play(footstep, effects.step*weight*(.9 + .1*Math.random()), .96 + .08*Math.random())
+    play(clip, effects.step*weight/peak, 1)
   }
   return { jump, step }
 }

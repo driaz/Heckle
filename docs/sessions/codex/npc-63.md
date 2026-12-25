@@ -1,5 +1,28 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — recorded run and quieter music
+
+Daniel saved the generic OpenAI Sound recording as
+[`generic-run.wav`](../../../assets/audio/sfx/generic-run.wav). The original
+691,244-byte stereo WAV is tracked unchanged. World 63 decodes it once
+and uses its ten contacts in sequence for every surface. Each 165 ms
+slice has short edge fades and a shared stereo peak adjustment. Rusty's
+animation controls the timing so the recording stops advancing between
+steps and in the air. This replaces the synthesized boot sample below.
+The local preview is `assets/audio/sfx/preview-recorded-run.wav`.
+
+Both jumps use the approved lower Web Audio sweep. The separate OpenAI
+jump candidate was not present in the project. Both music tracks now
+use .2625 gain, down 25% from .35. Effect gain controls are unchanged.
+
+Simulated Web Audio with the actual PCM files verified 20 consecutive
+contacts, ten distinct slices, fades, mute, both music levels and a
+sample-for-sample match with the lower jump preview. ESLint and whitespace
+checks passed. Listening balance on the box remains unverified. No new
+Sound generations, approval requests, refusals or sandbox or firewall
+denials. Rendering remains at 1,066,816 triangles and 118 cached calls
+before culling.
+
 ## Lower jump pitch
 
 Daniel asked for a slightly lower jump. Both in-game takeoffs now use a
