@@ -1,5 +1,27 @@
 # World 63 — Rusty's movement sounds
 
+## Current version — one sound for all surfaces
+
+Daniel asked for one generic running sound for now. The game uses one
+150 ms Web Audio boot sample on every surface. The footfall timing still
+comes from the active animation. Each step varies slightly in pitch and
+level. The previous material banks and collision tags are gone. Jumps and
+music are unchanged. The local preview is `assets/audio/sfx/preview-generic-run.wav`.
+
+OpenAI Sound also returned a 3.6 s comparison recording,
+`music-3.6s-9517daad7490.wav` (691,244 bytes, task
+`audiogen_6b2df78ed39036b8c32909c22950c8dc`). Daniel is handling the
+download. The recording has not been auditioned or imported here.
+
+Simulated Web Audio verified that 16 contacts use one buffer, the repeat
+guard suppresses duplicates and both jumps share a different buffer.
+Controller, obstacle, shortcut, ESLint and whitespace checks passed.
+Geometry remains at 1,066,816 triangles and 118 cached calls before
+culling. No new commands required approval, and no refusals, sandbox
+denials or firewall blocks occurred.
+
+## Original surface-specific version
+
 December 24, 2026 · Follow-up to [Session 6](../session-6.md)
 
 Daniel approved local Web Audio for Rusty's jump and footsteps. The game

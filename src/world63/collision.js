@@ -20,8 +20,7 @@ export function footprint(corners, y, island = null) {
     }
     return { x, z, offset: a.x * x + a.z * z }
   })
-  const footing = island === null ? 'stone' : 'grass'
-  return { center, edges, island, footing, height: () => y, depth: island === null ? 0 : 1.1 }
+  return { center, edges, island, height: () => y, depth: island === null ? 0 : 1.1 }
 }
 
 export function inset(surface, p) {
@@ -45,7 +44,6 @@ export function runway(a, b, width, sag = 0) {
   const dx = b.x - a.x, dz = b.z - a.z
   const length = Math.hypot(dx, dz)
   const strip = rectangle(a.clone().lerp(b, .5), width, length, Math.atan2(dx, dz))
-  strip.footing = 'wood' // Plank bridges, ramps and timber rails.
   strip.height = p => {
     const t = Math.max(0, Math.min(1, ((p.x - a.x)*dx + (p.z - a.z)*dz) / length**2))
     return a.y + (b.y - a.y)*t - 4*sag*t*(1-t)

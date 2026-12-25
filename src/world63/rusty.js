@@ -79,7 +79,7 @@ export async function addRusty(scene, surfaces) {
       const start = action.time - dt*action.timeScale
       const crossed = frame => start < frame/30 && action.time >= frame/30
       if (sprint ? crossed(6) || crossed(15) : crossed(2) || crossed(16)) {
-        onStep(player.footing, speed)
+        onStep(speed)
       }
     }
 

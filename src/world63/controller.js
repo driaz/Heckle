@@ -123,7 +123,6 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   return {
     position, velocity, step,
     get grounded() { return !!support },
-    get footing() { return support?.footing },
     get island() { return island },
     get flip() { return flip },
   }
