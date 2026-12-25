@@ -52,3 +52,21 @@ reported “Unknown resource” for the WAV, so neither file could be saved
 locally. No shell download was attempted. Daniel then explicitly selected
 Web Audio for both effects. No command refusals, firewall or sandbox
 denials, new images, music generation, production builds or narrator sessions.
+
+## OpenAI Sound footstep auditions
+
+Daniel requested three standalone WAV downloads for comparison. Each
+4.5-second clip is 864,044 bytes. The prompts requested six isolated
+running contacts per surface with room to cut between them.
+
+| Surface | WAV returned by Sound | Task |
+| --- | --- | --- |
+| grass | `music-4.5s-c1801a86af6a.wav` | `audiogen_6b2df72b43010a98cfa5ca1b819b306b` |
+| stone | `music-4.5s-62eb89697361.wav` | `audiogen_6b2df7195fa271c75f3341c2b24db510` |
+| wood | `music-4.5s-ccb4099c4ebf.wav` | `audiogen_6b2df732e2ec1f4e539a463a843de883` |
+
+Sound returned temporary download links and matching data files. Daniel
+is handling the downloads. No shell downloads or audio imports were made.
+The clips have not been auditioned here. The Web Audio effects remain
+active and the rendering counts above are unchanged. No new approvals,
+refusals or firewall or sandbox denials during this follow-up.
