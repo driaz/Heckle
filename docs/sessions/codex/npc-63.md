@@ -1,5 +1,30 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — gold pickup burst and softer chime
+
+Each coin now releases seven small gold glints at its center. They drift
+apart, rise and disappear over 280–380 ms. One instanced batch adds a
+single call while active and 14 triangles per fresh burst. The initial
+scene stays at 1,083,992 triangles and 118 cached calls before culling.
+Active bursts replace heavier coins, with at most 119 calls. The last
+frame of the first-coin review submitted 983,600 triangles and 82 calls.
+
+I retuned the two strikes in the existing recording to about 980 and
+1,960 Hz, rounded the first attack and gave the second a quiet harmonic
+tail. The sound lasts 320 ms. The music and movement sounds are unchanged.
+Local code-rendered auditions under `assets/audio/sfx/` are
+`preview-coin-sparkle.wav` and `preview-coin-sparkle-row.wav`.
+No new generated media from Sound or image generation.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=gold'`.
+I checked the game's four-frame capture `shots/b-1798177788269-daf4a32c.jpg`
+at contact and 85, 190 and 295 ms, then removed the temporary review hook.
+No command refusals, firewall or sandbox denials. Controller, lint and
+whitespace checks passed. At 30, 60 and 120 fps, all 25 pickups could
+overlap without duplicates or lingering sparkles. Simulated Web Audio
+checks passed, including three rapid pickups without clipping. The live
+sound balance still needs a listening pass.
+
 ## December 25 — 25 spinning coins
 
 Removed six of 31 coins (19.4%) from the denser groups, including one

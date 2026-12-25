@@ -93,7 +93,11 @@ async function loadCoin(context) {
   const sound = await context.decodeAudioData(await response.arrayBuffer())
   const rate = sound.sampleRate
   const clip = context.createBuffer(sound.numberOfChannels, Math.round(rate*.32), rate)
-  const pitch = 1.4
+  // The two strikes in the recording are about 785 and 1400 Hz. Retune
+  // them to an octave, changing speed in the dip just before strike two.
+  const body = 980
+  const first = body/785, second = 2*body/1400
+  const split = .105*rate/first
   for (let c = 0; c < sound.numberOfChannels; c++) {
     const source = sound.getChannelData(c)
     function read(x) {
@@ -102,14 +106,20 @@ async function loadCoin(context) {
       return source[j] + (source[j+1]-source[j])*(x-j)
     }
     const data = clip.getChannelData(c)
-    // Lift both strikes together. A faint detuned reflection widens the
-    // ring, and the octave glint fades before the second strike.
+    let soft = 0
+    const smoothing = 1-Math.exp(-tau*4500/rate)
     for (let i = 0; i < data.length; i++) {
       const t = i/rate
-      const ring = read(i*pitch) + .21*read((i-.013*rate)*pitch*1.006)
-      const glint = .33*read(i*pitch*2)*Math.exp(-t/.021)
-      const fade = Math.min(1, t/.001, (data.length-1-i)/(.15*rate))
-      data[i] = (ring + glint)*fade
+      const ring = read(Math.min(i, split)*first + Math.max(0, i-split)*second)
+      soft += smoothing*(ring-soft)
+      // A quiet resonance blooms under the second strike and dies away
+      // with the sparkles. Keep the first contact short and rounded.
+      const age = Math.max(0, (i-split)/rate)
+      const phase = tau*body*age
+      const bloom = (1-Math.exp(-age*95))*Math.exp(-age*12)
+      const shimmer = bloom*(.15*Math.sin(phase) + .075*Math.sin(3.01*phase))
+      const fade = Math.min(1, t/.003, (data.length-1-i)/(.08*rate))
+      data[i] = (.92*soft + shimmer)*fade
     }
   }
   return clip

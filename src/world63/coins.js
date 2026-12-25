@@ -52,7 +52,7 @@ export function coinCounter(groups, onPickup) {
           mesh.visible = last > 0
         }
         count++
-        onPickup?.()
+        onPickup?.(p, radius)
       }
     }
     return count !== before
