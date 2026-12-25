@@ -1,5 +1,16 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — second grass edit
+
+Daniel preferred the soft preview and wanted a slightly gentler attack.
+The local `assets/audio/sfx/preview-grass-softer.wav` edit eases the
+first 22 ms of each contact and blends in 39% low-pass filtered audio.
+Compared with the soft preview, peak level fell 2.0 dB and RMS fell
+1.3 dB. All six contacts remain within 0.1 ms of their previous timing.
+The game still uses the generic run. No new generations, approvals,
+refusals or denials. Scene counts remain 1,066,816 triangles and 118
+cached calls before culling.
+
 ## December 25 — softer grass auditions
 
 Daniel heard a sharp, dirt-like edge in the grass sound. The local
