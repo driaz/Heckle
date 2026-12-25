@@ -59,15 +59,13 @@ function relief(parent, points, z, depth, mat, bevel) {
 }
 
 export function spring(scene, position, scale=1) {
-  for (const [radius, height] of [[.816,.15],[.718,.839]]) {
-    const top = position.clone().setY(position.y + height*scale)
-    scene.userData.surfaces?.push(disc(top, radius*scale, height*scale))
-  }
   const pad = group(scene, position)
   pad.scale.setScalar(scale)
+  const shaft = group(pad, V(0,0,0))
+  const cap = group(pad, V(0,0,0))
   lathe(pad, [[0,.01],[.802,.01],[.816,.025],[.816,.133],[.8,.15],[.635,.15],[.62,.134],[.62,.053],[0,.053]], steel)
   rod(pad,V(0,.046,0),V(0,.073,0),.625,.625,dark,64)
-  rod(pad,V(0,.056,0),V(0,.612,0),.308,.308,dark,48)
+  rod(shaft,V(0,.056,0),V(0,.612,0),.308,.308,dark,48)
   for (let i = 0; i < 16; ++i) {
     const a = tau*i/16, x = .723*Math.cos(a), z = .723*Math.sin(a)
     rod(pad,V(x,.147,z),V(x,.161,z),.028,.022,i%2 ? dark : 0x655641,6)
@@ -76,18 +74,33 @@ export function spring(scene, position, scale=1) {
     const angle = i * tau / 54
     return V(.382*Math.cos(angle),.078+.53*i/180,.382*Math.sin(angle))
   })
-  mesh(pad, new T.TubeGeometry(new T.CatmullRomCurve3(coil), 220, .046, 10), steel)
-  lathe(pad, [[0,.54],[.51,.54],[.54,.59],[.54,.62],[0,.62]], dark)
-  lathe(pad, [[0,.582],[.661,.582],[.697,.594],[.718,.624],[.718,.78],[.702,.816],[.671,.832],[.559,.832],[.54,.813],[0,.813]], red)
-  rod(pad,V(0,.811,0),V(0,.821,0),.529,.529,0xaa1717,64)
-  rod(pad,V(0,.82,0),V(0,.833,0),.523,.523,red,80)
+  mesh(shaft, new T.TubeGeometry(new T.CatmullRomCurve3(coil), 220, .046, 10), steel)
+  lathe(cap, [[0,.54],[.51,.54],[.54,.59],[.54,.62],[0,.62]], dark)
+  lathe(cap, [[0,.582],[.661,.582],[.697,.594],[.718,.624],[.718,.78],[.702,.816],[.671,.832],[.559,.832],[.54,.813],[0,.813]], red)
+  rod(cap,V(0,.811,0),V(0,.821,0),.529,.529,0xaa1717,64)
+  rod(cap,V(0,.82,0),V(0,.833,0),.523,.523,red,80)
   const star = Array.from({length:10}, (_,i) => {
     const a = i*tau/10 + .52, radius = i%2 ? .208 : .413
     return [Math.cos(a)*radius, Math.sin(a)*radius]
   })
-  const emblem = relief(pad,star,0,.009,white,.007)
+  const emblem = relief(cap,star,0,.009,white,.007)
   emblem.rotation.x = -Math.PI/2
   emblem.position.y = .837
+
+  if (!scene.userData.surfaces) return
+  for (const part of [...shaft.children, ...cap.children]) part.userData.dynamic = true
+  const base = disc(position.clone().setY(position.y + .15*scale), .816*scale, .15*scale)
+  const top = disc(position.clone().setY(position.y + .839*scale), .718*scale, .839*scale)
+  // Keep the bottom of the coil anchored and the star rigid. Collision,
+  // contact shadow and boots all follow the same moving surface.
+  top.setSpringOffset = offset => {
+    cap.position.y = offset
+    shaft.scale.y = 1 + offset/(.612-.056)
+    shaft.position.y = .056*(1-shaft.scale.y)
+    top.depth = (.839 + offset)*scale
+  }
+  top.height = () => position.y + top.depth
+  scene.userData.surfaces.push(base, top)
 }
 
 export function placeCoins(scene, placements, small=false) {

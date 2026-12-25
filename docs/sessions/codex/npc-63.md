@@ -1,5 +1,35 @@
 # World 63 — patrols, movement and sound
 
+## December 25 — working star springs
+
+Both star caps and coils now move independently of their fixed bases.
+Landing on a cap compresses it for 10 physics ticks and drives it back
+through neutral in six more. Rusty bends his knees with the plate, launches
+4.5 units above it even with jump released, and can still steer and flip.
+The coil overshoots and settles. Landing on the star again repeats the bounce.
+The spring never becomes a respawn checkpoint.
+
+Daniel asked for two more audible rebounds after the initial boing.
+The game synthesizes one continuous 0.59-second Web Audio effect on release,
+with a softer, faster sweep each time. The local audition file is
+`assets/spring-boing-preview.wav`. It is not a runtime dependency.
+The envelope has three peaks at 44.1 and 48 kHz. No AI media was generated.
+
+Tested both pads with side approaches, held and released jump, buffered
+input, successive landings and a midair flip. Each release triggered one
+sound. Checked the controller, obstacles, shortcuts, ESLint and whitespace.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=springs'`
+twice. The first strip showed raised boots during compression. Sampling
+the landing frames fixed that. The final views are
+`shots/b-1798181068786-d8cbc01d.jpg` and `shots/b-1798181068853-5a83eec3.jpg`.
+The temporary review code is removed. The sun shadow stays cached at rest
+during the brief motion. Rusty's contact shadow tracks the cap.
+
+The moving parts add nine calls and no triangles. With the local coat the
+unculled scene totals 1,091,192 triangles and 127 cached calls, plus one
+call while sparkles are visible. Spawn submitted 1,003,266 triangles and
+85 calls. No command refusals, sandbox or firewall denials.
+
 ## December 25 — Tiny Troublemaker’s optional peach coat
 
 Daniel chose to keep the fur GLB local. Both versions live in

@@ -96,7 +96,7 @@ export async function play(renderer, query) {
     let reset = false
     while (elapsed >= tick) {
       input.pressed = pending
-      reset = player.step(input, audio.jump) || reset
+      reset = player.step(input, audio.jump, audio.spring) || reset
       if (counter.collect(player.position)) {
         score.textContent = counter.count + ' / ' + counter.total
       }

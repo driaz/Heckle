@@ -247,6 +247,8 @@ export async function addRusty(scene, surfaces) {
     // Skip the clip's long wind-up. Hold the extended legs on longer falls.
     const phase = T.MathUtils.clamp(1 - velocity.y/tune.jumpSpeed, 0, 2)
     jump.time = grounded ? 1.16 : .49 + .305*phase
+    // The landing frames keep both boots down as the knees absorb the load.
+    if (player.springCompression != null) jump.time = 1.1 + .22*player.springCompression
     mixer.update(dt)
 
     if (onStep && grounded && speed > .35) {

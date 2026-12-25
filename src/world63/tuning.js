@@ -7,6 +7,7 @@ export const movement = {
   airAcceleration: 39,
   airBraking: 32,
   jumpSpeed: 9.6,
+  springHeight: 4.5,
   doubleJumpHeight: 1.42,
   flipTime: .30, // seconds, limited to the second ascent
   gravity: 27,
@@ -53,4 +54,4 @@ export const troublemakers = {
 
 export const music = { volume: .21525 }
 
-export const effects = { jump: .17, jumpSemitones: -2, step: .14, coin: .16 }
+export const effects = { jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18 }

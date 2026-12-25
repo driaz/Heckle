@@ -1,7 +1,7 @@
 import { randomStream, tau } from './model.js'
 import { effects, movement } from './tuning.js'
 
-// Render the jump once at the playback sample rate.
+// Render each synthesized effect once at the playback sample rate.
 function sample(context, seconds, render) {
   const rate = context.sampleRate
   const buffer = context.createBuffer(1, Math.ceil(rate*seconds), rate)
@@ -15,6 +15,21 @@ function sample(context, seconds, render) {
   }
   for (let i = 0; i < data.length; i++) data[i] /= peak
   return buffer
+}
+
+function boing(context) {
+  // One continuous twang. Each upward pitch sweep swells in volume, then
+  // dips before the next, slightly quicker and softer, rebound.
+  let phase = 0
+  return sample(context, .59, (t, dt) => {
+    const cycle = Math.min(3, 5*t + 1.6*t*t)
+    const swell = Math.sin(Math.PI*cycle)**2
+    const hz = 310 - 32*t - 196*Math.cos(tau*cycle)*Math.exp(-2.3*t)
+    phase += tau*hz*dt
+    const ring = .29*Math.sin(2.02*phase) + .12*Math.sin(3.09*phase)
+    const envelope = (.24 + .76*swell)*Math.exp(-2.9*t - (t/.53)**14)
+    return (Math.sin(phase) + ring*Math.exp(-5*t)) * envelope
+  })
 }
 
 function bounce(context) {
@@ -127,6 +142,7 @@ async function loadCoin(context) {
 
 export function gameEffects(context, output) {
   const jumpSound = bounce(context)
+  const springSound = boing(context)
   const steps = contacts.map(contact => grassStep(context, contact))
   let next = 0
   let coinSound, nextCoin = 0
@@ -169,5 +185,8 @@ export function gameEffects(context, output) {
     const weight = .48 + .52*Math.min(1, speed/movement.runSpeed)
     play(clip, effects.step*weight, 1)
   }
-  return { jump, step, coin }
+  function spring() {
+    play(springSound, effects.spring, 1)
+  }
+  return { jump, step, coin, spring }
 }
