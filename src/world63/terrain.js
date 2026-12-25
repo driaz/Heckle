@@ -242,7 +242,7 @@ export function terrain(scene, ground=originalGround) {
         block(scene,point,[0,1,0,1],top-.29,.87,false,rng,.95,0,3)
         block(scene,point,[0,1,0,1],top,.326,true,rng,1,-1,3)
         scene.userData.surfaces?.push({
-          ...footprint([point(0,0), point(0,1), point(1,1), point(1,0)], top), depth: 1.16,
+          ...footprint([point(0,0), point(0,1), point(1,1), point(1,0)], top), depth: 1.16, footing: 'grass',
         })
         flora.bank(point,terraces.length+i*2+(side>0 ? 1 : 0))
       }

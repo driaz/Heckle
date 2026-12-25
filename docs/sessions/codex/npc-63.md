@@ -1,0 +1,54 @@
+# World 63 — Rusty's movement sounds
+
+December 24, 2026 · Follow-up to [Session 6](../session-6.md)
+
+Daniel approved local Web Audio for Rusty's jump and footsteps. The game
+prepares 16 short mono buffers once when audio starts. There are no extra
+audio requests or packages. The settings in [tuning.js](../../../src/world63/tuning.js)
+are .17 for jumping and .21 for the peak step level. Cloud-Hopping stays
+at .35. M now mutes the whole mix. Hidden tabs fade out and suspended
+contexts drop movement sounds so they cannot pile up behind the unlock prompt.
+
+## Sounds and trigger points
+
+- One original 225 ms rising pop plays on accepted takeoff. The second
+  jump uses the same buffer at 1.17× playback speed. Buffered jumps wait
+  for takeoff. A rejected press makes no sound.
+- Grass 1–5 combine a soft impact with a rustling brush. Stone 1–5 add
+  a sharper sole tap. Wood 1–5 use a hollow knock for bridges and ramps.
+  Each buffer runs 170 ms. Selection excludes the previous sample for that
+  surface. Pitch and level vary slightly and walking is quieter.
+- Measured Rusty's skinned boots in the two 30 Hz clips. The dominant
+  animation triggers contacts at frames 2 and 16 when walking and 6 and
+  15 when running. A 130 ms guard suppresses duplicate hits during blends.
+  The controller reports the current support and accepted jumps. No movement
+  values, animation keys, NPCs, collision dimensions or scenery changed.
+- Island paths use the grass bank, including packed dirt. Slabs, stairs
+  and other hard objects share the stone bank. The exact material on
+  unusual contacts such as a spring or fence post is an approximation.
+- Local untracked previews under `assets/audio/sfx/` are `preview-jump.wav`
+  (jump then double jump) and `preview-running.wav` (six contacts each on
+  grass, stone and wood). The game synthesizes its own buffers from
+  [effects.js](../../../src/world63/effects.js).
+
+## Checks and permissions
+
+The real rig and controller with simulated Web Audio produced 7 walking
+and 18 running contacts in four seconds each on all three materials at
+30, 60 and 120 fps. Tests covered non-repeating samples, idle and airborne
+silence, both jumps, rejected third press, buffered takeoff, blocked audio,
+mute and hidden tabs. All 314 supports have a surface label. Controller,
+obstacle, shortcut, ESLint and Git whitespace checks passed. Vite reported
+the live reload. The final balance against the music still needs a listening
+pass on the box. Scene counts remain 1,066,816 triangles and up to 118
+cached frame calls before culling, with 83 calls at spawn in Session 6.
+Audio adds no rendering work.
+
+The owner approved `git merge --no-edit origin/main` to bring in the revised
+audio permissions at `fd7331f`. The built-in Sound tool produced one unused
+0.5 s jump candidate (task `audiogen_6b2df4f9877dda5cdc5ecec794f571c9`).
+It returned links to the WAV and companion data. The resource reader
+reported “Unknown resource” for the WAV, so neither file could be saved
+locally. No shell download was attempted. Daniel then explicitly selected
+Web Audio for both effects. No command refusals, firewall or sandbox
+denials, new images, music generation, production builds or narrator sessions.

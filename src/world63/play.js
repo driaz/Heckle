@@ -7,7 +7,7 @@ import { addRusty } from './rusty.js'
 import { start, mapCamera } from './route.js'
 import { coinCounter } from './coins.js'
 import { addPatrols } from './patrol.js'
-import { startMusic } from './music.js'
+import { startAudio } from './music.js'
 
 export async function play(renderer, query) {
   const canvas = renderer.domElement
@@ -18,7 +18,7 @@ export async function play(renderer, query) {
   const { camera } = view
   const reviewing = import.meta.env.DEV && query.has('review')
   const compareTest = import.meta.env.DEV && query.get('render-test') === 'compare'
-  const onPadInput = !reviewing && !compareTest ? startMusic(query.get('music')) : null
+  const audio = !reviewing && !compareTest ? startAudio(query.get('music')) : null
   const [rusty, patrols] = await Promise.all([addRusty(scene, surfaces), addPatrols(scene)])
   if (compareTest) {
     const { compare } = await import('./compare.js')
@@ -67,7 +67,7 @@ export async function play(renderer, query) {
   const overhead = mapCamera()
   const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
   if (import.meta.env.DEV) (await import('./tune-panel.js')).tunePanel(view)
-  const sample = controls(canvas, reportPads, onPadInput)
+  const sample = controls(canvas, reportPads, audio.gamepadInput)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
@@ -89,7 +89,7 @@ export async function play(renderer, query) {
     let reset = false
     while (elapsed >= tick) {
       input.pressed = pending
-      reset = player.step(input) || reset
+      reset = player.step(input, audio.jump) || reset
       if (counter.collect(player.position)) {
         score.textContent = counter.count + ' / ' + counter.total
         renderer.shadowMap.needsUpdate = true
@@ -98,7 +98,7 @@ export async function play(renderer, query) {
       elapsed -= tick
     }
     view.update(player.position, dt, reset)
-    rusty.pose(player, dt)
+    rusty.pose(player, dt, audio.step)
     patrols.update(dt)
     output.draw()
   })

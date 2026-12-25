@@ -40,3 +40,6 @@ dist-ssr
 # Rebuilt with tools/blender.sh
 /assets/character/
 /tools/character/__pycache__/
+
+# Local auditions rendered from the in-game Web Audio buffers
+/assets/audio/sfx/preview-*.wav

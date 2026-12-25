@@ -1,4 +1,5 @@
 import { music } from './tuning.js'
+import { movementEffects } from './effects.js'
 
 // Overlap the quiet lead-in with the tail in memory. The first pass plays
 // the original introduction, subsequent passes jump past the overlap.
@@ -26,15 +27,19 @@ async function loopTrack(context, gain, track) {
   source.start()
 }
 
-export function startMusic(track) {
+export function startAudio(track) {
   const context = new AudioContext()
+  const master = context.createGain()
   const gain = context.createGain()
+  gain.gain.value = music.volume
+  gain.connect(master)
+  master.connect(context.destination)
+  const effects = movementEffects(context, master)
   let muted = false, triedPad = false
   function volume() {
-    gain.gain.setTargetAtTime(muted || document.hidden ? 0 : music.volume, context.currentTime, .01)
+    master.gain.setTargetAtTime(muted || document.hidden ? 0 : 1, context.currentTime, .01)
   }
-  gain.gain.value = 0
-  gain.connect(context.destination)
+  master.gain.value = 0
   volume()
   document.addEventListener('visibilitychange', volume)
 
@@ -71,9 +76,10 @@ export function startMusic(track) {
   window.addEventListener('pointerdown', unlock)
   window.addEventListener('click', unlock)
 
-  return function gamepadInput() {
+  function gamepadInput() {
     if (triedPad) return
     triedPad = true
     unlock()
   }
+  return { gamepadInput, ...effects }
 }

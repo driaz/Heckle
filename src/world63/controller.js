@@ -80,18 +80,20 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
-  function step({ x = 0, z = 0, pressed = false, held = false }) {
+  function step({ x = 0, z = 0, pressed = false, held = false }, onJump) {
     if (pressed) buffer = tune.jumpBuffer
     if (support) grace = tune.ledgeGrace
     if ((pressed || buffer > 0) && (support || grace > 0)) {
       buffer = grace = 0
       support = null
       velocity.y = tune.jumpSpeed
+      onJump?.(false)
     } else if (pressed && !usedDouble && !landingSoon(x, z)) {
       buffer = 0
       usedDouble = true
       velocity.y = Math.sqrt(2*tune.gravity*tune.doubleJumpHeight)
       flipDuration = Math.min(tune.flipTime, velocity.y/tune.gravity - tick)
+      onJump?.(true)
     }
     buffer = Math.max(0, buffer - tick)
     grace = Math.max(0, grace - tick)
@@ -121,6 +123,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   return {
     position, velocity, step,
     get grounded() { return !!support },
+    get footing() { return support?.footing },
     get island() { return island },
     get flip() { return flip },
   }

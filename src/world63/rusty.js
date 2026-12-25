@@ -49,7 +49,7 @@ export async function addRusty(scene, surfaces) {
   shadow.rotation.x = -Math.PI/2
   scene.add(actor, shadow)
 
-  function pose(player, dt) {
+  function pose(player, dt, onStep) {
     const { velocity, position, grounded } = player
     actor.position.copy(position)
     pivot.rotation.x = player.flip < 1 ? 2*Math.PI*T.MathUtils.smoothstep(player.flip,0,1) : 0
@@ -70,6 +70,18 @@ export async function addRusty(scene, surfaces) {
     const phase = T.MathUtils.clamp(1 - velocity.y/tune.jumpSpeed, 0, 2)
     jump.time = grounded ? 1.16 : .49 + .305*phase
     mixer.update(dt)
+
+    if (onStep && grounded && speed > .35) {
+      // Boot contacts measured in the 30 Hz source clips. Check the interval
+      // swept this frame so a slow render or clip wrap can't skip a strike.
+      const sprint = run.weight > walk.weight
+      const action = sprint ? run : walk
+      const start = action.time - dt*action.timeScale
+      const crossed = frame => start < frame/30 && action.time >= frame/30
+      if (sprint ? crossed(6) || crossed(15) : crossed(2) || crossed(16)) {
+        onStep(player.footing, speed)
+      }
+    }
 
     const floor = floorBelow(surfaces, position, position.y + .035)
     shadow.visible = !!floor
