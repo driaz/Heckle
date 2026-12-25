@@ -1,6 +1,20 @@
 # World 63 — Rusty's movement sounds
 
-## Current version — one sound for all surfaces
+## Lower jump pitch
+
+Daniel asked for a slightly lower jump. Both in-game takeoffs now use a
+Web Audio sweep transposed down two semitones. The 225 ms base length,
+.17 gain and 1.17× double-jump rate are unchanged. The local audition is
+`assets/audio/sfx/preview-jump-lower.wav`. The sample and pitch checks,
+ESLint and whitespace checks passed.
+
+OpenAI Sound returned a separate lower-register candidate for download,
+`music-0.5s-2620d25f1a55.wav` (96,044 bytes, task
+`audiogen_6b2df82a2b79e0775ed66bec90e09901`). It has not been imported
+or auditioned here. Scene counts remain 1,066,816 triangles and 118
+cached calls before culling. No new approvals, refusals or denials.
+
+## One sound for all surfaces
 
 Daniel asked for one generic running sound for now. The game uses one
 150 ms Web Audio boot sample on every surface. The footfall timing still

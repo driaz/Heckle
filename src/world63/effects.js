@@ -20,11 +20,12 @@ function sample(context, seconds, render) {
 function bounce(context) {
   // A quick compression into one curved upward squeak. The brighter
   // harmonics fall away early, leaving a soft, rounded tip to the glide.
+  const pitch = 2 ** (effects.jumpSemitones / 12)
   let phase = 0
   return sample(context, .225, (t, dt) => {
     const rise = 1 - Math.exp(-t*15)
     const hz = 220 + 105*Math.exp(-t*145) + 690*rise*rise
-    phase += tau*hz*dt
+    phase += tau*hz*pitch*dt
     const edge = .28*Math.sin(phase*2) + .13*Math.sin(phase*3)
     return (Math.sin(phase) + edge*Math.exp(-t*22)) * Math.exp(-t*8 - (t/.18)**6)
   })

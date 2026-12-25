@@ -53,4 +53,4 @@ export const troublemakers = {
 
 export const music = { volume: .35 }
 
-export const effects = { jump: .17, step: .21 }
+export const effects = { jump: .17, jumpSemitones: -2, step: .21 }
