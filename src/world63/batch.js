@@ -9,7 +9,7 @@ export function batchStatic(scene, combineWood=false) {
   const groups = []
   scene.traverse(obj => {
     if (obj.isGroup && obj !== scene) groups.push(obj)
-    if (!obj.isMesh || obj.isInstancedMesh) return
+    if (!obj.isMesh || obj.isInstancedMesh || obj.userData.dynamic) return
     const g = obj.geometry
     if (obj.material.userData.localGrain) {
       if (!g.hasAttribute('timber')) g.setAttribute('timber',g.attributes.position.clone())

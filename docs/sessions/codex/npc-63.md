@@ -1,0 +1,602 @@
+# World 63 — patrols, movement and sound
+
+## December 25 — include the approved coat in Git
+
+Daniel chose to ship the approved peach coat with the original. This
+supersedes the local-only decision below. Both Tiny GLBs and Rusty are
+explicit exceptions to the character build ignore rule. The default is
+`assets/character/tiny_troublemaker_fur.glb` (3,302,084 bytes). Use
+`?tiny=original` to compare the baseline. The fur build script remains
+available and the original file is unchanged.
+
+Checked the Git assets, embedded model data and variant selection.
+World 63 has a separate HTML entry outside the default build. No production
+build or deployment was run. The repo warns that bundles can contain keys.
+The full scene still uses 1,091,192 triangles and 127 cached calls with
+fur, plus one during sparkles. No generated media, approval prompts,
+command refusals, sandbox or firewall denials during this pass.
+
+## December 25 — a bigger sound for Tiny
+
+Daniel wanted more contrast between Tiny's size and his warning sound.
+The new 430 ms Web Audio snarl drops into a chestier rumble with slower
+flutter. In the first 200 ms of the 48 kHz audition the strongest frequency
+fell from about 280 Hz to 115 Hz. Peak gain is unchanged. The patter after
+the alert matches the previous preview byte for byte. The new local preview
+is `assets/audio/sfx/preview-tiny-snarl.wav`.
+
+Checked finite samples and a silent endpoint at 44.1, 48 and 96 kHz.
+All four chase tests, ESLint and whitespace checks passed. No scene changes.
+The full fur scene stays at 1,091,192 triangles and 127 cached calls plus
+one during sparkles. No AI media, new approval requests, command refusals,
+sandbox or firewall denials.
+
+## December 25 — Tiny’s higher warning growl
+
+Daniel heard a squeak in the bark. Replaced the upward pitch sweep with
+a 340 ms higher, steadier growl with an irregular low flutter. Kept the
+alert gain, trigger, running sounds and chase timing. The local Web Audio
+preview is `assets/audio/sfx/preview-tiny-growl.wav`.
+
+Verified finite samples and a silent endpoint at 44.1, 48 and 96 kHz.
+The preview after the alert matches the prior patter byte for byte.
+All four chase tests, ESLint and whitespace checks passed. Vite reported
+the reload. No rendering changes. The full fur scene remains at 1,091,192
+triangles and 127 cached calls plus one during sparkles. No AI media,
+new approval requests, command refusals, sandbox or firewall denials.
+
+## December 25 — a short bark and gentler paws
+
+Replaced Tiny's alert squeak with a 265 ms synthesized bark that drops
+into a little growl. The patter gain is down about 15% from .085 to .072.
+The grass brush has a lower cutoff and the attack is softer. Chase timing,
+distance falloff, music and Rusty's sounds are unchanged. The local Web
+Audio preview is `assets/audio/sfx/preview-tiny-bark.wav`.
+
+Checked the waveforms at 44.1, 48 and 96 kHz. The four chase tests, ESLint
+and whitespace checks passed. The audio-only change keeps the full fur scene
+at 1,091,192 triangles and 127 cached calls plus one during coin sparkles.
+No AI media, new approval requests, command refusals, sandbox or firewall
+denials during this pass.
+
+## December 25 — Tiny notices Rusty
+
+All three patrols now pause, hop and squeak when they spot Rusty. They
+use the existing Running clip to chase him, pull up short and return to
+the interrupted patrol. Contact remains harmless. The feet follow the
+grass height with a small correction for the run clip's low stance.
+Movement stays at least .35 units inside the home lawn. The plaza uses
+the higher of the two overlapping lawns. Each runner keeps a clear way
+back to its starting point, so hiding behind a spring or a tree can
+break pursuit. They do not navigate around obstacles or cross bridges.
+
+The Web Audio chirp plays once per encounter. A parked Rusty does not
+repeatedly trigger it. Two soft paw sounds alternate at frames 6 and 16
+of the 19-frame run. They fade with distance and stop when Tiny stops
+or heads home. The local audition is `assets/audio/sfx/preview-tiny-patter.wav`.
+No new runtime assets or AI media.
+
+Tested the real clips on both models and all lawns at 15, 30, 60 and
+120 fps. Ran `node --test tests/troublemakers.test.js`, the controller,
+obstacle and shortcut checks, ESLint and whitespace checks. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=chase'`. Saved
+`shots/b-1798181455050-4c059f7e.jpg` and `shots/b-1798181455089-fc8721d3.jpg`,
+then removed the temporary review hook. Spawn submitted 1,003,266 triangles
+and 85 calls. The full scene with fur remains at 1,091,192 triangles and
+127 cached calls, plus one during coin sparkles. No command refusals,
+sandbox or firewall denials.
+
+## December 25 — working star springs
+
+Both star caps and coils now move independently of their fixed bases.
+Landing on a cap compresses it for 10 physics ticks and drives it back
+through neutral in six more. Rusty bends his knees with the plate, launches
+4.5 units above it even with jump released, and can still steer and flip.
+The coil overshoots and settles. Landing on the star again repeats the bounce.
+The spring never becomes a respawn checkpoint.
+
+Daniel asked for two more audible rebounds after the initial boing.
+The game synthesizes one continuous 0.59-second Web Audio effect on release,
+with a softer, faster sweep each time. The local audition file is
+`assets/spring-boing-preview.wav`. It is not a runtime dependency.
+The envelope has three peaks at 44.1 and 48 kHz. No AI media was generated.
+
+Tested both pads with side approaches, held and released jump, buffered
+input, successive landings and a midair flip. Each release triggered one
+sound. Checked the controller, obstacles, shortcuts, ESLint and whitespace.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=springs'`
+twice. The first strip showed raised boots during compression. Sampling
+the landing frames fixed that. The final views are
+`shots/b-1798181068786-d8cbc01d.jpg` and `shots/b-1798181068853-5a83eec3.jpg`.
+The temporary review code is removed. The sun shadow stays cached at rest
+during the brief motion. Rusty's contact shadow tracks the cap.
+
+The moving parts add nine calls and no triangles. With the local coat the
+unculled scene totals 1,091,192 triangles and 127 cached calls, plus one
+call while sparkles are visible. Spawn submitted 1,003,266 triangles and
+85 calls. No command refusals, sandbox or firewall denials.
+
+## December 25 — Tiny Troublemaker’s optional peach coat
+
+Daniel initially chose to keep the fur GLB local. Both versions live in
+`assets/character/`. Git tracks `tiny_troublemaker.glb` and the build
+scripts. Run `./tools/blender.sh tiny` to make `tiny_troublemaker_fur.glb`
+with embedded 1024 px maps. The build preserves the original when present
+and recreates it from the Meshy source when absent. World 63 uses the coat
+when available. Use `?tiny=original` for the baseline. If the coat file
+is absent, the game falls back to the original even with `?tiny=fur`.
+
+The coat follows `ref/Tiny_Troublemaker_Char_Sheet.png`. Directional
+strokes, short tapered tufts and gentle edge lighting leave the eyes,
+brows and mouth clear. The first pass was too pale and shaggy. Shorter
+tufts and warmer color fixed the white patches in the second playtest.
+Individual tufts can still catch light in close side views.
+
+Each variant uses a single mesh and material shared across three patrols.
+The coat adds 2,400 triangles per actor, from 17,382 to 19,782. The full
+scene with fur has 1,091,192 triangles and 118 cached calls before culling,
+plus one call during coin sparkles. The gameplay capture submitted
+1,090,428 triangles and 117 calls. The original scene has 1,083,992
+triangles with the same call count.
+
+Verified the original files against Git and compared the original vertices,
+UVs, skin, bind matrices and all three animation clips with the variant.
+Checked indices and normalized weights. Tested Vite model selection with
+both models and with the fur GLB excluded. Controller, obstacle, shortcut,
+ESLint and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=coat'`
+twice. Initial gameplay and comparison captures are
+`shots/b-1798180595660-46ef56af.jpg` and `shots/b-1798180595673-30ef345a.jpg`.
+Final gameplay and comparison are `shots/b-1798180652677-e88c5d27.jpg`
+and `shots/b-1798180652690-2ad09845.jpg`. Removed the temporary camera
+hook. The Blender launcher was pre-approved and unchanged. No AI images,
+command refusals, sandbox or firewall denials during this pass.
+
+## December 25 — raised chin and occasional glances
+
+Raised Rusty's resting chin three degrees to about five degrees above
+level. A head and neck turn now starts 1.5–2.6 seconds into a quiet
+interval. Rusty holds the glance for 0.4–0.85 seconds, returns to center
+and looks the other way on the next glance. He waits 2.6–4.8 seconds
+between looks and skips a glance if the toe taps are too close.
+Movement and jumps fade the turn out and restart the wait.
+
+The rig checks at 30, 60 and 120 fps covered alternating glances, short
+holds, no overlap with the toe taps and movement interruptions. The two
+toe lifts remained silent. Controller, ESLint and whitespace checks passed.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=glances'`.
+I checked the rear and front views in `shots/b-1798180140131-d124be62.jpg`
+and removed the temporary review hook. The close view submitted 551,811
+triangles and 16 calls. Full scene totals remain 1,083,992 triangles and
+118 cached calls before culling, plus one call during coin sparkles.
+No generated assets, command refusals, sandbox or firewall denials.
+
+## December 25 — two quiet toe taps
+
+Removed the arm fold. Rusty relaxes his gloves at his sides, leans onto
+the left leg, taps his right boot twice and glances ahead. The second tap
+is smaller. The 2.8 s gesture plays over the breathing and tail loop.
+It adds no audio, movement or collision changes. The first wait is five
+seconds and each repeat follows a fresh 8–15 s pause.
+
+Measured the skinned boots through the gesture. The right toe lifted
+about .044 and .036 world units. The heel and planted sole moved less
+than .003 world units. At 30, 60 and 120 fps the rig produced two taps
+per gesture, no idle footsteps and correct delays and movement resets.
+Controller, ESLint and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=toe-taps'`.
+I inspected the play and front views in `shots/b-1798179926039-42a98afa.jpg`
+and removed the temporary review hook. The close view submitted 606,359
+triangles and 33 calls. Scene totals remain 1,083,992 triangles and 118
+cached calls before culling, plus one call during coin sparkles. No new
+generated assets, command refusals, sandbox or firewall denials.
+
+## December 25 — forward gaze and folded arms
+
+Rusty now looks along the path, with the head marker about 2 degrees
+above level instead of 18 degrees down. Relaxed the bent elbow, wrists
+and fingers before the gesture. After five seconds at rest he folds his
+arms with the right glove above the left, then opens them again. Both
+poses keep the same breathing and tail motion. The old stretch supplies
+the reference frame and duration only. The 8–15 second waits and movement
+reset remain in place. The large gloves sit close together at the cuffs.
+
+Daniel approved both narrator-free review commands,
+`open 'http://localhost:5173/world-63.html?review=fold'` and
+`open 'http://localhost:5173/world-63.html?review=arms'`. Compared four
+poses in `shots/b-1798179595367-4eebca1b.jpg` and checked the transition
+from two angles in `shots/b-1798179707091-e5f42c67.jpg`. Removed both
+temporary review hooks. The last close view submitted 606,359 triangles
+and 33 calls. The full scene remains at 1,083,992 triangles and 118
+cached calls before culling, plus one call during coin sparkles.
+
+Rig tests at 30, 60 and 120 fps passed for timing, movement interrupts,
+jumping, gaze, planted feet and breathing and tail continuity. Controller,
+ESLint and whitespace checks passed. No generated assets, command
+refusals, sandbox or firewall denials.
+
+## December 25 — gentle tail sway and relaxed hands
+
+Rusty's tail now sways over the existing 3.6 s standing breath. Four
+joints rotate in sequence so the brush follows the base. Each forearm
+swings out slightly and the wrist follows with a small delay. The two
+hands have different timing. All of this blends away when Rusty moves,
+jumps or stretches. The breathing amplitude and stretch schedule are
+unchanged.
+
+The play-camera projection showed about 20 pixels of total side-to-side
+travel at the last tail joint. Rig checks confirmed a continuous loop,
+planted feet and no idle footsteps before and after stretching. Timing
+and movement resets passed at 30, 60 and 120 fps. The controller, ESLint
+and whitespace checks passed.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=tail'`.
+I inspected both views in `shots/b-1798179268238-723c16d5.jpg` and removed
+the temporary review hook. The close view submitted 606,359 triangles
+and 33 calls. Scene totals remain 1,083,992 triangles and 118 cached
+calls before culling, plus one call during coin sparkles. No generated
+assets, command refusals, sandbox or firewall denials.
+
+## December 25 — stronger standing breath
+
+Increased the chest and shoulder offsets by 50% on all axes. The breath
+still takes 3.6 seconds. At the 1672 × 941 play camera the left shoulder
+now moves about 2.7 pixels, up from 1.8. The motion remains subtle in the
+rear view. No extra gesture or tail motion in this pass.
+
+The rig checks confirmed a smooth loop and planted hips and feet before
+and after a stretch. At 30, 60 and 120 fps the five-second delay, random
+8–15 s waits and movement resets still passed. Controller, ESLint and
+whitespace checks passed. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=standing'`.
+I inspected `shots/b-1798178936636-294369aa.jpg` and removed the temporary
+review hook. The normal play view submitted 1,005,870 triangles and 83
+calls. Scene totals remain 1,083,992 triangles and 118 cached calls before
+culling, with one extra call during a coin burst. No generated assets,
+command refusals, sandbox or firewall denials.
+
+## December 25 — breathing between stretches
+
+Rusty's relaxed pose now loops through a 3.6 s breath. His upper spine
+rises slightly and his shoulders follow, with a longer exhale. The motion
+uses the existing rest blend, so it eases out when Rusty moves, jumps or
+stretches. The GLB and stretch schedule are unchanged.
+
+Measured the rig before and after a stretch. The shoulders travel about
+0.8% of Rusty's height and the hips and feet remain planted. Checks at
+30, 60 and 120 fps confirmed the five-second delay, 8–15 s waits and
+movement resets. Controller, lint and whitespace checks passed.
+Daniel approved `open 'http://localhost:5173/world-63.html?review=breath'`.
+I inspected `shots/b-1798178729150-094579be.jpg` and removed the temporary
+capture hook. The close view submitted 606,359 triangles in 33 calls.
+The scene remains at 1,083,992 triangles and 118 cached calls before
+culling, plus one call during coin sparkles. No new generated assets,
+command refusals, sandbox or firewall denials.
+
+## December 25 — Rusty's idle stretch timing
+
+Rusty holds the relaxed first frame of Idle_03 for five seconds while
+stationary on the ground. He then performs one full 4.27 s stretch and
+rests for a fresh random 8–15 s after it ends. Movement or leaving the
+ground cancels a stretch and resets the wait. The existing animation
+blend eases interruptions. The map pauses the timer along with gameplay.
+The standing pose is still between stretches. No changes to the GLB,
+controller, movement speeds, footsteps or coin effects.
+
+Verified on the real rig at 30, 60 and 120 fps with controlled random
+draws for short, long and midpoint waits. Checked walking, running,
+small movements, jumping, mid-stretch cancellation and no idle footsteps.
+Controller, ESLint and whitespace checks passed. Daniel approved
+`open 'http://localhost:5173/world-63.html?review=rest'`. The game strip
+`shots/b-1798178581189-646bc84d.jpg` shows the same pose at 4.9 and
+9.5 seconds with the full stretch between them. The temporary capture
+hook was removed. The close view submitted 606,359 triangles in 33 calls.
+Scene totals remain 1,083,992 triangles and 118 cached calls before
+culling, with one extra call during the coin burst. No generated assets,
+command refusals, sandbox or firewall denials.
+
+## December 25 — longer gold sparkle fade
+
+Kept the seven glints and quick outward burst. Each glint is about 20%
+larger with a stronger halo and lasts 380–500 ms, up from 280–380 ms.
+Sound and character animation are unchanged. The full scene remains at
+1,083,992 triangles and 118 cached calls before culling, with one extra
+call while sparkles are visible. The last capture frame submitted
+983,600 triangles in 82 calls.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=glints'`.
+I inspected the fresh game strip `shots/b-1798178308837-05888695.jpg` at
+contact and 85, 295 and 405 ms, then removed the temporary review hook.
+All 25 simultaneous bursts cleared by 500 ms at 30, 60 and 120 fps.
+ESLint and whitespace checks passed. No generated assets, command
+refusals, sandbox or firewall denials.
+
+### Rusty's idle trigger
+
+Checked the real rig and mixer. Idle_03 starts at spawn and loops every
+4.27 seconds. Its clock keeps advancing through movement and jumps.
+When grounded below 1.47 units/s, Rusty blends back into the current
+phase, reaching about 95% idle 0.23 seconds after a full stop. There
+is no wait before the stretch, so short pauses can reveal it mid-motion.
+This was a diagnostic check only. A delay before the stretch remains an
+option for a future tuning pass.
+
+## December 25 — gold pickup burst and softer chime
+
+Each coin now releases seven small gold glints at its center. They drift
+apart, rise and disappear over 280–380 ms. One instanced batch adds a
+single call while active and 14 triangles per fresh burst. The initial
+scene stays at 1,083,992 triangles and 118 cached calls before culling.
+Active bursts replace heavier coins, with at most 119 calls. The last
+frame of the first-coin review submitted 983,600 triangles and 82 calls.
+
+I retuned the two strikes in the existing recording to about 980 and
+1,960 Hz, rounded the first attack and gave the second a quiet harmonic
+tail. The sound lasts 320 ms. The music and movement sounds are unchanged.
+Local code-rendered auditions under `assets/audio/sfx/` are
+`preview-coin-sparkle.wav` and `preview-coin-sparkle-row.wav`.
+No new generated media from Sound or image generation.
+
+Daniel approved `open 'http://localhost:5173/world-63.html?review=gold'`.
+I checked the game's four-frame capture `shots/b-1798177788269-daf4a32c.jpg`
+at contact and 85, 190 and 295 ms, then removed the temporary review hook.
+No command refusals, firewall or sandbox denials. Controller, lint and
+whitespace checks passed. At 30, 60 and 120 fps, all 25 pickups could
+overlap without duplicates or lingering sparkles. Simulated Web Audio
+checks passed, including three rapid pickups without clipping. The live
+sound balance still needs a listening pass.
+
+## December 25 — 25 spinning coins
+
+Removed six of 31 coins (19.4%) from the denser groups, including one
+of a nearly overlapping pair. The longer jump arc retains both ends and
+its middle marker. The remaining coins turn in place every five seconds
+and show the raised question mark on both sides. During play they receive
+shadows but no longer cast a fixed silhouette into the cached shadow map.
+The full scene with both faces, Rusty and three patrols has 1,083,992
+triangles and 118 cached calls before culling, within the 2M and 300 limits.
+
+Raised the existing sample's pitch another 6% and gave the upper octave
+a slightly stronger, longer attack at the same .16 gain. The untracked
+auditions are `assets/audio/sfx/preview-coin-bright.wav` and
+`assets/audio/sfx/preview-coin-bright-row.wav`. No new generated assets.
+
+Daniel approved updating `tools/check-controller.js` for the new count and
+rotation. Controller, obstacle, shortcut, ESLint and whitespace checks
+passed. At 30, 60 and 120 fps the coins completed a full turn in five
+seconds. Ray tests hit the stamp on both sides. Simulated Web Audio
+verified 25 unique pickups, mute, movement sounds and both tracks.
+Three rapid pickups stayed below clipping. Vite reported the reload.
+Visual pacing and the final mix still need a live playtest. No command
+approval prompts, refusals, sandbox or firewall denials.
+
+## December 25 — brighter gold coin pickup
+
+World 63 now pitches the existing coin sample up 32% and blends in a
+quiet, slightly detuned reflection 13 ms later. A brief octave shimmer
+accents the attack. The sound still lasts 320 ms at .16 gain. The
+recording, music, jump and footsteps are unchanged.
+
+The local previews are `assets/audio/sfx/preview-coin-gold.wav` and
+`assets/audio/sfx/preview-coin-gold-row.wav`. I also re-rendered the
+previous `assets/audio/sfx/preview-coin.wav` from the original recording
+because the simulated channel copy had left that preview silent.
+The first strike moved from roughly 785 to 1,035 Hz. Three overlapping
+pickups stayed below clipping at both 55 and 165 ms spacing.
+
+Simulated Web Audio checks passed for 31 pickups, duplicate suppression,
+mute, suspended and hidden playback, both tracks and movement sounds.
+ESLint and whitespace checks passed. Vite reported a reload. The new
+balance still needs a listen in live play. No new generated assets,
+approval prompts, refusals or sandbox or firewall denials. The scene
+remains at 1,066,816 triangles and 118 cached calls before culling,
+within the approved 2M triangle limit.
+
+## December 25 — coin pickups and Sly-Sneaky-March
+
+[World 63](http://localhost:5173/world-63.html) now defaults to
+Sly-Sneaky-March. [Cloud-Hopping](http://localhost:5173/world-63.html?music=cloud)
+remains available at the same .21525 gain. The game uses the existing
+`public/audio/coin.wav` at .16 gain, with a 1 ms fade-in and a soft cutoff
+at 320 ms in memory. The source file is unchanged. Each new pickup fires
+one sound. A 55 ms minimum spacing separates overlapping pickups.
+
+The local audition is `assets/audio/sfx/preview-coin.wav`. Simulated Web
+Audio with the actual files verified all 31 pickups, repeat suppression,
+simultaneous pickups, mute, hidden and suspended audio, and both music
+selections. The lower jump and soft step waveforms still matched their
+previews. Controller, ESLint and whitespace checks passed. Vite reloaded
+the changes. The balance in live play remains to be heard. No new
+generations, approvals, refusals or denials. Counts remain 1,066,816
+triangles and 118 cached calls before culling.
+
+## December 25 — extra-soft footsteps and lower music
+
+Daniel chose the second soft grass preview for all surfaces. World 63
+now prepares its six contacts at 48 kHz in Web Audio and plays them in
+sequence at the existing animation contacts. The original generic run
+recording remains in the repo but is no longer loaded. Music gain for
+both tracks fell another 18%, from .2625 to .21525. Jump settings and
+the .14 step gain control are unchanged.
+
+Simulated playback with both tracks matched the six approved contacts
+within .01 dB each, with waveform correlations above .99999. The local
+check rendered `assets/audio/sfx/preview-final-grass.wav` for comparison.
+The lower jump preview, mute and duplicate-step guard checks passed.
+ESLint and Git whitespace checks passed. Vite reloaded both changed
+modules. Final listening balance on the box remains unverified. No new
+Sound generations, command approvals, refusals or denials. Scene counts
+remain 1,066,816 triangles and 118 cached calls before culling.
+
+## December 25 — second grass edit
+
+Daniel preferred the soft preview and wanted a slightly gentler attack.
+The local `assets/audio/sfx/preview-grass-softer.wav` edit eases the
+first 22 ms of each contact and blends in 39% low-pass filtered audio.
+Compared with the soft preview, peak level fell 2.0 dB and RMS fell
+1.3 dB. All six contacts remain within 0.1 ms of their previous timing.
+The game still uses the generic run. No new generations, approvals,
+refusals or denials. Scene counts remain 1,066,816 triangles and 118
+cached calls before culling.
+
+## December 25 — softer grass auditions
+
+Daniel heard a sharp, dirt-like edge in the grass sound. The local
+`assets/audio/sfx/preview-grass-soft.wav` edit eases in the first 15 ms
+of each of the six original Web Audio contacts and softens the treble
+with a blend of dry and low-pass filtered audio. Peak level fell 4.9 dB
+and overall RMS fell 3.5 dB. Contact timing is unchanged.
+
+OpenAI Sound also returned a separate fresh-grass audition for download,
+`music-4.5s-1c1a1a2b012d.wav` (864,044 bytes, task
+`audiogen_6b2dfa9d2c69ba8ae2382c88a12e20f6`). This take has not been
+auditioned or imported here. The generic run remains active in the game.
+No new command approvals, refusals or denials. Counts remain 1,066,816
+triangles and 118 cached calls before culling.
+
+## December 25 — quieter footsteps
+
+Daniel approved the jump and found the steps too prominent. Footstep
+gain dropped from .21 to .14 (one third lower, about −3.5 dB). The
+generic recording remains active on every surface. Music and both jump
+sounds are unchanged. Simulated playback verified 20 contacts, mute,
+both track levels and both jump waveforms. ESLint and whitespace passed.
+
+The local previews are `preview-quieter-run.wav` and `preview-grass-only.wav`
+in `assets/audio/sfx/`. The latter is the grass excerpt of the original
+Web Audio demo. The separate OpenAI Sound grass audition below was
+retrieved for comparison only. No new generations, approval requests
+or denials. Counts remain 1,066,816 triangles and 118 cached calls
+before culling.
+
+## December 25 — recorded run and quieter music
+
+Daniel saved the generic OpenAI Sound recording as
+[`generic-run.wav`](../../../assets/audio/sfx/generic-run.wav). The original
+691,244-byte stereo WAV is tracked unchanged. World 63 decodes it once
+and uses its ten contacts in sequence for every surface. Each 165 ms
+slice has short edge fades and a shared stereo peak adjustment. Rusty's
+animation controls the timing so the recording stops advancing between
+steps and in the air. This replaces the synthesized boot sample below.
+The local preview is `assets/audio/sfx/preview-recorded-run.wav`.
+
+Both jumps use the approved lower Web Audio sweep. The separate OpenAI
+jump candidate was not present in the project. Both music tracks now
+use .2625 gain, down 25% from .35. Effect gain controls are unchanged.
+
+Simulated Web Audio with the actual PCM files verified 20 consecutive
+contacts, ten distinct slices, fades, mute, both music levels and a
+sample-for-sample match with the lower jump preview. ESLint and whitespace
+checks passed. Listening balance on the box remains unverified. No new
+Sound generations, approval requests, refusals or sandbox or firewall
+denials. Rendering remains at 1,066,816 triangles and 118 cached calls
+before culling.
+
+## Lower jump pitch
+
+Daniel asked for a slightly lower jump. Both in-game takeoffs now use a
+Web Audio sweep transposed down two semitones. The 225 ms base length,
+.17 gain and 1.17× double-jump rate are unchanged. The local audition is
+`assets/audio/sfx/preview-jump-lower.wav`. The sample and pitch checks,
+ESLint and whitespace checks passed.
+
+OpenAI Sound returned a separate lower-register candidate for download,
+`music-0.5s-2620d25f1a55.wav` (96,044 bytes, task
+`audiogen_6b2df82a2b79e0775ed66bec90e09901`). It has not been imported
+or auditioned here. Scene counts remain 1,066,816 triangles and 118
+cached calls before culling. No new approvals, refusals or denials.
+
+## One sound for all surfaces
+
+Daniel asked for one generic running sound for now. The game uses one
+150 ms Web Audio boot sample on every surface. The footfall timing still
+comes from the active animation. Each step varies slightly in pitch and
+level. The previous material banks and collision tags are gone. Jumps and
+music are unchanged. The local preview is `assets/audio/sfx/preview-generic-run.wav`.
+
+OpenAI Sound also returned a 3.6 s comparison recording,
+`music-3.6s-9517daad7490.wav` (691,244 bytes, task
+`audiogen_6b2df78ed39036b8c32909c22950c8dc`). Daniel is handling the
+download. The recording has not been auditioned or imported here.
+
+Simulated Web Audio verified that 16 contacts use one buffer, the repeat
+guard suppresses duplicates and both jumps share a different buffer.
+Controller, obstacle, shortcut, ESLint and whitespace checks passed.
+Geometry remains at 1,066,816 triangles and 118 cached calls before
+culling. No new commands required approval, and no refusals, sandbox
+denials or firewall blocks occurred.
+
+## Original surface-specific version
+
+December 24, 2026 · Follow-up to [Session 6](../session-6.md)
+
+Daniel approved local Web Audio for Rusty's jump and footsteps. The game
+prepares 16 short mono buffers once when audio starts. There are no extra
+audio requests or packages. The settings in [tuning.js](../../../src/world63/tuning.js)
+are .17 for jumping and .21 for the peak step level. Cloud-Hopping stays
+at .35. M now mutes the whole mix. Hidden tabs fade out and suspended
+contexts drop movement sounds so they cannot pile up behind the unlock prompt.
+
+## Sounds and trigger points
+
+- One original 225 ms rising pop plays on accepted takeoff. The second
+  jump uses the same buffer at 1.17× playback speed. Buffered jumps wait
+  for takeoff. A rejected press makes no sound.
+- Grass 1–5 combine a soft impact with a rustling brush. Stone 1–5 add
+  a sharper sole tap. Wood 1–5 use a hollow knock for bridges and ramps.
+  Each buffer runs 170 ms. Selection excludes the previous sample for that
+  surface. Pitch and level vary slightly and walking is quieter.
+- Measured Rusty's skinned boots in the two 30 Hz clips. The dominant
+  animation triggers contacts at frames 2 and 16 when walking and 6 and
+  15 when running. A 130 ms guard suppresses duplicate hits during blends.
+  The controller reports the current support and accepted jumps. No movement
+  values, animation keys, NPCs, collision dimensions or scenery changed.
+- Island paths use the grass bank, including packed dirt. Slabs, stairs
+  and other hard objects share the stone bank. The exact material on
+  unusual contacts such as a spring or fence post is an approximation.
+- Local untracked previews under `assets/audio/sfx/` are `preview-jump.wav`
+  (jump then double jump) and `preview-running.wav` (six contacts each on
+  grass, stone and wood). The game synthesizes its own buffers from
+  [effects.js](../../../src/world63/effects.js).
+
+## Checks and permissions
+
+The real rig and controller with simulated Web Audio produced 7 walking
+and 18 running contacts in four seconds each on all three materials at
+30, 60 and 120 fps. Tests covered non-repeating samples, idle and airborne
+silence, both jumps, rejected third press, buffered takeoff, blocked audio,
+mute and hidden tabs. All 314 supports have a surface label. Controller,
+obstacle, shortcut, ESLint and Git whitespace checks passed. Vite reported
+the live reload. The final balance against the music still needs a listening
+pass on the box. Scene counts remain 1,066,816 triangles and up to 118
+cached frame calls before culling, with 83 calls at spawn in Session 6.
+Audio adds no rendering work.
+
+The owner approved `git merge --no-edit origin/main` to bring in the revised
+audio permissions at `fd7331f`. The built-in Sound tool produced one unused
+0.5 s jump candidate (task `audiogen_6b2df4f9877dda5cdc5ecec794f571c9`).
+It returned links to the WAV and companion data. The resource reader
+reported “Unknown resource” for the WAV, so neither file could be saved
+locally. No shell download was attempted. Daniel then explicitly selected
+Web Audio for both effects. No command refusals, firewall or sandbox
+denials, new images, music generation, production builds or narrator sessions.
+
+## OpenAI Sound footstep auditions
+
+Daniel requested three standalone WAV downloads for comparison. Each
+4.5-second clip is 864,044 bytes. The prompts requested six isolated
+running contacts per surface with room to cut between them.
+
+| Surface | WAV returned by Sound | Task |
+| --- | --- | --- |
+| grass | `music-4.5s-c1801a86af6a.wav` | `audiogen_6b2df72b43010a98cfa5ca1b819b306b` |
+| stone | `music-4.5s-62eb89697361.wav` | `audiogen_6b2df7195fa271c75f3341c2b24db510` |
+| wood | `music-4.5s-ccb4099c4ebf.wav` | `audiogen_6b2df732e2ec1f4e539a463a843de883` |
+
+Sound returned temporary download links and matching data files. Daniel
+is handling the downloads. No shell downloads or audio imports were made.
+The clips have not been auditioned here. The Web Audio effects remain
+active and the rendering counts above are unchanged. No new approvals,
+refusals or firewall or sandbox denials during this follow-up.

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { Vector3 } from 'three'
+import { Matrix4, Vector3 } from 'three'
 import { createWorld } from '../src/world63/world.js'
 import { gaps, start, route } from '../src/world63/route.js'
 import { rectangle, inset } from '../src/world63/collision.js'
@@ -157,14 +157,35 @@ assert(surfaces.some(s => s.island === player.island && inset(s,position) > 0))
 console.log('Reached fort on island', lastIsland, 'and respawned on', player.island)
 
 const counter = coinCounter(coins)
-assert.equal(counter.total,31)
+assert.equal(counter.total,25)
+const matrix = new Matrix4()
+function checkCoins(angle) {
+  for (const { placements, batches } of coins) {
+    for (const mesh of batches) {
+      assert.equal(mesh.count, placements.length)
+      placements.forEach(([point, radius, yaw], i) => {
+        mesh.getMatrixAt(i, matrix)
+        const center = new Vector3().setFromMatrixPosition(matrix)
+        const face = new Vector3().setFromMatrixColumn(matrix, 2)
+        const expected = new Vector3(Math.sin(yaw+angle), 0, Math.cos(yaw+angle))
+        assert(center.distanceTo(point) < 1e-5, 'Coin moved off its pickup')
+        assert(face.distanceTo(expected.multiplyScalar(radius)) < 1e-5, 'Coin parts out of sync')
+      })
+    }
+  }
+}
+checkCoins(0)
+for (let i = 0; i < 75; i++) counter.update(1/60)
+checkCoins(Math.PI/2)
 for (const { placements, batches } of coins) {
   for (const [point] of placements.slice()) {
     assert(!counter.collect(point.clone().setY(point.y+2)))
     const feet = point.clone().setY(point.y-.5)
     counter.collect(feet)
     assert(!counter.collect(feet), 'No duplicate pickups')
-    assert(batches.every(mesh => mesh.count === placements.length))
+    checkCoins(Math.PI/2)
+    counter.update(5)
+    checkCoins(Math.PI/2)
   }
   assert(batches.every(mesh => !mesh.visible))
 }

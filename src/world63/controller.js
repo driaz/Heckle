@@ -19,6 +19,8 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   let island = support.island
   let grace = 0, buffer = 0, finished = false
   let usedDouble = false, flip = 0, flipDuration = 0
+  let spring = null, springTicks = 0, launched = false
+  let springCompression = null
 
   function remember() {
     // A slab, bridge end or pad may be above the lawn. Floating crossings
@@ -80,37 +82,66 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
-  function step({ x = 0, z = 0, pressed = false, held = false }) {
+  function step({ x = 0, z = 0, pressed = false, held = false }, onJump, onSpring) {
+    if (spring) {
+      // At 120 Hz, load the coil for 10 ticks and return through neutral
+      // in 6. Carry the incoming horizontal speed through the brief contact.
+      springTicks++
+      if (springTicks <= 16) {
+        const phase = springTicks <= 10 ? springTicks/10 : (16-springTicks)/6
+        springCompression = Math.sin(phase*Math.PI/2)
+        spring.setSpringOffset(-.24 * springCompression)
+        position.y = spring.height(position)
+        if (springTicks === 16) {
+          springCompression = null
+          launched = true
+          velocity.y = Math.sqrt(2*tune.gravity*tune.springHeight)
+          onSpring?.()
+        }
+        return false
+      }
+      // Damped overshoot after the boots leave the star.
+      const t = (springTicks-16)*tick
+      spring.setSpringOffset(t < .45 ? .21*Math.exp(-11*t)*Math.sin(35*t) : 0)
+      if (t >= .45) spring = null
+    }
     if (pressed) buffer = tune.jumpBuffer
     if (support) grace = tune.ledgeGrace
     if ((pressed || buffer > 0) && (support || grace > 0)) {
       buffer = grace = 0
       support = null
       velocity.y = tune.jumpSpeed
+      onJump?.(false)
     } else if (pressed && !usedDouble && !landingSoon(x, z)) {
       buffer = 0
       usedDouble = true
       velocity.y = Math.sqrt(2*tune.gravity*tune.doubleJumpHeight)
       flipDuration = Math.min(tune.flipTime, velocity.y/tune.gravity - tick)
+      onJump?.(true)
     }
     buffer = Math.max(0, buffer - tick)
     grace = Math.max(0, grace - tick)
-    if (!held && !usedDouble) velocity.y = Math.min(velocity.y, tune.releaseSpeed)
+    if (!held && !usedDouble && !launched) velocity.y = Math.min(velocity.y, tune.releaseSpeed)
     if (usedDouble) flip = Math.min(1, flip + tick/flipDuration)
     support = advance(position, velocity, x, z, !!support)
     if (support) {
-      usedDouble = false
+      usedDouble = launched = false
       flip = 0
       position.y = support.height(position)
       velocity.y = 0
-      remember()
+      if (support.setSpringOffset) {
+        spring = support
+        springCompression = 0
+        springTicks = grace = buffer = 0
+        support = null
+      } else remember()
     }
     if (position.y < tune.fallLimit) {
       emit('death', position)
       position.copy(checkpoint)
       velocity.set(0, 0, 0)
       grace = buffer = flip = 0
-      usedDouble = false
+      usedDouble = launched = false
       support = floorBelow(surfaces, checkpoint, checkpoint.y + .001, tune.footRadius)
       emit('respawn', position)
       return true
@@ -121,6 +152,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   return {
     position, velocity, step,
     get grounded() { return !!support },
+    get springCompression() { return springCompression },
     get island() { return island },
     get flip() { return flip },
   }

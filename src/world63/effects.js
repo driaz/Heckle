@@ -1,0 +1,248 @@
+import { randomStream, tau } from './model.js'
+import { effects, movement } from './tuning.js'
+
+// Render each synthesized effect once at the playback sample rate.
+function sample(context, seconds, render) {
+  const rate = context.sampleRate
+  const buffer = context.createBuffer(1, Math.ceil(rate*seconds), rate)
+  const data = buffer.getChannelData(0)
+  let peak = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i/rate
+    const fade = Math.min(1, t/.001, (data.length-1-i)/(.009*rate))
+    data[i] = render(t, 1/rate) * fade
+    peak = Math.max(peak, Math.abs(data[i]))
+  }
+  for (let i = 0; i < data.length; i++) data[i] /= peak
+  return buffer
+}
+
+function boing(context) {
+  // One continuous twang. Each upward pitch sweep swells in volume, then
+  // dips before the next, slightly quicker and softer, rebound.
+  let phase = 0
+  return sample(context, .59, (t, dt) => {
+    const cycle = Math.min(3, 5*t + 1.6*t*t)
+    const swell = Math.sin(Math.PI*cycle)**2
+    const hz = 310 - 32*t - 196*Math.cos(tau*cycle)*Math.exp(-2.3*t)
+    phase += tau*hz*dt
+    const ring = .29*Math.sin(2.02*phase) + .12*Math.sin(3.09*phase)
+    const envelope = (.24 + .76*swell)*Math.exp(-2.9*t - (t/.53)**14)
+    return (Math.sin(phase) + ring*Math.exp(-5*t)) * envelope
+  })
+}
+
+// Tiny sounds bigger than he looks. A brief snarl settles into a low
+// chest rumble, with enough midrange to carry on small speakers.
+function growl(context) {
+  const random = randomStream(6309)
+  function resonance(width) {
+    const r = Math.exp(-Math.PI*width/context.sampleRate)
+    let prev = 0, older = 0
+    return (input, hz) => {
+      const angle = tau*hz/context.sampleRate
+      const y = 2*r*Math.cos(angle)*prev - r*r*older + (1-r)*Math.sin(angle)*input
+      older = prev
+      prev = y
+      return y
+    }
+  }
+  const chest = resonance(150), mouth = resonance(240), rasp = resonance(470)
+  let phase = 0, flutter = 0, rumble = 0
+  return sample(context, .43, (t, dt) => {
+    const air = random(-1,1)
+    const bite = Math.exp(-7*t)
+    flutter += (air-flutter)*(1-Math.exp(-620*dt))
+    rumble += tau*(21 + 4*Math.sin(tau*5*t) + 27*flutter)*dt
+    const grit = Math.sin(rumble)
+    phase += tau*(96 + 42*bite + 11*grit + 140*flutter)*dt
+    const pulse = Math.exp(8*(Math.cos(phase)-1)) - .143
+    const source = pulse*(.9 + .36*Math.sin(.5*phase)) + air*(.26 + .32*bite)
+    const sound = chest(source,320+125*bite+37*grit) + .76*mouth(source,790+230*bite+80*grit)
+      + (.24+.28*bite)*rasp(source,1730+210*grit)
+    const envelope = (1-Math.exp(-84*t))*Math.exp(-1.65*t - (t/.345)**7)
+    return Math.tanh(4.5*sound)*(.76 + .24*grit)*envelope
+  })
+}
+
+// A tiny padded thump and a short brush of grass. Use different contacts
+// for each foot so the rapid patter doesn't sound like a ticking clock.
+function paw(context, seed, hz) {
+  const random = randomStream(seed)
+  let brush = 0
+  return sample(context, .084, (t, dt) => {
+    brush += (random(-1,1)-brush)*(1-Math.exp(-tau*1350*dt))
+    const tap = Math.sin(tau*hz*t + 4*(1-Math.exp(-110*t)))
+    const pad = tap + .21*Math.sin(tau*hz*1.67*t)
+    return (.62*pad*Math.exp(-64*t) + brush*Math.exp(-42*t)) * (1-Math.exp(-335*t))
+  })
+}
+
+function bounce(context) {
+  // A quick compression into one curved upward squeak. The brighter
+  // harmonics fall away early, leaving a soft, rounded tip to the glide.
+  const pitch = 2 ** (effects.jumpSemitones / 12)
+  let phase = 0
+  return sample(context, .225, (t, dt) => {
+    const rise = 1 - Math.exp(-t*15)
+    const hz = 220 + 105*Math.exp(-t*145) + 690*rise*rise
+    phase += tau*hz*pitch*dt
+    const edge = .28*Math.sin(phase*2) + .13*Math.sin(phase*3)
+    return (Math.sin(phase) + edge*Math.exp(-t*22)) * Math.exp(-t*8 - (t/.18)**6)
+  })
+}
+
+// Recreate the six contacts in the approved soft-grass audition. Render
+// at its original 48 kHz so the seeded rustle is the same on every device.
+// Each row sets noise seed, boot frequency, toe delay, playback rate and trim.
+const contacts = [
+  [2980637140, 144.106, .029104, 1.026239, 1.671],
+  [2355041119, 129.675, .026773,  .962502, 1.684],
+  [2980637140, 144.106, .029104, 1.018521, 1.605],
+  [ 384016707, 128.529, .019431, 1.026004, 1.430],
+  [ 522655130, 135.527, .019947, 1.036806, 1.577],
+  [2355041119, 129.675, .026773,  .985412, 1.701],
+]
+
+function grassStep(context, [seed, hz, toe, speed, trim]) {
+  const rate = 48000
+  const random = randomStream(seed)
+  const raw = new Float32Array(.17*rate)
+  let soft = 0, bright = 0, rustle = 0
+  for (let i = 0; i < raw.length; i++) {
+    const t = i/rate
+    const noise = random(-1,1)
+    soft += (noise-soft)*2600/rate
+    bright += (noise-bright)*19000/rate
+    if (random() < 155/rate) rustle = random(.3, 1)
+    rustle *= Math.exp(-190/rate)
+    const body = Math.sin(tau*hz*t + 1.7*(1-Math.exp(-135*t)))
+    const thud = (.49*body + 1.25*soft)*Math.exp(-42*t)
+    const tap = Math.exp(-160*t) + (t >= toe ? .52*Math.exp((toe-t)*115) : 0)
+    const brush = (bright-soft)*((.32+rustle)*Math.exp(-19*t) + .22*tap)
+    raw[i] = (thud+brush)*Math.min(1, t/.001, (raw.length-1-i)/(.009*rate))
+  }
+
+  // Pitch first, then apply both softening passes. Keep the reduced
+  // peaks instead of normalizing away the gentler attack.
+  const clip = context.createBuffer(1, Math.ceil((raw.length-1)/speed), rate)
+  const data = clip.getChannelData(0)
+  for (let i = 0; i < data.length; i++) {
+    const x = i*speed, j = Math.floor(x)
+    data[i] = trim*(raw[j] + (raw[j+1]-raw[j])*(x-j))
+  }
+  soften(data, rate, 2200, .74, .015, .28)
+  soften(data, rate, 1600, .39, .022, .63)
+  return clip
+}
+
+function soften(data, rate, cutoff, mix, attack, initial) {
+  const alpha = 1-Math.exp(-tau*cutoff/rate)
+  let low = 0, low2 = 0
+  for (let i = 0; i < data.length; i++) {
+    low += alpha*(data[i]-low)
+    low2 += alpha*(low-low2)
+    const u = Math.min(1, i/(rate*attack))
+    const gain = initial + (1-initial)*u*u*(3-2*u)
+    data[i] = (data[i] + mix*(low2-data[i]))*gain
+  }
+}
+
+async function loadCoin(context) {
+  const response = await fetch('/audio/coin.wav')
+  if (!response.ok) throw new Error('Coin sound unavailable')
+  const sound = await context.decodeAudioData(await response.arrayBuffer())
+  const rate = sound.sampleRate
+  const clip = context.createBuffer(sound.numberOfChannels, Math.round(rate*.32), rate)
+  // The two strikes in the recording are about 785 and 1400 Hz. Retune
+  // them to an octave, changing speed in the dip just before strike two.
+  const body = 980
+  const first = body/785, second = 2*body/1400
+  const split = .105*rate/first
+  for (let c = 0; c < sound.numberOfChannels; c++) {
+    const source = sound.getChannelData(c)
+    function read(x) {
+      if (x < 0 || x >= source.length-1) return 0
+      const j = Math.floor(x)
+      return source[j] + (source[j+1]-source[j])*(x-j)
+    }
+    const data = clip.getChannelData(c)
+    let soft = 0
+    const smoothing = 1-Math.exp(-tau*4500/rate)
+    for (let i = 0; i < data.length; i++) {
+      const t = i/rate
+      const ring = read(Math.min(i, split)*first + Math.max(0, i-split)*second)
+      soft += smoothing*(ring-soft)
+      // A quiet resonance blooms under the second strike and dies away
+      // with the sparkles. Keep the first contact short and rounded.
+      const age = Math.max(0, (i-split)/rate)
+      const phase = tau*body*age
+      const bloom = (1-Math.exp(-age*95))*Math.exp(-age*12)
+      const shimmer = bloom*(.15*Math.sin(phase) + .075*Math.sin(3.01*phase))
+      const fade = Math.min(1, t/.003, (data.length-1-i)/(.08*rate))
+      data[i] = (.92*soft + shimmer)*fade
+    }
+  }
+  return clip
+}
+
+export function gameEffects(context, output) {
+  const jumpSound = bounce(context)
+  const springSound = boing(context)
+  const alertSound = growl(context)
+  const left = paw(context, 6361, 223)
+  const right = paw(context, 6316, 195)
+  const steps = contacts.map(contact => grassStep(context, contact))
+  let next = 0
+  let coinSound, nextCoin = 0
+  loadCoin(context).then(clip => { coinSound = clip }).catch(error => {
+    console.warn('World 63 coin sound could not load', error)
+  })
+
+  function play(buffer, volume, rate, when = 0) {
+    // Never queue stale moves behind the browser's autoplay gate.
+    if (context.state !== 'running' || document.hidden) return
+    const source = context.createBufferSource()
+    const level = context.createGain()
+    source.buffer = buffer
+    source.playbackRate.value = rate
+    level.gain.value = volume
+    source.connect(level)
+    level.connect(output)
+    source.start(when)
+    return true
+  }
+
+  function coin() {
+    if (!coinSound) return
+    // Overlapping pickups can register in a single simulation tick.
+    const when = Math.max(context.currentTime, nextCoin)
+    if (play(coinSound, effects.coin, 1, when)) nextCoin = when + .055
+  }
+
+  function jump(double) {
+    play(jumpSound, effects.jump, double ? 1.17 : 1)
+  }
+
+  let lastStep = -Infinity
+  function step(speed) {
+    // Walk and run contacts can fall close together during a blend.
+    if (context.currentTime - lastStep < .13) return
+    lastStep = context.currentTime
+    const clip = steps[next]
+    next = (next + 1) % steps.length
+    const weight = .48 + .52*Math.min(1, speed/movement.runSpeed)
+    play(clip, effects.step*weight, 1)
+  }
+  function spring() {
+    play(springSound, effects.spring, 1)
+  }
+  function alert() {
+    play(alertSound, effects.alert, 1)
+  }
+  function patter(isLeft, distance) {
+    const near = 1/(1+.11*distance*distance)
+    play(isLeft ? left : right, effects.patter*near, 1)
+  }
+  return { jump, step, coin, spring, alert, patter }
+}
