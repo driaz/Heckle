@@ -1,5 +1,20 @@
 # World 63 — Rusty's movement sounds
 
+## December 25 — quieter footsteps
+
+Daniel approved the jump and found the steps too prominent. Footstep
+gain dropped from .21 to .14 (one third lower, about −3.5 dB). The
+generic recording remains active on every surface. Music and both jump
+sounds are unchanged. Simulated playback verified 20 contacts, mute,
+both track levels and both jump waveforms. ESLint and whitespace passed.
+
+The local previews are `preview-quieter-run.wav` and `preview-grass-only.wav`
+in `assets/audio/sfx/`. The latter is the grass excerpt of the original
+Web Audio demo. The separate OpenAI Sound grass audition below was
+retrieved for comparison only. No new generations, approval requests
+or denials. Counts remain 1,066,816 triangles and 118 cached calls
+before culling.
+
 ## December 25 — recorded run and quieter music
 
 Daniel saved the generic OpenAI Sound recording as
