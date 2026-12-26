@@ -1,0 +1,405 @@
+// Island numbers are the controller's last grounded checkpoint. A floating
+// block or a rope bridge must not advance the checkpoint mid-crossing.
+function area(island) {
+  if (island === 0) return 'Start lawn'
+  if ([1, 2, 3, 15, 16, 17, 18].includes(island)) return 'Summit stairs'
+  if ([8, 9, 10, 11, 12, 13, 14, 19, 20].includes(island)) return 'Flag terrace'
+  if ([45, 46].includes(island)) return 'Bridge islands'
+  if ([50, 51, 52, 53, 67, 68, 72].includes(island)) return 'Plaza'
+  if ([54, 55, 56, 57, 58, 69, 70, 71].includes(island)) return 'Upper walk'
+  if ([59, 60, 61].includes(island)) return 'The fort'
+  return 'Coin islands'
+}
+
+function runEvents(send, now, dev) {
+  const fallsByIsland = new Map()
+  let falls = 0, previous, reached = false
+  return (name, position, island) => {
+    // The controller overwrites this vector with the respawn point on the
+    // same tick. Keep the usual world diagnostic local to the game.
+    if (name === 'death') {
+      const point = position.clone()
+      if (dev) console.log('[World 63]', name, point.toArray())
+      const time = now()
+      const here = (fallsByIsland.get(island) ?? 0) + 1
+      fallsByIsland.set(island, here)
+      const payload = { t: 'death', cause: 'fall', at: area(island), n: ++falls, here }
+      const gap = time - previous
+      if (gap < 5000) payload.gap = Math.floor(gap) / 1000
+      previous = time
+      send(payload)
+    } else if (name === 'reached-the-fort' && !reached) {
+      reached = true
+      send({ t: 'checkpoint', name: 'the fort' })
+    }
+  }
+}
+
+function isAgent(participant) {
+  return participant.isAgent && !participant.attributes?.['lk.publish_on_behalf']
+}
+
+const excluded = ['view', 'capture', 'review', 'compare', 'comparison', 'render-test']
+
+export function createNarrator(query, audio, {
+  dev = import.meta.env?.DEV, page = document, win = window,
+  load = () => import('livekit-client'), request = fetch,
+  now = () => performance.now(), panel = createPanel,
+} = {}) {
+  const mode = query.get('grumple')
+  const preview = dev && mode === 'preview'
+  if (query.getAll('grumple').length !== 1 || excluded.some(key => query.has(key))) return null
+  if (!preview && (mode !== '1' || query.get('quality') === 'baseline')) return null
+  const log = (...args) => { if (dev) console.log('[Grumple]', ...args) }
+  const ui = panel(preview, { start, stop: () => end(current, 'Stopped'), mic, enableSound })
+  let current = null, disposed = false
+
+  function show(session, status) {
+    if (status) {
+      session.status = status
+      log(status)
+    }
+    ui.show(session)
+  }
+
+  function duck(session) {
+    const audible = !session.blocked && session.speaking &&
+      [...session.tracks].some(([track, element]) => track.kind === 'audio' &&
+        !track.isMuted && !element.paused && !element.muted && element.readyState >= 2)
+    if (session.audible === audible) return
+    session.audible = audible
+    audio.setMusicScale(audible ? .25 : 1)
+    log(audible ? 'Audible' : 'Quiet', now())
+  }
+
+  function detach(session, track) {
+    const element = session.tracks.get(track)
+    if (!element) return
+    session.tracks.delete(track)
+    element.onplaying = element.onpause = element.onwaiting = null
+    element.pause()
+    track.detach(element)
+    track.stop()
+    element.srcObject = null
+    if (track.kind === 'audio') element.remove()
+  }
+
+  function subscribe(session, track) {
+    if (session.tracks.has(track)) return
+    const video = track.kind === 'video'
+    const element = video ? ui.video : page.createElement('audio')
+    if (!video) page.body.append(element)
+    session.tracks.set(track, element)
+    if (video) {
+      element.hidden = false
+      element.onplaying = () => {
+        if (current !== session || !session.tracks.has(track)) return
+        win.clearTimeout(session.timeout)
+        session.video = true
+        if (session.connected) show(session, 'Live')
+      }
+    } else {
+      element.onplaying = element.onpause = element.onwaiting = () => {
+        if (current === session) duck(session)
+      }
+    }
+    track.attach(element)
+  }
+
+  function listen(session) {
+    const { room, sdk: { RoomEvent: events } } = session
+    function on(event, handler) {
+      const listener = (...args) => { if (current === session) handler(...args) }
+      room.on(event, listener)
+      session.off.push(() => room.off(event, listener))
+    }
+    on(events.TrackSubscribed, track => subscribe(session, track))
+    on(events.TrackUnsubscribed, track => {
+      detach(session, track)
+      if (track.kind === 'video') end(session, 'Video ended')
+      else duck(session)
+    })
+    on(events.ActiveSpeakersChanged, speakers => {
+      session.speaking = speakers.some(person => person !== room.localParticipant)
+      duck(session)
+    })
+    on(events.TrackMuted, () => duck(session))
+    on(events.TrackUnmuted, () => duck(session))
+    on(events.AudioPlaybackStatusChanged, () => {
+      session.blocked = !room.canPlaybackAudio
+      duck(session)
+      show(session)
+    })
+    on(events.ParticipantDisconnected, participant => {
+      if (isAgent(participant)) end(session, 'Grumple left')
+    })
+    on(events.Disconnected, () => end(session, session.connected ? 'Session ended' : 'Could not connect'))
+    on(events.Reconnecting, () => end(session, 'Connection lost'))
+    on(events.SignalReconnecting, () => end(session, 'Connection lost'))
+  }
+
+  async function start(click) {
+    if (!click.isTrusted || click.detail > 1 || preview || disposed || current || page.hidden) return
+    const session = current = {
+      abort: new AbortController(), tracks: new Map(), off: [], mic: 'off',
+      connected: false, video: false, audible: false, speaking: false, blocked: false,
+    }
+    show(session, 'Connecting…')
+    session.timeout = win.setTimeout(() => end(session, 'No video after 60s'), 60000)
+    try {
+      const sdk = await load()
+      if (current !== session) return
+      sdk.setLogLevel('silent')
+      session.sdk = sdk
+      const response = await request('/api/livekit-token?level=world63', {
+        method: 'POST', signal: session.abort.signal,
+      })
+      if (current !== session) return
+      if (!response.ok) throw new Error()
+      const { url, token } = await response.json()
+      if (current !== session) return
+      const room = session.room = new sdk.Room({
+        reconnectPolicy: { nextRetryDelayInMs: () => null },
+      })
+      listen(session)
+      await room.connect(url, token, { maxRetries: 0 })
+      // A pending connect may finish even after disconnect was requested.
+      if (current !== session) return void room.disconnect().catch(() => {})
+      session.connected = true
+      show(session, session.video ? 'Live' : 'Waiting for video…')
+    } catch {
+      end(session, 'Could not connect')
+    }
+  }
+
+  async function enableSound(click) {
+    const session = current
+    if (!click.isTrusted || !session?.blocked) return
+    try {
+      await session.room.startAudio()
+      if (current !== session) return
+      session.blocked = !session.room.canPlaybackAudio
+      duck(session)
+      show(session)
+    } catch {
+      if (current === session) log('Audio blocked')
+    }
+  }
+
+  function releaseMic(session) {
+    const track = session.local
+    if (!track) return
+    session.local = null
+    track.onended = null
+    track.stop()
+    session.room.localParticipant.unpublishTrack(track).catch(() => {})
+    log('Mic off')
+  }
+
+  async function mic(click) {
+    const session = current
+    if (!click.isTrusted || !session?.connected || !session.video || session.pending) return
+    if (session.local) {
+      releaseMic(session)
+      session.mic = 'off'
+      show(session)
+      return
+    }
+    session.pending = true
+    show(session)
+    try {
+      // Supply our own track so the SDK cannot automatically reacquire a
+      // different device when the user revokes permission or unplugs it.
+      const stream = await win.navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      })
+      const [track] = stream.getAudioTracks()
+      if (current !== session) return track.stop()
+      session.local = track
+      track.onended = () => {
+        if (current !== session || session.local !== track) return
+        releaseMic(session)
+        session.mic = 'blocked'
+        show(session)
+      }
+      await session.room.localParticipant.publishTrack(track, {
+        source: session.sdk.Track.Source.Microphone,
+      })
+      if (current !== session || session.local !== track) {
+        session.room.localParticipant.unpublishTrack(track).catch(() => {})
+        return
+      }
+      session.mic = 'on'
+      log('Mic on')
+    } catch {
+      if (current !== session) return
+      releaseMic(session)
+      session.mic = 'blocked'
+      log('Mic blocked')
+    } finally {
+      session.pending = false
+      if (current === session) show(session)
+    }
+  }
+
+  function end(session, reason) {
+    if (!session || session !== current) return
+    current = null
+    session.abort.abort()
+    win.clearTimeout(session.timeout)
+    for (const off of session.off) off()
+    releaseMic(session)
+    for (const track of session.tracks.keys()) detach(session, track)
+    audio.setMusicScale(1)
+    session.room?.disconnect().catch(() => {})
+    log(reason)
+    ui.show(null, reason)
+  }
+
+  function send(payload) {
+    const room = current?.connected && current.room
+    if (!room) return
+    const agent = [...room.remoteParticipants.values()].find(isAgent)
+    if (!agent) return
+    const bytes = new TextEncoder().encode(JSON.stringify(payload))
+    if (bytes.length > 512) return
+    log('Sending', payload.t, now())
+    room.localParticipant.publishData(bytes, {
+      topic: 'heckle.event', reliable: true, destinationIdentities: [agent.identity],
+    }).catch(() => log('Event send failed'))
+  }
+
+  const hide = () => { if (page.hidden) end(current, 'Tab hidden') }
+  const leave = () => end(current, 'Page closed')
+  page.addEventListener('visibilitychange', hide)
+  win.addEventListener('pagehide', leave)
+  function dispose() {
+    disposed = true
+    end(current, 'Reloaded')
+    page.removeEventListener('visibilitychange', hide)
+    win.removeEventListener('pagehide', leave)
+    ui.remove()
+  }
+  import.meta.hot?.dispose(dispose)
+  return { event: runEvents(send, now, dev), dispose }
+}
+
+// A static illustration keeps preview independent of the SDK and media hosts.
+const portrait = `<svg viewBox="0 0 200 144" aria-label="Preview portrait" role="img">
+  <defs>
+    <linearGradient id="twilight" x2="0" y2="1">
+      <stop stop-color="#244766"/><stop offset="1" stop-color="#70bcb9"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#twilight)" d="M0 0h200v144H0z"/>
+  <circle fill="#ffce69" cx="100" cy="79" r="65"/>
+  <path fill="#fff5bc" d="m23 31 3 8 8 3-8 3-3 8-3-8-8-3 8-3zm149 42 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM157 15l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
+  <path fill="#384466" d="M26 144q11-38 74-38t74 38"/>
+  <path fill="#e68851" d="M65 72Q32 52 46 84l20 15h68l20-15q14-32-19-12"/>
+  <path fill="#f5a465" d="M58 73q0-40 42-40t42 40v31H58"/>
+  <path fill="#f8f3dd" d="M54 74q8 18 46 18t46-18q6 31-13 45l-1-9q-10 24-32 32-21-8-32-32l-1 9Q48 105 54 74"/>
+  <path fill="#a03840" d="M55 48Q73-3 135 10l23 6-25 5 12 31z"/>
+  <path fill="#d95946" d="M50 55q-5-10 4-14 46-14 92 0 9 4 4 14l-4 7q-46-12-92 0z"/>
+  <g fill="#26364a"><ellipse cx="81" cy="75" rx="5" ry="7"/><ellipse cx="119" cy="75" rx="5" ry="7"/></g>
+  <path stroke="#63372d" stroke-width="8" stroke-linecap="round" d="m68 58 22 9m42-9-22 9"/>
+  <path stroke="#63372d" fill="none" stroke-width="4" stroke-linecap="round" d="M90 112q10-9 20 0"/>
+  <path fill="#fffdf1" d="M100 85q-10-8-27 3-9 7-18 5 20 22 45 4 25 18 45-4-9 2-18-5-17-11-27-3"/>
+  <ellipse fill="#e57851" cx="100" cy="86" rx="14" ry="10"/>
+</svg>`
+
+const styles = `
+  .grumple {
+    position:fixed; right:12px; bottom:14px; box-sizing:border-box;
+    width:clamp(178px,16vw,226px); max-width:94vw; color:#fff9e6;
+    padding:9px; background:#102940f5; border:1px solid #fff9e63d;
+    border-radius:18px; box-shadow:0 4px 14px #09203555;
+    font:650 13px/1.35 system-ui; text-align:center;
+  }
+  .grumple [hidden], .grumple header:empty {display:none}
+  .grumple header {padding:0 0 8px; font-weight:650}
+  .grumple header b {color:#ffd468; font-weight:800}
+  .grumple video, .grumple svg {
+    display:block; width:100%; height:clamp(64px,23vh,164px);
+    border-radius:10px; margin-bottom:8px; background:#203e59; object-fit:contain;
+  }
+  .grumple footer {display:flex; gap:6px; flex-wrap:wrap}
+  .grumple button {
+    border:0; border-radius:11px; cursor:pointer; color:#102940;
+    font:750 13px/1.25 system-ui; flex:auto; background:#ffcf52;
+    padding:9px 6px; box-shadow:inset 0 -2px #55260936;
+  }
+  .grumple button:hover {filter:brightness(1.1)}
+  .grumple button:disabled {cursor:default; filter:none}
+  .grumple .mic {background:#d7ede9}
+  .grumple .mic[aria-pressed=true] {background:#7be8ab}
+  .grumple .sound {flex-basis:100%}
+  .map:not([hidden]) ~ .grumple {visibility:hidden; pointer-events:none}
+  body:has(.grumple) .hint {left:12px; right:calc(clamp(178px,16vw,226px) + 26px); margin:auto; width:fit-content; box-sizing:border-box}
+  body:has(.grumple) .lil-gui.root {max-height:calc(100vh - var(--panel-height) - 86px) !important}
+  @media (max-height:460px) {
+    .grumple {bottom:6px; padding:6px}
+    .grumple video, .grumple svg {height:clamp(42px,100vh - 232px,92px)}
+    .grumple button {padding:7px 4px}
+    body:has(.grumple) .hint {padding:6px 10px; font-size:11px}
+  }
+`
+
+function createPanel(preview, actions) {
+  const style = document.createElement('style')
+  style.textContent = styles
+  document.head.append(style)
+  const root = document.createElement('section')
+  root.className = 'grumple'
+  root.setAttribute('aria-label', 'Grumple')
+  root.innerHTML = `<header role="status"></header>
+    ${preview ? portrait : '<video hidden muted autoplay playsinline></video>'}
+    <footer>
+      <button class="start">Start Grumple</button>
+      <button class="mic"></button>
+      <button class="stop">Stop</button>
+      <button class="sound">Enable sound</button>
+    </footer>`
+  const header = root.querySelector('header')
+  const video = root.querySelector('video')
+  function button(name, action) {
+    const control = root.querySelector('.' + name)
+    control.disabled = preview
+    control.onclick = event => {
+      control.blur()
+      action(event)
+    }
+    return control
+  }
+  const start = button('start', actions.start)
+  const stop = button('stop', actions.stop)
+  const mic = button('mic', actions.mic)
+  const sound = button('sound', actions.enableSound)
+  function show(session, reason = '') {
+    header.textContent = reason
+    if (session) {
+      const title = document.createElement('b')
+      title.textContent = 'Grumple'
+      header.replaceChildren(title, ' · ' + session.status)
+    }
+    if (video) video.hidden = !session
+    start.hidden = !!session
+    stop.hidden = mic.hidden = !session
+    mic.disabled = preview || !session?.video || !session.connected || !!session.pending
+    mic.textContent = 'Mic ' + (session?.mic ?? 'off')
+    mic.setAttribute('aria-pressed', String(session?.mic === 'on'))
+    sound.hidden = !session?.blocked
+  }
+  show(preview ? { status: 'Preview', mic: 'off' } : null)
+  document.body.append(root)
+  const size = new ResizeObserver(() => {
+    document.body.style.setProperty('--panel-height', root.offsetHeight + 'px')
+  })
+  size.observe(root)
+  return { show, video, remove() {
+    size.disconnect()
+    root.remove()
+    style.remove()
+    document.body.style.removeProperty('--panel-height')
+  } }
+}
