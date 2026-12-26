@@ -13,6 +13,7 @@ const click = { isTrusted: true, detail: 1 }
 const agent = { identity: 'agent', isAgent: true, attributes: {} }
 const proxy = { identity: 'video', isAgent: true, attributes: { 'lk.publish_on_behalf': 'agent' } }
 const roomEvents = [
+  'SignalConnected', 'ParticipantConnected',
   'TrackSubscribed', 'TrackUnsubscribed', 'TrackMuted', 'TrackUnmuted', 'ActiveSpeakersChanged',
   'AudioPlaybackStatusChanged', 'ParticipantDisconnected', 'Disconnected', 'Reconnecting', 'SignalReconnecting',
 ]
@@ -39,7 +40,7 @@ function fixture(query = 'grumple=1', dev = false) {
   const f = {
     rooms: [], requests: [], imports: 0, grants: [], sent: [], volume: [1], time: 0,
     win: new EventTarget(), page: new EventTarget(), video: media(),
-    response: { ok: true, json: async () => ({}) },
+    response: { ok: true, json: async () => ({ url: 'wss://example.invalid', token: 'fake' }) },
   }
   f.page.createElement = media
   f.page.body = { append() {} }
@@ -83,8 +84,10 @@ function fixture(query = 'grumple=1', dev = false) {
   }
   const sdk = {
     Room, RoomEvent: Object.fromEntries(roomEvents.map(name => [name, name])),
+    ConnectionErrorReason: { 0: 'NotAllowed' },
     Track: { Source: { Microphone: 'microphone' } },
     setLogLevel: value => { f.level = value },
+    isBrowserSupported: () => !f.unsupported,
   }
   f.win.navigator = { mediaDevices: { async getUserMedia(options) {
     f.grants.push(options)
@@ -97,7 +100,11 @@ function fixture(query = 'grumple=1', dev = false) {
   }, {
     dev, page: f.page, win: f.win, now: () => f.time,
     load: async () => { f.imports++; await f.loading; return sdk },
-    request: async (path, options) => { f.requests.push({ path, ...options }); return f.response },
+    request: async (path, options) => {
+      f.requests.push({ path, ...options })
+      if (f.offline) throw new Error('private network detail')
+      return f.response
+    },
     panel(preview, actions) {
       f.preview = preview
       f.actions = actions
@@ -108,7 +115,10 @@ function fixture(query = 'grumple=1', dev = false) {
       }
     },
   })
-  f.join = () => f.room.remoteParticipants.set(agent.identity, agent)
+  f.join = () => {
+    f.room.remoteParticipants.set(agent.identity, agent)
+    f.room.emit('ParticipantConnected', agent)
+  }
   f.subscribe = (kind, play = true) => {
     const remote = track(kind)
     f.room.emit('TrackSubscribed', remote)
@@ -199,7 +209,7 @@ test('video must play within 60 seconds, even with a subscribed track', async ()
   f.advance(59999)
   assert.equal(f.room.connected, true)
   f.advance(1)
-  assert.equal(f.reason, 'No video after 60s')
+  assert.equal(f.reason, 'Video did not play within 60s')
   assert.equal(video.stopped, true)
   assert.equal(f.volume.at(-1), 1)
   assert.equal(f.room.connected, false)
@@ -221,18 +231,83 @@ test('early video before connect resolves cancels the timeout', async () => {
   assert.equal(f.requests.length, 1)
 })
 
-test('failed response and failed connect each end without retry', async () => {
-  for (const phase of ['response', 'connection']) {
+test('client and token failures are distinct and never initiate a room', async () => {
+  for (const [setup, reason] of [
+    [{ loading: Promise.reject(new Error('private loader detail')) }, 'LiveKit client failed to load'],
+    [{ unsupported: true }, 'WebRTC unavailable in this browser'],
+    [{ offline: true }, 'Token service unreachable'],
+    [{ response: { ok: false, status: 503 } }, 'LiveKit settings unavailable (HTTP 503)'],
+    [{ response: { ok: false, status: 404 } }, 'Token service missing (HTTP 404)'],
+    [{ response: { ok: false, status: 400 } }, 'Level request rejected (HTTP 400)'],
+    [{ response: { ok: false, status: 500 } }, 'Token request failed (HTTP 500)'],
+    [{ response: { ok: false, status: 'private detail' } }, 'Token request failed'],
+    [{ response: { ok: true, json: async () => { throw new Error('private HTML') } } }, 'Invalid token service response'],
+    [{ response: { ok: true, json: async () => ({}) } }, 'Invalid token service response'],
+    [{ response: { ok: true, json: async () => ({ url: 'bad', token: 'fake' }) } }, 'Invalid room server address'],
+  ]) {
     const f = fixture()
-    if (phase === 'response') f.response = { ok: false }
-    else f.connection = Promise.reject(new Error())
+    Object.assign(f, setup)
     await f.actions.start(click)
     f.advance(300000)
-    assert.equal(f.reason, 'Could not connect')
+    assert.equal(f.reason, reason)
+    assert.equal(f.volume.at(-1), 1)
+    assert.equal(f.rooms.length, 0)
+    assert.equal(f.requests.length, f.unsupported || f.loading ? 0 : 1)
+    assert.equal(f.timer, null)
+  }
+})
+
+test('join rejection survives an earlier disconnect without exposing SDK error data', async t => {
+  const output = t.mock.method(console, 'log', () => {})
+  for (const [reasonName, status, expected] of [
+    ['NotAllowed', 401, 'Room access denied (HTTP 401)'],
+    ['WebSocket', 1006, 'Room WebSocket failed'],
+    ['ServerUnreachable', undefined, 'Room server unreachable'],
+    ['Timeout', undefined, 'Room join timed out'],
+    ['private detail', 'private detail', 'Room join failed'],
+  ]) {
+    const f = fixture('grumple=1', true)
+    const gate = Promise.withResolvers()
+    f.connection = gate.promise
+    const start = f.actions.start(click)
+    await setImmediate()
+    f.room.emit('Disconnected')
+    // The SDK wraps signal failures and copies the numeric reason and HTTP
+    // status onto the wrapper, leaving its original reasonName in place.
+    const code = reasonName === 'NotAllowed' ? { reason: 0, reasonName: 'ServerUnreachable' } : { reasonName }
+    gate.reject(Object.assign(new Error('private detail'), { ...code, status, context: 'private detail' }))
+    await start
+    f.advance(300000)
+    assert.equal(f.reason, expected)
     assert.equal(f.volume.at(-1), 1)
     assert.equal(f.requests.length, 1)
     assert.equal(f.timer, null)
   }
+  assert.doesNotMatch(JSON.stringify(output.mock.calls.map(call => call.arguments)), /private|example\.invalid|fake/)
+})
+
+test('the deadline distinguishes waiting for media, agent arrival and video', async () => {
+  const f = fixture()
+  const gate = Promise.withResolvers()
+  f.connection = gate.promise
+  const start = f.actions.start(click)
+  await setImmediate()
+  f.room.emit('SignalConnected')
+  assert.equal(f.state.status, 'Connecting media…')
+  f.advance(60000)
+  assert.equal(f.reason, 'Media connection timed out')
+  gate.resolve()
+  await start
+  assert.equal(f.room.connected, false)
+  await f.actions.start(click)
+  assert.equal(f.state.status, 'Waiting for agent…')
+  f.advance(60000)
+  assert.equal(f.reason, 'No agent joined within 60s')
+  await f.actions.start(click)
+  f.join()
+  assert.equal(f.state.status, 'Waiting for video…')
+  f.advance(60000)
+  assert.equal(f.reason, 'Agent joined but no video within 60s')
 })
 
 for (const [reason, finish] of Object.entries({

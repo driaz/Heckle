@@ -44,3 +44,13 @@ Only the owner can verify live dispatch, guide use, reactions, actual permission
 ## Permissions and media
 
 The owner approved `open '<dev origin>/world-63.html?grumple=preview&panel-shots'` twice. The local origin is omitted here. The launcher and branch Git operations were pre-approved. No command refusals, firewall blocks or sandbox denials. No generator was used for images or sound. The only new artwork is the code-drawn preview portrait. No new media files are required at runtime.
+
+## Connection follow-up
+
+The owner saw the same generic connection error after deploying the agent. The old label covered client loading, token service errors, room setup and a failed room join. It did not establish which step failed.
+
+- `src/world63/narrator.js` now identifies the failed step on the panel. It checks browser WebRTC support before requesting a token and validates the response before attempting to join. The timeout distinguishes a missing agent, no video track and a track that never played. The panel and development logs use fixed descriptions and validated numeric status codes. Raw SDK errors and response text stay out of both.
+- `tests/narrator-63.test.js` covers service errors, invalid responses, connection stages, disconnect before promise rejection and log redaction. The installed client can copy a numeric failure code without updating its descriptive name. An offline reproduction showed how this could mislabel an access denial as an unreachable server.
+- All 27 narrator tests, four patrol tests, controller, obstacle and shortcut checks, changed-file ESLint and Git whitespace checks passed. No scene changes or new captures. The previous spawn measurement remains 1,003,266 triangles and 85 draw calls with or without the panel. No new images, sounds, approvals, refused commands, sandbox denials or firewall blocks.
+
+For the next owner test, use the exact local address printed by `./tools/dev.sh` with the full World 63 path and opt-in parameter. Refresh and click Start once. Share only the panel message.

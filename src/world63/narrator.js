@@ -39,6 +39,44 @@ function isAgent(participant) {
   return participant.isAgent && !participant.attributes?.['lk.publish_on_behalf']
 }
 
+// Only display our own labels and validated status codes. SDK messages,
+// response bodies and error context can contain credentials or room details.
+function httpStatus(status) {
+  return Number.isInteger(status) && status >= 400 && status <= 599 ? ' (HTTP ' + status + ')' : ''
+}
+
+function tokenFailure(status) {
+  const suffix = httpStatus(status)
+  if (status === 503) return 'LiveKit settings unavailable' + suffix
+  if (status === 404 || status === 405) return 'Token service missing' + suffix
+  if (status === 400) return 'Level request rejected' + suffix
+  return 'Token request failed' + suffix
+}
+
+function joinFailure(error, session) {
+  const suffix = httpStatus(error?.status)
+  // A wrapped signal error can retain the wrapper's original reasonName.
+  const reason = session.sdk.ConnectionErrorReason[error?.reason] ?? error?.reasonName
+  switch (reason) {
+    case 'NotAllowed': return 'Room access denied' + suffix
+    case 'WebSocket': return 'Room WebSocket failed' + suffix
+    case 'ServerUnreachable': return 'Room server unreachable' + suffix
+    case 'ServiceNotFound': return 'Room service unavailable' + suffix
+    case 'Timeout': return session.signalled ? 'Media connection timed out' : 'Room join timed out'
+    case 'LeaveRequest': return 'Room closed during join'
+    default: return session.signalled ? 'Media connection failed' : 'Room join failed' + suffix
+  }
+}
+
+function timeoutReason(session) {
+  if (!session.sdk) return 'Client load timed out'
+  if (!session.room) return 'Token request timed out'
+  if (!session.connected) return joinFailure({ reasonName: 'Timeout' }, session)
+  if ([...session.tracks.keys()].some(track => track.kind === 'video')) return 'Video did not play within 60s'
+  if (![...session.room.remoteParticipants.values()].some(isAgent)) return 'No agent joined within 60s'
+  return 'Agent joined but no video within 60s'
+}
+
 const excluded = ['view', 'capture', 'review', 'compare', 'comparison', 'render-test']
 
 export function createNarrator(query, audio, {
@@ -133,7 +171,20 @@ export function createNarrator(query, audio, {
     on(events.ParticipantDisconnected, participant => {
       if (isAgent(participant)) end(session, 'Grumple left')
     })
-    on(events.Disconnected, () => end(session, session.connected ? 'Session ended' : 'Could not connect'))
+    on(events.SignalConnected, () => {
+      session.signalled = true
+      if (!session.connected) show(session, 'Connecting media…')
+    })
+    on(events.ParticipantConnected, participant => {
+      if (isAgent(participant) && session.connected && !session.video) show(session, 'Waiting for video…')
+    })
+    on(events.Disconnected, () => {
+      if (session.connected) return end(session, 'Session ended')
+      // During a failed join LiveKit emits Disconnected before rejecting
+      // connect(). Let that rejection supply the more specific reason.
+      session.disconnected = true
+      session.disconnectTimer = win.setTimeout(() => end(session, 'Room closed during join'), 0)
+    })
     on(events.Reconnecting, () => end(session, 'Connection lost'))
     on(events.SignalReconnecting, () => end(session, 'Connection lost'))
   }
@@ -144,31 +195,44 @@ export function createNarrator(query, audio, {
       abort: new AbortController(), tracks: new Map(), off: [], mic: 'off',
       connected: false, video: false, audible: false, speaking: false, blocked: false,
     }
-    show(session, 'Connecting…')
-    session.timeout = win.setTimeout(() => end(session, 'No video after 60s'), 60000)
+    show(session, 'Loading client…')
+    session.timeout = win.setTimeout(() => end(session, timeoutReason(session)), 60000)
+    let failure = 'LiveKit client failed to load'
     try {
       const sdk = await load()
       if (current !== session) return
       sdk.setLogLevel('silent')
+      if (!sdk.isBrowserSupported()) return end(session, 'WebRTC unavailable in this browser')
       session.sdk = sdk
+      show(session, 'Requesting token…')
+      failure = 'Token service unreachable'
       const response = await request('/api/livekit-token?level=world63', {
         method: 'POST', signal: session.abort.signal,
       })
       if (current !== session) return
-      if (!response.ok) throw new Error()
+      if (!response.ok) return end(session, tokenFailure(response.status))
+      failure = 'Invalid token service response'
       const { url, token } = await response.json()
       if (current !== session) return
+      if (typeof token !== 'string' || !token.trim() || typeof url !== 'string') return end(session, failure)
+      failure = 'Invalid room server address'
+      if (!['ws:', 'wss:', 'http:', 'https:'].includes(new URL(url).protocol)) return end(session, failure)
+      show(session, 'Joining room…')
+      failure = 'Room setup failed'
       const room = session.room = new sdk.Room({
         reconnectPolicy: { nextRetryDelayInMs: () => null },
       })
       listen(session)
+      failure = null
       await room.connect(url, token, { maxRetries: 0 })
       // A pending connect may finish even after disconnect was requested.
       if (current !== session) return void room.disconnect().catch(() => {})
+      if (session.disconnected) return end(session, 'Room closed during join')
       session.connected = true
-      show(session, session.video ? 'Live' : 'Waiting for video…')
-    } catch {
-      end(session, 'Could not connect')
+      const joined = [...room.remoteParticipants.values()].some(isAgent)
+      show(session, session.video ? 'Live' : joined ? 'Waiting for video…' : 'Waiting for agent…')
+    } catch (error) {
+      end(session, failure ?? joinFailure(error, session))
     }
   }
 
@@ -248,6 +312,7 @@ export function createNarrator(query, audio, {
     current = null
     session.abort.abort()
     win.clearTimeout(session.timeout)
+    win.clearTimeout(session.disconnectTimer)
     for (const off of session.off) off()
     releaseMic(session)
     for (const track of session.tracks.keys()) detach(session, track)
