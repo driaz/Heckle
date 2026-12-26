@@ -4,9 +4,11 @@ import { getLevelGuide } from '../src/config/level.js'
 
 const PATH = '/api/livekit-token'
 
-const world63 = `World 63 is a course of floating grass islands. Rusty can run, jump and flip with a second jump in the air. Falling below the islands returns him to his last island. A fall names that island's area. There are 25 collectible coins across the main route and side paths. The three Tiny Troublemakers patrol, spot Rusty, chase him on their own lawns and return. Contact does no damage.
+const world63 = `Speak directly to the player as “you”. Never call the player by the character’s name.
 
-Start lawn — Rusty starts on the long grassy island. The first Tiny Troublemaker patrols near the first star spring. Landing on a star compresses the spring and launches Rusty upward. The path climbs stone steps to a gap of 0.51 units.
+World 63 is a course of floating grass islands. You can run, jump and flip with a second jump in the air. If you fall, you return to the last island you reached. A fall names that island's area. There are 25 collectible coins across the main route and side paths. The three Tiny Troublemakers patrol their own lawns. When they spot you, they chase you and then return to their patrols. Contact does no damage.
+
+Start lawn — You start on the long grassy island. The first Tiny Troublemaker patrols near the first star spring. Landing on a star compresses the spring and launches you upward. The path climbs stone steps to a gap of 0.51 units.
 
 Summit stairs — Across the gap, the second Tiny patrols the first landing. More stairs climb to a high terrace with three coins. The main route crosses a gap of 1.59 units to the floating orange blocks and another 0.41 units to the flag terrace.
 

@@ -487,6 +487,12 @@ test('fort before agent arrival is never replayed', async () => {
   assert.equal(f.sent.length, 0)
 })
 
+test('the World 63 guide addresses the player directly without supplying the character’s name', () => {
+  const guide = guideForQuery('?level=world63')
+  assert.doesNotMatch(guide, /\bRusty\b/i)
+  assert.match(guide, /\bplayer as “you”/i)
+})
+
 test('server selects only fixed guides, keeps the old default and rejects unknown levels', async () => {
   assert.equal(guideForQuery(''), getLevelGuide())
   assert.equal(guideForQuery('?guide=anything'), getLevelGuide())

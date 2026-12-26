@@ -9,7 +9,7 @@ December 26, 2026 · `codex/narrator-63`
 - The same module stops on request, hidden tab, page exit, hot disposal, loss of the agent, video or connection, or no playing video within 60 seconds. It releases media and shows the reason. There is no automatic renewal. The mic starts off. Each new capture requires a Mic click, including after refusal or loss of the device.
 - Only falls and the first fort arrival go to the agent. Counts span the current game run, including play before Start. Falls are grouped by the last island for the repeat count and by eight named areas for the guide. Events without a connected agent are discarded.
 - `src/world63/music.js` adds a smooth scale to the music gain. Playing remote speech lowers music to a quarter of its configured level. The attack and release time constants are 50 and 220 ms. Effects still use the game master. M still mutes game audio. Stop silences Grumple.
-- `server/livekitToken.js` selects a fixed 1,788-character guide for World 63. An omitted level uses the original guide. Unknown, empty and repeated level parameters are rejected. The five gap widths come from the controller route. Token settings and the original game are unchanged.
+- `server/livekitToken.js` selects a fixed guide for World 63. An omitted level uses the original guide. Unknown, empty and repeated level parameters are rejected. The five gap widths come from the controller route. Token settings and the original game are unchanged.
 - `tests/narrator-63.test.js` adds offline tests with a fake SDK, room, tracks, fetch, clock, page and controls. One test uses the actual controller through a fall and respawn.
 - `docs/sessions/narrator-63.md` records the work and remaining live checks.
 
@@ -53,4 +53,10 @@ The owner saw the same generic connection error after deploying the agent. The o
 - `tests/narrator-63.test.js` covers service errors, invalid responses, connection stages, disconnect before promise rejection and log redaction. The installed client can copy a numeric failure code without updating its descriptive name. An offline reproduction showed how this could mislabel an access denial as an unreachable server.
 - All 27 narrator tests, four patrol tests, controller, obstacle and shortcut checks, changed-file ESLint and Git whitespace checks passed. No scene changes or new captures. The previous spawn measurement remains 1,003,266 triangles and 85 draw calls with or without the panel. No new images, sounds, approvals, refused commands, sandbox denials or firewall blocks.
 
-For the next owner test, use the exact local address printed by `./tools/dev.sh` with the full World 63 path and opt-in parameter. Refresh and click Start once. Share only the panel message.
+## Live feedback and player address
+
+The owner confirmed live video, voice, talk-back, fall and fort reactions, music ducking and recovery, and microphone release on Stop. Grumple repeatedly called the player by the character’s name.
+
+The revised 1,898-character World 63 guide in `server/livekitToken.js` addresses the player as “you” and omits the character’s name. The game event payloads already omit it. A regression test in `tests/narrator-63.test.js` checks both the direct address and the absence of the name in the guide. All 32 offline tests, changed-file ESLint and Git whitespace checks passed.
+
+The dev server stayed off. Grumple’s spoken wording still needs confirmation in a fresh owner session. No new captures or rendering changes. The prior spawn counts remain 1,003,266 triangles and 85 draw calls. No generated images or sounds, approval requests, refused commands, sandbox denials or firewall blocks during this edit.
