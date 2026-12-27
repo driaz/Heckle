@@ -23,6 +23,9 @@ function angleDelta(from,to) {
 
 export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path, spin) {
   const tune = spin ? puffRoll : dumplingRoll
+  const rotation = spin && actor.getObjectByName('Root').quaternion
+  const previous = rotation?.clone()
+  let sound
   const lawns = surfaces.filter(s => path.banks.includes(s.island))
   const neighbors = lawns.filter(s => s !== lawn)
   const obstacles = surfaces.filter(s => s.depth && s.center.y > lawn.center.y+.01 &&
@@ -89,11 +92,18 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     distance = travelled-recoil
     hops = Math.ceil(distance/.73)
     impactPhase = roll.time/roll.getClip().duration
+    endWhirl()
     state = 'recoil'
     elapsed = 0
   }
 
+  function endWhirl() {
+    sound?.stopWhirl()
+    sound = null
+  }
+
   function stop() {
+    endWhirl()
     state = 'stop'
     elapsed = 0
     roll.enabled = false
@@ -108,6 +118,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       state = 'windup'
       elapsed = 0
     }
+    if (spin) previous.copy(rotation)
     const before = elapsed
     elapsed += dt
     if (state === 'windup') {
@@ -122,7 +133,6 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
         if (spin) {
           spin.enabled = true
           spin.time = 0
-          if (target) audio?.zoom?.(actor.position.distanceTo(target),duration)
         } else roll.enabled = true
       }
     } else if (state === 'spin') {
@@ -182,6 +192,14 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       const contact = step*cycle+land
       if (target && path.landing && before < contact && elapsed >= contact) {
         audio?.[path.landing]?.(false,actor.position.distanceTo(target))
+      }
+    }
+    if (spin && (state === 'spin' || state === 'roll')) {
+      if (sound !== audio || !target) endWhirl()
+      if (target && audio?.whirl) {
+        sound = audio
+        const rate = dt > 0 ? previous.angleTo(rotation)/(2*Math.PI*dt) : 0
+        sound.whirl(actor.position.distanceTo(target),rate)
       }
     }
     return true

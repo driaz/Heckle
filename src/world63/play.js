@@ -112,6 +112,7 @@ export async function play(renderer, query) {
     const input = sample(view, dt)
     if (input.map) {
       if (map.hidden) {
+        audio.stopWhirl()
         map.hidden = false
         const point = player.position.clone().project(overhead)
         marker.style.left = (1+point.x)*50 + '%'

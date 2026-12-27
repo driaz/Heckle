@@ -478,9 +478,13 @@ function listen(effects,label) {
     audio ??= effects(context,audition)
     context.resume()
     enabled = !enabled
+    if (!enabled) audio.stopWhirl?.()
     sound.textContent = enabled ? 'Mute '+label : 'Enable '+label
   }
-  return () => audio
+  document.addEventListener('visibilitychange',() => {
+    if (document.hidden) audio?.stopWhirl?.()
+  })
+  return () => enabled ? audio : null
 }
 
 // Alternate a direct hit with a sidestep after the target is locked.
@@ -531,11 +535,11 @@ export async function puffReview({ renderer, view, output, patrols, surfaces, ru
     output.draw()
     const x = i%3*w, y = Math.floor(i/3)*(h+32)
     ctx.drawImage(renderer.domElement,x,y)
-    ctx.fillText(['Spotted','Spin + zoom','Roll','Contact','Push','Clear'][i]+'    '+(key*tick).toFixed(2)+' s',x+12,y+h+22)
+    ctx.fillText(['Spotted','Whirl','Roll','Contact','Push','Clear'][i]+'    '+(key*tick).toFixed(2)+' s',x+12,y+h+22)
   }
   await save(renderer,canvas)
   resize(1440,810)
-  const audio = listen(puffEffects,'zoom sound')
+  const audio = listen(context => puffEffects(context,context.destination),'whirling sound')
   document.title = 'Puffball · World 63'
   let previous, elapsed = 0
   renderer.setAnimationLoop(time => {

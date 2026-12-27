@@ -136,8 +136,9 @@ banks. Share the model data between placements and clone the skeleton.
 
 Puffball uses the same ground roll with an additional Blender `Spin` clip.
 In the air rotate about the center and add a parabolic lift. Remove the
-pivot offset when sampling the collider. Start the zoom sound on entry to
-the spin. Use `?review=puff&dumpling=short` on `/world-63.html` to compare
+pivot offset when sampling the collider. Start a single whirling loop on entry to
+the spin. Follow the root's angular speed through touchdown and release
+the sound at the first collision or the end of an uninterrupted roll. Use `?review=puff&dumpling=short` on `/world-63.html` to compare
 a direct hit and a sidestep. Enable the sound in the preview to hear it.
 
 For Tiny use `./tools/blender.sh tiny` to rebuild both skins. The planted

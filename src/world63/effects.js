@@ -119,30 +119,59 @@ export function dumplingSquish(context) {
   })
 }
 
-// A rising, airy zip with a quick pitch drop as Puffball rushes past.
-export function puffZoom(context) {
+// Five soft sweeps per second at normal speed. The moving band of air
+// passes the listener once per turn, with a quieter flutter on the far side.
+export function puffWhirl(context) {
   const random = randomStream(6357)
-  let phase = 0, low = 0, high = 0, flutter = 0
-  return sample(context,.48,(t,dt) => {
-    const u = t/.48, air = random(-1,1)
-    const pass = Math.exp(-(((u-.42)/.25)**2))
-    low += (air-low)*(1-Math.exp(-tau*340*dt))
-    high += (air-high)*(1-Math.exp(-tau*(890+1950*pass)*dt))
-    flutter += (air-flutter)*(1-Math.exp(-tau*54*dt))
-    phase += tau*(168+324*pass-80*u+86*flutter)*dt
-    const hum = Math.sin(phase)+.19*Math.sin(2*phase)
-    const sweep = (1-Math.exp(-t*55))*(1-u)**.86
-    return sweep*((.9+.6*pass)*(high-low)+.46*low+(.15+.22*pass)*hum)
+  let low = 0, high = 0, flutter = 0
+  return sample(context,1,(t,dt) => {
+    const angle = tau*5*t
+    const pass = (.5-.5*Math.cos(angle))**2
+    const air = random(-1,1)
+    low += (air-low)*(1-Math.exp(-tau*310*dt))
+    high += (air-high)*(1-Math.exp(-tau*(900+1820*pass)*dt))
+    flutter += (air-flutter)*(1-Math.exp(-tau*55*dt))
+    const phase = tau*265*t-12*Math.sin(angle)+6*Math.cos(angle)+1.2*flutter
+    const hum = Math.sin(phase)+.17*Math.sin(phase*2)
+    return (.40+.60*pass)*((high-low)*1.32+.62*low+.23*hum)
   })
 }
 
-export function puffEffects(context, play) {
-  const zoom = puffZoom(context)
-  return { zoom(distance,duration) {
-    if (distance >= 9) return
-    const rate = Math.max(.85,Math.min(1.45,.48/duration))
-    play(zoom,effects.zoom*(1-(distance/9)**2)**2,rate)
-  } }
+// One continuous source through takeoff and touchdown. The attack owns
+// the stop, so neither a short collision nor a long miss needs a timer.
+export function puffEffects(context, output) {
+  const buffer = puffWhirl(context)
+  let source, level
+  function stopWhirl() {
+    if (!source) return
+    const now = context.currentTime
+    level.gain.cancelScheduledValues(now)
+    level.gain.setValueAtTime(level.gain.value,now)
+    level.gain.linearRampToValueAtTime(0,now+.012)
+    source.stop(now+.012)
+    source = level = null
+  }
+  function whirl(distance,turnsPerSecond) {
+    if (context.state !== 'running' || globalThis.document?.hidden || distance >= 9) {
+      stopWhirl()
+      return
+    }
+    const now = context.currentTime
+    const speed = Math.max(.5,Math.min(1.55,turnsPerSecond/5))
+    if (!source) {
+      source = context.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      source.playbackRate.value = speed
+      level = context.createGain()
+      level.gain.value = 0
+      source.connect(level).connect(output)
+      source.start()
+    }
+    source.playbackRate.setTargetAtTime(speed,now,.025)
+    level.gain.setTargetAtTime(effects.whirl*(1-(distance/9)**2)**2,now,.015)
+  }
+  return { whirl, stopWhirl }
 }
 
 // A padded block hitting turf. A fast pitch fall supplies the weight,
@@ -372,5 +401,5 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,play), ...cubeEffects(context,play) }
+  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,output), ...cubeEffects(context,play) }
 }

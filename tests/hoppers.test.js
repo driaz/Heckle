@@ -419,7 +419,7 @@ test('Cube only gives the strongest push under the descending footprint, once pe
   }
 })
 
-test('Puffball zooms at takeoff, spins four times and rolls toward the locked point',async () => {
+test('Puffball whirls through the airborne spin and the full missed roll',async () => {
   const path = paths[1]
   const lawns = surfaces.filter(s => path.banks.includes(s.island))
   for (const fps of [30,60,120]) {
@@ -429,21 +429,26 @@ test('Puffball zooms at takeoff, spins four times and rolls toward the locked po
     const p = h.actor.position
     const target = new Vector3(11.25,3.915,-2.11)
     const dir = target.clone().sub(p).setY(0).normalize()
-    let angle = 0, spin = 0, peak = 0, sounds = 0
+    let angle = 0, spin = 0, peak = 0, sounding = false, stops = 0, fastest = 0
     const states = new Set()
     const audio = {
-      zoom(distance,duration) {
-        assert.equal(h.state,'spin')
-        assert(!states.has('spin'))
+      whirl(distance,rate) {
         assert.equal(distance,p.distanceTo(target))
-        assert(duration>.7 && duration<.8)
-        sounds++
+        assert(Number.isFinite(rate))
+        fastest = Math.max(fastest,rate)
+        sounding = true
+      },
+      stopWhirl() {
+        assert(sounding)
+        sounding = false
+        stops++
       },
       squish() { assert.fail('Puffball should not use the Dumpling landing') },
     }
     for (let i=0;i<11*fps;i++) {
       h.update(1/fps,target,audio)
       states.add(h.state)
+      assert.equal(sounding,h.state==='spin' || h.state==='roll')
       if (i === 0) target.set(11.74,3.915,-1.38)
       if (h.state === 'spin') {
         assert(Math.hypot(p.x-origin.x,p.z-origin.z)<1e-6)
@@ -462,7 +467,8 @@ test('Puffball zooms at takeoff, spins four times and rolls toward the locked po
     assert.deepEqual([...states],['windup','spin','roll','stop','return','patrol'])
     assert(Math.abs(spin-angle-8*Math.PI)<1e-5)
     assert(Math.abs(peak-1.176)<.02)
-    assert.equal(sounds,1)
+    assert.equal(stops,1)
+    assert(fastest>6 && fastest<8)
     assert(p.distanceTo(origin)<1e-5)
   }
 })
@@ -483,23 +489,49 @@ test('Puffball detects across the approach but stays on connected ground',async 
   assert(inset(surfaces.find(s=>s.island===57),p)>.29)
 })
 
-test('Puffball zoom is local, finite and shorter for a short run',() => {
+test('Puffball keeps a single local whirling loop, then fades and releases it',() => {
   for (const sampleRate of [44100,48000,96000]) {
-    const hits = []
-    const audio = puffEffects({ sampleRate, createBuffer(_,n) {
-      const samples = new Float32Array(n)
-      return { getChannelData: () => samples }
-    } },(buffer,gain,rate)=>hits.push({ buffer,gain,rate }))
-    audio.zoom(0,.3)
-    audio.zoom(5,.77)
-    audio.zoom(9,.6)
-    assert.equal(hits.length,2)
-    assert(hits[0].gain>hits[1].gain && hits[1].gain>0)
-    assert(hits[0].rate>hits[1].rate)
-    const data = hits[0].buffer.getChannelData(0)
-    assert(data.every(Number.isFinite))
+    const sources = []
+    const param = () => ({
+      value:0, setTargetAtTime(v) { this.value=v }, cancelScheduledValues() {},
+      setValueAtTime(v) { this.value=v }, linearRampToValueAtTime(v) { this.value=v },
+    })
+    const context = {
+      sampleRate, state:'running', currentTime:0,
+      createBuffer(_,n) {
+        const samples = new Float32Array(n)
+        return { getChannelData: () => samples }
+      },
+      createGain() { return { gain:param(), connect() {} } },
+      createBufferSource() {
+        return {
+          playbackRate:param(), connect(level) { this.level=level; return level },
+          start() { sources.push(this) }, stop(time) { this.end=time },
+        }
+      },
+    }
+    const audio = puffEffects(context,{})
+    audio.whirl(10,4)
+    assert.equal(sources.length,0)
+    audio.whirl(0,7)
+    const [source] = sources
+    const data = source.buffer.getChannelData(0)
+    assert(source.loop && data.every(Number.isFinite))
     assert(data.some(x=>Math.abs(x)>.5))
     assert(Math.abs(data[0])+Math.abs(data.at(-1))===0)
+    const initial = source.level.gain.value
+    context.currentTime = 1.28
+    audio.whirl(5,3)
+    assert.equal(sources.length,1)
+    assert(source.level.gain.value>0 && source.level.gain.value<initial)
+    assert.equal(source.playbackRate.value,.6)
+    audio.stopWhirl()
+    assert.equal(source.end,1.292)
+    assert.equal(source.level.gain.value,0)
+    audio.whirl(1,5)
+    assert.equal(sources.length,2)
+    audio.whirl(10,5)
+    assert.equal(sources[1].end,1.292)
   }
 })
 
@@ -509,14 +541,18 @@ test('Puffball delivers one three-quarter-strength slam push and misses a sidest
   const resolve = npcContacts({ walkers:[], hoppers:[puff] },surfaces)
   const mark = new Vector3(12.15,3.915,-2.75)
   let player = createPlayer(surfaces,mark)
-  let frame = 0, count = 0, zooms = 0, hits = 0
-  const audio = { zoom() { zooms++ } }
+  let frame = 0, count = 0, stops = 0, hits = 0, sounding = false
+  const audio = {
+    whirl() { sounding = true },
+    stopWhirl() { assert(sounding); stops++; sounding = false },
+  }
   for (let i=0;i<2600 && count<3;i++) {
     const side = count===1 && frame>=50 && frame<66
     player.step(side ? { x:.57,z:.82 } : {})
     puff.update(tick,player.position,audio)
     const rolling = puff.state === 'roll'
     resolve(player,tick)
+    assert.equal(sounding,puff.state==='spin' || puff.state==='roll')
     if (rolling && puff.state==='recoil') hits++
     assert(player.grounded)
     if (puff.state!=='patrol') frame++
@@ -531,5 +567,5 @@ test('Puffball delivers one three-quarter-strength slam push and misses a sidest
   }
   assert.equal(count,3)
   assert.equal(hits,2)
-  assert.equal(zooms,3)
+  assert.equal(stops,3)
 })

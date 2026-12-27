@@ -1126,3 +1126,23 @@ passed. Geometry and batches unchanged at 1,228,158 triangles and 132 calls
 with short arms or 1,228,900 and 132 with long arms. Coat is 55,910 and one
 call. Owner approved `open 'http://localhost:5173/world-63.html?review=puff&dumpling=short'`
 once. No command refusals, firewall blocks or sandbox denials.
+
+## December 27 — continuous Puffball whirl
+
+Replaced the one-shot zoom with a looping Web Audio effect in
+`src/world63/effects.js`. Filtered air and a soft pulsing hum follow the
+rig's angular speed and fade with listener distance. `roll-attack.js`
+keeps one source through takeoff and touchdown, then releases it with a
+12 ms fade at impact or a missed roll's stop. `play.js` silences it for
+the map, `hop-review.js` shares the same effect in the audition, and
+`tuning.js` sets the level. Updated the recipe and `tests/hoppers.test.js`.
+
+The louder untracked audition `assets/audio/sfx/preview-puffball-whirl.wav`
+uses the game buffer and timing from a hit, then a miss. No external
+audio or generated images. Tested the state transitions and Web Audio
+calls with fakes, including repeated hits and dodges, 30/60/120 fps and
+44.1/48/96 kHz. The hit stopped at recoil and the miss at the end of the
+roll. Speaker output was not measured. All 59 tests, changed-file lint
+and whitespace checks passed. Geometry is unchanged at 1,228,158 triangles
+with short arms and 1,228,900 with long arms, 132 calls each. No approvals,
+command refusals, firewall blocks or sandbox denials during this change.
