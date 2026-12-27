@@ -20,7 +20,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 # The December 26 Meshy drop has the filenames swapped.
-SOURCES = {'angry_dumpling': 'puffball', 'puffball': 'angry_dumpling'}
+SOURCES = {'angry_dumpling': 'puffball', 'puffball': 'angry_dumpling',
+           'angry_dumpling_sa': 'angry_dumpling_sa'}
 
 
 def read(name):
@@ -114,10 +115,12 @@ def parts_of(pos, faces):
     return masks
 
 
-def weights(pos, masks, names, puff):
+def weights(pos, masks, names, character):
     x, y, z = pos.T
     # The eye inserts and surrounding skin must undergo the same rigid motion.
-    if puff:
+    if character == 'angry_dumpling_sa':
+        face = ramp((.332-abs(x))/.118)*ramp((.21-abs(y+.037))/.093)*ramp((z-.155)/.092)
+    elif character == 'puffball':
         face = ramp((.405-abs(x))/.112)*ramp((.25-abs(y-.012))/.094)*ramp((z-.14)/.12)
     else:
         face = ramp((.31-abs(x-.034))/.093)*ramp((.196-abs(y-.023))/.084)*ramp((z-.075)/.065)
@@ -127,7 +130,7 @@ def weights(pos, masks, names, puff):
     torso = masks['Squash']
     paint[torso, names.index('Face')] = face[torso]
     paint[torso, names.index('Squash')] -= face[torso]
-    if not puff:
+    if character == 'angry_dumpling':
         # Only the projecting front branches of the shell are arms.
         arm = ramp((abs(x)-.302)/.084)*ramp((z-.078)/.079)*ramp((.009-y)/.084)
         for sign, side in [(1, 'L'), (-1, 'R')]:
@@ -138,11 +141,14 @@ def weights(pos, masks, names, puff):
     return paint
 
 
-def skeleton(puff, h):
+def skeleton(character, h):
     # glTF +Y up, +Z forward. Parallel Blender bones point up (+Z), so
     # their pose channels are already expressed in glTF local coordinates.
-    shoulder = (.338, h-.034, .25) if puff else (.313, h-.056, .183)
-    foot = (.186, .071, .021) if puff else (.231, .061, .035)
+    shoulder, foot = {
+        'angry_dumpling': ((.313, h-.056, .183), (.231, .061, .035)),
+        'angry_dumpling_sa': ((.342, h-.121, .277), (.267, .056, .129)),
+        'puffball': ((.338, h-.034, .25), (.186, .071, .021)),
+    }[character]
     joints = {'Root': (None, (0, 0, 0)), 'Body': ('Root', (0, h, 0)),
               'Squash': ('Body', (0, h, 0)), 'Face': ('Body', (0, h, .32))}
     for s, side in [(1,'L'), (-1,'R')]:
@@ -180,7 +186,9 @@ def armature(joints, pos, faces, paint):
     return rig
 
 
-def animate(rig, joints, puff, h):
+def animate(rig, joints, character, h):
+    puff = character == 'puffball'
+    short = character == 'angry_dumpling_sa'
     # Frame, vertical scale, arm spread. Flat feet through compression.
     if puff:
         launch, land, peak = 11, 45, .66
@@ -191,11 +199,16 @@ def animate(rig, joints, puff, h):
         launch, land, peak = 14, 30, .204
         keys = [(0,1,0), (10,.805,13), (14,1.09,-6), (22,1,5),
                 (28,1.055,10), (30,1.055,7), (33,.764,18), (39,1.029,-2), (48,1,0)]
+    if short:
+        # Match world-space lift at equal height, with a livelier mitten swing.
+        peak *= h/.358154
     bones = rig.pose.bones
     for frame in range(keys[-1][0]+1):
         (a, sa, aa), (b, sb, ab) = next((u, v) for u, v in zip(keys, keys[1:]) if v[0] >= frame)
         t = ramp((frame-a)/(b-a))
         sy, spread = sa+(sb-sa)*t, aa+(ab-aa)*t
+        if short:
+            spread *= 1.42
         width = sy**-.5
         phase = np.clip((frame-launch)/(land-launch), 0, 1)
         air = 4*phase*(1-phase)
@@ -203,13 +216,13 @@ def animate(rig, joints, puff, h):
         bones['Body'].location.y = (h-.038)*(sy-1)
         bones['Body'].rotation_quaternion = Quaternion((1,0,0), radians((7 if puff else -5)*air))
         bones['Squash'].scale = (width, sy, width)
-        bones['Face'].location.z = (.38 if puff else .285)*(width-1)
+        bones['Face'].location.z = (.38 if puff or short else .285)*(width-1)
         for s, side in [(1,'L'), (-1,'R')]:
             arm = bones['Arm'+side]
             x, y, z = joints[arm.name][1]
             arm.location = (x*(width-1), (y-h)*(sy-1), z*(width-1))
             arm.rotation_quaternion = (Quaternion((0,0,1), radians(s*spread)) @
-                                       Quaternion((1,0,0), radians(-air*(14 if puff else 9))))
+                                       Quaternion((1,0,0), radians(-air*(14 if puff or short else 9))))
             foot = bones['Foot'+side]
             foot.rotation_quaternion = Quaternion((1,0,0), radians(air*(13 if puff else 6)))
             foot.location.y = air*(.036 if puff else .018)
@@ -313,8 +326,8 @@ def build(name):
         puff_coat.round_shell(attrs, masks['Squash'])
         locks, triangles, anchor, bary, image = puff_coat.grow(attrs, faces, masks, OUT)
     h = float(-pos[:,1].min())
-    joints = skeleton(puff, h)
-    paint = weights(pos, masks, list(joints), puff)
+    joints = skeleton(name, h)
+    paint = weights(pos, masks, list(joints), name)
     if puff:
         locks['POSITION'][:,1] += h
         roots = np.einsum('ijk,ij->ik', paint[anchor], bary)
@@ -324,7 +337,7 @@ def build(name):
         coat = (locks, triangles, image)
     pos[:,1] += h
     rig = armature(joints, pos, faces, paint)
-    timing = animate(rig, joints, puff, h)
+    timing = animate(rig, joints, name, h)
     export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat)
 
 

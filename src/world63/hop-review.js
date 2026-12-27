@@ -2,6 +2,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3 } from 'three'
 import { save } from './review.js'
+import { dumplingPath, loadHopper } from './hoppers.js'
 
 export async function hopReview({ renderer, scene, view, output, patrols }) {
   const { camera } = view
@@ -144,4 +145,71 @@ export async function hopReview({ renderer, scene, view, output, patrols }) {
   }
   output.dispose()
   location.replace(location.pathname)
+}
+
+// Use exactly the same lane, pose and lens for each half of the comparison.
+export async function dumplingReview({ renderer, scene, view, output, patrols, surfaces }) {
+  const { camera } = view
+  const current = patrols.hoppers[0]
+  const isShort = current.path.name === 'angry_dumpling_sa'
+  const other = await loadHopper(patrols.group,surfaces,dumplingPath(isShort ? 'long' : 'short'))
+  const pair = isShort ? [other,current] : [current,other]
+  function show(index) {
+    pair.forEach(({ actor },i) => { actor.visible = index === i })
+  }
+  const culled = []
+  scene.traverse(obj => {
+    if (obj.frustumCulled) culled.push(obj)
+    obj.frustumCulled = false
+  })
+  show(0)
+  output.draw()
+  for (const index of [0,1]) {
+    show(index)
+    output.draw()
+    await save(renderer, renderer.domElement)
+  }
+  for (const obj of culled) obj.frustumCulled = true
+
+  async function compare(w,h,fov,distance,up,frames,angle=0) {
+    renderer.setSize(w,h,false)
+    output.resize(w,h)
+    camera.aspect = w/h
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+    const sheet = document.createElement('canvas')
+    const ctx = sheet.getContext('2d')
+    const cols = frames.length === 1 ? 2 : frames.length
+    sheet.width = cols*w + (cols+1)*6
+    sheet.height = (frames.length === 1 ? 1 : 2)*(h+52)+6
+    ctx.fillStyle = '#132b42'
+    ctx.fillRect(0,0,sheet.width,sheet.height)
+    ctx.font = 'bold 21px system-ui'
+    for (const [index, hopper] of pair.entries()) {
+      show(index)
+      const { actor, cycle, yaw, pose } = hopper
+      for (const [i,frame] of frames.entries()) {
+        pose(cycle+frame/60)
+        const focus = actor.position.clone()
+        focus.y += frames.length === 1 ? .285 : .35
+        camera.position.copy(focus).add(new Vector3(
+          distance*Math.sin(yaw+angle),up,distance*Math.cos(yaw+angle)))
+        camera.lookAt(focus)
+        output.draw()
+        const x = 6+(w+6)*(frames.length === 1 ? index : i)
+        const y = frames.length === 1 ? 0 : (h+52)*index
+        ctx.fillStyle = index ? '#ffd774' : '#fff6dd'
+        const title = index ? 'Short arms' : 'Long arms'
+        ctx.fillText(frames.length === 1 ? title : title+'   /   '+frame+' f',x+12,y+31)
+        ctx.drawImage(renderer.domElement,x,y+46)
+      }
+    }
+    await save(renderer,sheet)
+  }
+  await compare(620,510,22,2.02,.13,[0])
+  await compare(800,540,52,4.32,2.1,[0])
+  await compare(335,310,23,2.4,.18,[0,10,14,22,33,48])
+  await compare(335,310,23,2.4,.18,[0,10,14,22,33,48],-Math.PI/2)
+  output.dispose()
+  location.replace(location.pathname+'?dumpling=short')
 }

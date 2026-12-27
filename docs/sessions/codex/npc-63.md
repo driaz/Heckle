@@ -758,3 +758,54 @@ and bring in main. The owner also approved
 the final route recheck. Git, the Blender wrapper and dev server otherwise
 used pre-approved commands. No rule refusals, sandbox or firewall denials.
 No package changes, production build, live narrator session or PR.
+
+## December 26–27 — Short-arm Dumpling comparison
+
+Pulled the owner's two uploads on the NPC branch. This time the filename
+matches the character. `ref/meshy/angry_dumpling_sa.glb` and
+`ref/AngryDumpling-Front_SA.png` are untouched. The model faces +Z with
+a centred origin and measures 1.000 × .813 × .931. It has 18,700 triangles,
+ten components, 392 boundary edges, 43 faces opposing their average
+normal and no zero-area faces. Both mitts and feet are separate.
+One two-sided material uses three 2048² maps.
+
+Added the named build mode in wrapper commit `689c634`. Run
+`./tools/blender.sh angry_dumpling_sa` to rebuild the playable GLB
+in `assets/character/` (8,840,748 bytes). The asset is tracked like the
+other playable NPCs. `characters/hoppers.py` places the shoulder pivots
+inside the mitts and shifts the feet forward to fit the new proportions.
+The face has its own mask. Preserved the original triangles and texture
+bytes. The 48-frame stomp matches the long-arm variant's world-space
+height, timing and lift. Slightly wider shoulder swings make the mitts
+visible in motion. The little arms suit a swat or wind-up but have very
+little reach.
+
+The normal page still plays the original. Use
+`/world-63.html?dumpling=short` for the same flag terrace route with
+one short-arm Dumpling. The play, patrol and hopper modules select just
+one asset for normal play. The development-only `?review=dumpling` mode
+in `hop-review.js` loads both, captures matching angles one at a time,
+then returns to the short-arm game. The short arms give the body a
+rounder outline, though they are harder to read at gameplay distance.
+The new model also has larger pleats and a lower face, so arm length is
+only part of the visual difference.
+
+Full warm scene counts and local captures in `shots/` follow.
+
+| View | Capture | Triangles | Calls |
+| --- | --- | ---: | ---: |
+| Long arms | b-1798347556508-c7bdd010.jpg | 1,188,917 | 130 |
+| Short arms | b-1798347556578-9954078a.jpg | 1,188,546 | 130 |
+
+The close comparison is `b-1798347556591-a5b0fb53.jpg`, gameplay distance
+is `b-1798347556607-7d77700f.jpg`, and front and side hops are
+`b-1798347556636-ac78349b.jpg` and `b-1798347556666-cdecad68.jpg`.
+No visible arm separation or face smearing in the sampled frames.
+All ten hopper and Troublemaker tests passed, including two turns at
+30 and 60 fps for the new rig. All three GLBs rebuilt byte-for-byte.
+ESLint on the changed JS and Git whitespace checks passed.
+
+Owner approved `open 'http://localhost:5173/world-63.html?review=dumpling'`.
+No other manual approvals, command refusals, sandbox or firewall denials.
+No new generated artwork or sound. The existing untracked files are
+untouched.

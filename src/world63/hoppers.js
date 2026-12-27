@@ -6,6 +6,10 @@ export const paths = [
   { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
 ]
 
+export function dumplingPath(variant) {
+  return variant === 'short' ? { ...paths[0], name: 'angry_dumpling_sa' } : paths[0]
+}
+
 // As with Tiny, sample a whole number of cycles along a fixed lawn chord.
 // Grounded time advances the pose alone, including at both ends of a turn.
 export function hopPatrol(model, surfaces, path) {
@@ -65,40 +69,42 @@ export function hopPatrol(model, surfaces, path) {
   return { actor, pose, update, cycle, leg, yaw, path }
 }
 
-export async function addHoppers(group, surfaces) {
-  const urls = import.meta.glob('../../assets/character/{angry_dumpling,puffball}.glb', {
+export async function loadHopper(group, surfaces, path) {
+  const urls = import.meta.glob('../../assets/character/{angry_dumpling,angry_dumpling_sa,puffball}.glb', {
     eager: true, query: '?url', import: 'default',
   })
   const loader = new GLTFLoader()
-  return Promise.all(paths.map(async path => {
-    const model = await loader.loadAsync(urls['../../assets/character/'+path.name+'.glb'])
-    model.scene.traverse(part => {
-      if (!part.isMesh) return
-      part.receiveShadow = true
-      // Cover the full jump, independent of which pose first enters the view.
-      const h = model.scene.userData.height
-      part.boundingSphere = new Sphere(new Vector3(0,.85*h,0),1.24*h)
-      if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
-        part.material.emissiveMap = part.material.map
-        part.material.emissive.setRGB(.26,.23,.26)
+  const model = await loader.loadAsync(urls['../../assets/character/'+path.name+'.glb'])
+  model.scene.traverse(part => {
+    if (!part.isMesh) return
+    part.receiveShadow = true
+    // Cover the full jump, independent of which pose first enters the view.
+    const h = model.scene.userData.height
+    part.boundingSphere = new Sphere(new Vector3(0,.85*h,0),1.24*h)
+    if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
+      part.material.emissiveMap = part.material.map
+      part.material.emissive.setRGB(.26,.23,.26)
+    }
+    if (part.material.name === 'Lilac locks') {
+      const mat = part.material
+      mat.map.anisotropy = 4
+      mat.onBeforeCompile = shader => {
+        // Normals follow the plush surface on both sides of a lock.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `
+          #include <normal_fragment_begin>
+          normal *= faceDirection;
+        `).replace('#include <opaque_fragment>', `
+          float fuzz = pow(1. - max(0.,dot(normal,normalize(vViewPosition))), 2.5);
+          outgoingLight += diffuseColor.rgb * (.46 + .24 * fuzz);
+          #include <opaque_fragment>
+        `)
       }
-      if (part.material.name === 'Lilac locks') {
-        const mat = part.material
-        mat.map.anisotropy = 4
-        mat.onBeforeCompile = shader => {
-          // Normals follow the plush surface on both sides of a lock.
-          shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `
-            #include <normal_fragment_begin>
-            normal *= faceDirection;
-          `).replace('#include <opaque_fragment>', `
-            float fuzz = pow(1. - max(0.,dot(normal,normalize(vViewPosition))), 2.5);
-            outgoingLight += diffuseColor.rgb * (.46 + .24 * fuzz);
-            #include <opaque_fragment>
-          `)
-        }
-      }
-    })
-    group.add(model.scene)
-    return hopPatrol(model,surfaces,path)
-  }))
+    }
+  })
+  group.add(model.scene)
+  return hopPatrol(model,surfaces,path)
+}
+
+export function addHoppers(group, surfaces, variant) {
+  return Promise.all([dumplingPath(variant), ...paths.slice(1)].map(path => loadHopper(group,surfaces,path)))
 }

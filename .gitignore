@@ -49,4 +49,5 @@ dist-ssr
 
 # Session 9 patrols
 !/assets/character/angry_dumpling.glb
+!/assets/character/angry_dumpling_sa.glb
 !/assets/character/puffball.glb

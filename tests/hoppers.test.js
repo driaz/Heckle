@@ -4,9 +4,10 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol } from '../src/world63/hoppers.js'
+import { paths, hopPatrol, dumplingPath } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
+const variants = [...paths, dumplingPath('short')]
 const surfaces = []
 const { coins } = createWorld(null,surfaces)
 
@@ -23,7 +24,7 @@ async function loadRig(name) {
   return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
 }
 
-for (const path of paths) {
+for (const path of variants) {
   test(path.name+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {
     const lawn = surfaces.find(s => s.island === path.island)
     for (const fps of [30,60]) {
@@ -70,7 +71,7 @@ for (const path of paths) {
   })
 }
 
-for (const path of paths) {
+for (const path of variants) {
   test(path.name+' has a rigid face, a closed hop and normalized skin weights', async () => {
     const model = await loadRig(path.name)
     const { actor, pose, cycle } = hopPatrol(model,surfaces,path)
