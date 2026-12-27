@@ -1146,3 +1146,23 @@ roll. Speaker output was not measured. All 59 tests, changed-file lint
 and whitespace checks passed. Geometry is unchanged at 1,228,158 triangles
 with short arms and 1,228,900 with long arms, 132 calls each. No approvals,
 command refusals, firewall blocks or sandbox denials during this change.
+
+## December 27 — Puffball hop cue
+
+Added a .19 s Web Audio puff with a rising pitch and filtered air in
+`src/world63/effects.js`. Each hop varies slightly in pitch. The turn
+uses 60% of the gain, and the sound fades to zero by six world units.
+`hoppers.js` and `roll-attack.js` use the same takeoff key for patrol
+and return hops. Dumpling still squishes on landing. The airborne spin
+keeps its own whir. Updated `tuning.js`, the opt-in hop and whirl audition
+in `hop-review.js`, and `tests/hoppers.test.js`.
+
+The untracked code-rendered audition `assets/audio/sfx/preview-puffball-hop.wav`
+plays three full hops and the quieter turn at game timing with a common
+gain boost. No generated artwork or other audio files. All 61 tests,
+changed-file lint and whitespace checks passed. Checked takeoff timing
+at 15, 30, 60 and 120 fps and sound data at 44.1, 48 and 96 kHz. Used
+fake listeners and the local audio audition, without measuring speakers.
+Unchanged scene counts of 1,228,158 triangles for short arms or 1,228,900
+for long arms, 132 draw calls each. No approval requests, command refusals,
+firewall blocks or sandbox denials.

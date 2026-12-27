@@ -539,7 +539,7 @@ export async function puffReview({ renderer, view, output, patrols, surfaces, ru
   }
   await save(renderer,canvas)
   resize(1440,810)
-  const audio = listen(context => puffEffects(context,context.destination),'whirling sound')
+  const audio = listen((context,play) => puffEffects(context,context.destination,play),'hop and whirl')
   document.title = 'Puffball · World 63'
   let previous, elapsed = 0
   renderer.setAnimationLoop(time => {

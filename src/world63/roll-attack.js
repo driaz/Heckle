@@ -21,7 +21,7 @@ function angleDelta(from,to) {
   return Math.atan2(Math.sin(to-from), Math.cos(to-from))
 }
 
-export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path, spin) {
+export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path, spin, hopSound) {
   const tune = spin ? puffRoll : dumplingRoll
   const rotation = spin && actor.getObjectByName('Root').quaternion
   const previous = rotation?.clone()
@@ -189,10 +189,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       const fraction = Math.min(1,(step+air)/hops)
       const turn = MathUtils.smoothstep(step+air,hops-1,hops)
       place(distance*(1-fraction),aim+Math.PI+turn*angleDelta(aim+Math.PI,heading),local)
-      const contact = step*cycle+land
-      if (target && path.landing && before < contact && elapsed >= contact) {
-        audio?.[path.landing]?.(false,actor.position.distanceTo(target))
-      }
+      hopSound(before,elapsed,step,false,target,audio)
     }
     if (spin && (state === 'spin' || state === 'roll')) {
       if (sound !== audio || !target) endWhirl()

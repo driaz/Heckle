@@ -5,7 +5,7 @@ import { rollAttack } from './roll-attack.js'
 
 export const paths = [
   { name: 'angry_dumpling', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
-  { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
+  { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62, takeoff: 'puffHop' },
 ]
 
 export const cubePath = {
@@ -63,6 +63,14 @@ export function hopPatrol(model, surfaces, path) {
   const leg = (path.hops+1)*cycle + path.pause
   const root = actor.getObjectByName('Root')
   const ground = groundedPose(actor,lawn,action,mixer)
+  // The same authored key drives patrol hops and the trip home after a roll.
+  const cue = path.takeoff ?? path.landing
+  function hopSound(before,after,step,turn,target,audio) {
+    const key = step*cycle + (path.takeoff ? launch : land)
+    if (target && cue && before < key && after >= key) {
+      audio?.[cue]?.(turn,actor.position.distanceTo(target))
+    }
+  }
   const roll = AnimationClip.findByName(model.animations,'Roll')
   let attack
   if (roll && path.banks) {
@@ -71,7 +79,7 @@ export function hopPatrol(model, surfaces, path) {
     const jump = AnimationClip.findByName(model.animations,'Spin')
     const spin = jump && mixer.clipAction(jump).play()
     if (spin) spin.enabled = false
-    attack = rollAttack(actor,lawn,surfaces,ground,tumble,action,cycle,path,spin)
+    attack = rollAttack(actor,lawn,surfaces,ground,tumble,action,cycle,path,spin,hopSound)
   }
   let clock = 0
 
@@ -104,14 +112,10 @@ export function hopPatrol(model, surfaces, path) {
     const before = clock%leg
     clock = (clock+dt)%(2*leg)
     pose(clock)
-    // Only the live clock emits contacts. Include the pivot and skip the
-    // idle interval even if a frame spans the exact landing key.
+    // Include the pivot, but never trigger during the idle interval.
     const after = clock%leg
     const step = Math.floor(after/cycle)
-    const contact = step*cycle + land
-    if (target && path.landing && step <= path.hops && before < contact && after >= contact) {
-      audio?.[path.landing]?.(step === path.hops, actor.position.distanceTo(target))
-    }
+    if (step <= path.hops) hopSound(before,after,step,step === path.hops,target,audio)
   }
   return { actor, pose, update, cycle, leg, yaw, path, impact: attack?.impact, get state() { return attack?.state ?? 'patrol' } }
 }

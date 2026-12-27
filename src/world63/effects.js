@@ -119,6 +119,22 @@ export function dumplingSquish(context) {
   })
 }
 
+// A soft burst of air under a short rising squeak as the feet lift.
+function puffHop(context) {
+  const random = randomStream(6368)
+  let low = 0, air = 0, phase = 0
+  return sample(context,.19,(t,dt) => {
+    const noise = random(-1,1)
+    low += (noise-low)*(1-Math.exp(-tau*380*dt))
+    air += (noise-air)*(1-Math.exp(-tau*1870*dt))
+    const lift = 1-Math.exp(-16*t)
+    phase += tau*(224+414*lift*lift+42*Math.exp(-90*t))*dt
+    const puff = (air-.55*low)*Math.exp(-20*t)
+    const spring = Math.sin(phase)+.13*Math.sin(2*phase)
+    return (1-Math.exp(-190*t))*(.85*puff+.48*spring*Math.exp(-12*t-(t/.145)**5))
+  })
+}
+
 // Five soft sweeps per second at normal speed. The moving band of air
 // passes the listener once per turn, with a quieter flutter on the far side.
 export function puffWhirl(context) {
@@ -139,7 +155,14 @@ export function puffWhirl(context) {
 
 // One continuous source through takeoff and touchdown. The attack owns
 // the stop, so neither a short collision nor a long miss needs a timer.
-export function puffEffects(context, output) {
+export function puffEffects(context, output, play) {
+  const hop = puffHop(context)
+  const pitch = randomStream(6378)
+  function hopPuff(turn,distance) {
+    if (distance >= 6) return
+    const near = (1-(distance/6)**2)**2
+    play(hop,effects.puffHop*near*(turn ? .6 : 1),pitch(.95,1.05)*(turn ? 1.1 : 1))
+  }
   const buffer = puffWhirl(context)
   let source, level
   function stopWhirl() {
@@ -171,7 +194,7 @@ export function puffEffects(context, output) {
     source.playbackRate.setTargetAtTime(speed,now,.025)
     level.gain.setTargetAtTime(effects.whirl*(1-(distance/9)**2)**2,now,.015)
   }
-  return { whirl, stopWhirl }
+  return { whirl, stopWhirl, puffHop: hopPuff }
 }
 
 // A padded block hitting turf. A fast pitch fall supplies the weight,
@@ -401,5 +424,5 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,output), ...cubeEffects(context,play) }
+  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,output,play), ...cubeEffects(context,play) }
 }

@@ -569,3 +569,56 @@ test('Puffball delivers one three-quarter-strength slam push and misses a sidest
   assert.equal(hits,2)
   assert.equal(stops,3)
 })
+
+test('Puffball puffs once per takeoff on patrol, turns and the way home',async () => {
+  const path = paths[1]
+  for (const fps of [15,30,60,120]) {
+    const h = hopPatrol(await loadRig(path.name),surfaces,path)
+    const target = new Vector3(11.25,1,-2.11)
+    const cues = []
+    let frame
+    const audio = { puffHop(turn,distance) {
+      assert.equal(distance,h.actor.position.distanceTo(target))
+      assert(['patrol','return'].includes(h.state))
+      if (h.state === 'patrol') {
+        const age = (frame/fps%h.leg)%h.cycle-h.actor.userData.launch
+        assert(age>=-1e-6 && age<=1/fps+1e-6)
+      }
+      cues.push(turn)
+    } }
+    h.pose(h.actor.userData.launch)
+    h.pose(0)
+    for (frame=1;frame<=Math.ceil(2*h.leg*fps);frame++) h.update(1/fps,target,audio)
+    assert.deepEqual(cues,[false,false,false,true,false,false,false,true])
+    cues.length = 0
+    target.y = 3.915
+    h.update(1/fps,target,audio)
+    assert.equal(h.state,'windup')
+    target.set(11.74,3.915,-1.38)
+    for (let i=0;i<11*fps && h.state!=='patrol';i++) h.update(1/fps,target,audio)
+    assert.equal(h.state,'patrol')
+    assert.deepEqual(cues,Array(6).fill(false))
+  }
+})
+
+test('Puffball hop is brief, softer on turns, varied and local',() => {
+  for (const sampleRate of [44100,48000,96000]) {
+    const cues = []
+    const audio = puffEffects({ sampleRate, createBuffer(_,n) {
+      const data = new Float32Array(n)
+      return { getChannelData: () => data }
+    } },{},(buffer,gain,rate)=>cues.push({ buffer,gain,rate }))
+    audio.puffHop(false,0)
+    audio.puffHop(false,3)
+    audio.puffHop(true,0)
+    audio.puffHop(false,6)
+    assert.equal(cues.length,3)
+    assert(cues[0].gain>cues[1].gain && cues[1].gain>0)
+    assert.equal(cues[2].gain,cues[0].gain*.6)
+    assert.notEqual(cues[0].rate,cues[1].rate)
+    const data = cues[0].buffer.getChannelData(0)
+    assert(data.every(Number.isFinite) && data.some(x=>Math.abs(x)>.5))
+    assert(Math.abs(data[0])+Math.abs(data.at(-1))===0)
+    assert(data.length/sampleRate<.2)
+  }
+})
