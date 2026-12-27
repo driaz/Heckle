@@ -21,7 +21,7 @@ export async function play(renderer, query) {
   const compareTest = import.meta.env.DEV && query.get('render-test') === 'compare'
   const audio = !reviewing && !compareTest ? startAudio(query.get('music')) : null
   const [rusty, patrols] = await Promise.all([
-    addRusty(scene, surfaces), addPatrols(scene, surfaces, query.get('tiny'), query.get('dumpling')),
+    addRusty(scene, surfaces), addPatrols(scene, surfaces, query.get('tiny')),
   ])
   const narrator = query.has('grumple')
     ? (await import('./narrator.js')).createNarrator(query, audio) : null
@@ -47,14 +47,9 @@ export async function play(renderer, query) {
     await contactReview({ renderer, view, output, patrols, player, rusty, surfaces })
     return
   }
-  if (reviewing && query.get('review') === 'roll') {
-    const { rollReview } = await import('./hop-review.js')
-    await rollReview({ renderer, scene, view, output, patrols, player, rusty })
-    return
-  }
-  if (reviewing && query.get('review') === 'dumpling') {
+  if (reviewing && ['dumpling','roll'].includes(query.get('review'))) {
     const { dumplingReview } = await import('./hop-review.js')
-    await dumplingReview({ renderer, scene, view, output, patrols, surfaces })
+    await dumplingReview({ renderer, scene, view, output, patrols, player, rusty })
     return
   }
   if (reviewing && ['hops','cube','cubes'].includes(query.get('review'))) {

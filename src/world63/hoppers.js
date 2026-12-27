@@ -2,11 +2,11 @@ import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { slamDust } from './dust.js'
-import { rollAttack } from './roll-attack.js'
+import { hopperAttack } from './hopper-attack.js'
 import { puffSwirl } from './puff-swirl.js'
 
 export const paths = [
-  { name: 'angry_dumpling', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
+  { name: 'angry_dumpling_sa', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
   { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62, takeoff: 'puffHop' },
 ]
 
@@ -19,12 +19,12 @@ export const farCubePath = {
   ...cubePath, a: [6.85,2.65], b: [5.85,2.96], phase: .5,
 }
 
-export function dumplingPath(variant) {
-  return variant === 'short' ? { ...paths[0], name: 'angry_dumpling_sa' } : paths[0]
+export const startDumplingPath = {
+  ...paths[0], island: 0, banks: [0], a: [-15.8,27.72], b: [-16.55,28.21],
 }
 
-export function startDumplingPath(variant) {
-  return { ...dumplingPath(variant), island: 0, banks: [0], a: [-15.8,27.72], b: [-16.55,28.21] }
+export const treeDumplingPath = {
+  ...startDumplingPath, a: [-18.95,23.15], b: [-18.05,23.83],
 }
 
 // Re-sample after posing so the moving foot follows the terrain too.
@@ -78,19 +78,15 @@ export function hopPatrol(model, surfaces, path) {
       audio?.[cue]?.(turn,actor.position.distanceTo(target))
     }
   }
-  const roll = AnimationClip.findByName(model.animations,'Roll')
-  let attack, swirl
-  if (roll && path.banks) {
-    const tumble = mixer.clipAction(roll).play()
-    tumble.enabled = false
-    const jump = AnimationClip.findByName(model.animations,'Spin')
-    const spin = jump && mixer.clipAction(jump).play()
-    if (spin) {
-      spin.enabled = false
-      swirl = puffSwirl(actor,root,path.height)
-    }
-    attack = rollAttack(actor,lawn,surfaces,ground,tumble,action,cycle,path,spin,hopSound)
+  const special = name => {
+    const clip = mixer.clipAction(AnimationClip.findByName(model.animations,name)).play()
+    clip.enabled = false
+    return clip
   }
+  const spin = path.name === 'puffball' ? special('Spin') : null
+  const swirl = spin && puffSwirl(actor,root,path.height)
+  const attack = hopperAttack(actor,lawn,surfaces,ground,action,cycle,path,hopSound,
+    spin ? { spin, roll:special('Roll') } : { bounds:special('Bounds') })
   let clock = 0
 
   function pose(time) {
@@ -112,7 +108,7 @@ export function hopPatrol(model, surfaces, path) {
   function update(dt, target, audio) {
     const phase = clock%leg
     const local = phase >= (path.hops+1)*cycle ? 0 : phase%cycle
-    if (attack?.update(dt,target,local,audio)) {
+    if (attack.update(dt,target,local,audio)) {
       swirl?.(dt,attack.state)
       // Resume from the neutral pose at this exact landing point.
       if (attack.state === 'windup' && local > 0) {
@@ -128,7 +124,7 @@ export function hopPatrol(model, surfaces, path) {
     const step = Math.floor(after/cycle)
     if (step <= path.hops) hopSound(before,after,step,step === path.hops,target,audio)
   }
-  return { actor, pose, update, cycle, leg, yaw, path, impact: attack?.impact, get state() { return attack?.state ?? 'patrol' } }
+  return { actor, pose, update, cycle, leg, yaw, path, impact: attack.impact, get state() { return attack.state } }
 }
 
 // Drive travel from the supporting foot in the Blender clip. The first
@@ -205,8 +201,8 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   }
 }
 
-export async function loadHopper(group, surfaces, path, secondPath) {
-  const urls = import.meta.glob('../../assets/character/{angry_dumpling,angry_dumpling_sa,puffball,grumpy_cube}.glb', {
+async function loadHopper(group, surfaces, path, ...copies) {
+  const urls = import.meta.glob('../../assets/character/{angry_dumpling_sa,puffball,grumpy_cube}.glb', {
     eager: true, query: '?url', import: 'default',
   })
   const loader = new GLTFLoader()
@@ -219,7 +215,7 @@ export async function loadHopper(group, surfaces, path, secondPath) {
     part.boundingSphere = path.name === 'grumpy_cube'
       ? new Sphere(new Vector3(0,2.06*h,0),2.36*h)
       : path.name === 'puffball' ? new Sphere(new Vector3(0,1.7*h,0),1.95*h)
-        : new Sphere(new Vector3(0,.85*h,0),1.24*h)
+        : new Sphere(new Vector3(0,1.5*h,0),1.8*h)
     if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
       part.material.emissiveMap = part.material.map
       part.material.emissive.setRGB(.26,.23,.26)
@@ -245,21 +241,20 @@ export async function loadHopper(group, surfaces, path, secondPath) {
     }
   })
   const patrol = path.name === 'grumpy_cube' ? cubePatrol : hopPatrol
-  group.add(model.scene)
-  if (secondPath) {
-    // Share geometry and textures, but give each copy its own skin and mixer.
-    const second = { scene: clone(model.scene), animations: model.animations }
-    group.add(second.scene)
-    return [patrol(model,surfaces,path),patrol(second,surfaces,secondPath)]
-  }
-  return patrol(model,surfaces,path)
+  // Clone before posing. Share the mesh and textures, with independent rigs.
+  const scenes = [model.scene,...copies.map(() => clone(model.scene))]
+  return [path,...copies].map((route,i) => {
+    const scene = scenes[i]
+    group.add(scene)
+    return patrol({ scene, animations:model.animations },surfaces,route)
+  })
 }
 
-export async function addHoppers(group, surfaces, variant) {
-  const [[terrace, starter], puff, [cube,farCube]] = await Promise.all([
-    loadHopper(group,surfaces,dumplingPath(variant),startDumplingPath(variant)),
+export async function addHoppers(group, surfaces) {
+  const [[terrace, starter, tree], [puff], [cube,farCube]] = await Promise.all([
+    loadHopper(group,surfaces,paths[0],startDumplingPath,treeDumplingPath),
     loadHopper(group,surfaces,paths[1]),
     loadHopper(group,surfaces,cubePath,farCubePath),
   ])
-  return [terrace,puff,cube,starter,farCube]
+  return [terrace,puff,cube,starter,farCube,tree]
 }

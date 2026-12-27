@@ -199,11 +199,21 @@ def armature(joints, pos, faces, paint):
     return rig
 
 
-def animate(rig, joints, character, h):
+# Takeoff, landing and peak height in multiples of Dumpling's height.
+BOUNDS = [(15, 39, .48), (51, 71, .70), (79, 96, .93)]
+
+
+def animate(rig, joints, character, h, attack=False):
     puff = character == 'puffball'
     short = character == 'angry_dumpling_sa'
     # Frame, vertical scale, arm spread. Flat feet through compression.
-    if puff:
+    if attack:
+        keys = [(0,1,0), (10,.72,20), (15,1.19,-12), (27,.99,12),
+                (39,1.10,8), (43,.68,22), (47,1.035,-4), (49,.76,14),
+                (51,1.22,-12), (61,.98,16), (71,1.13,7), (75,.64,24),
+                (79,1.25,-12), (87,1,20), (96,1.14,8), (100,.62,25),
+                (106,1.08,-6), (111,.975,2), (116,1,0)]
+    elif puff:
         launch, land, peak = 11, 45, .66
         keys = [(0,1,0), (7,.84,12), (11,1.115,-7), (21,1.025,17),
                 (30,.985,24), (40,1.04,10), (45,1.065,1), (50,.854,15),
@@ -212,7 +222,7 @@ def animate(rig, joints, character, h):
         launch, land, peak = 14, 30, .204
         keys = [(0,1,0), (10,.805,13), (14,1.09,-6), (22,1,5),
                 (28,1.055,10), (30,1.055,7), (33,.764,18), (39,1.029,-2), (48,1,0)]
-    if short:
+    if short and not attack:
         # Match world-space lift at equal height, with a livelier mitten swing.
         peak *= h/.358154
     bones = rig.pose.bones
@@ -223,6 +233,9 @@ def animate(rig, joints, character, h):
         if short:
             spread *= 1.42
         width = sy**-.5
+        if attack:
+            launch, land, lift = next((arc for arc in BOUNDS if frame <= arc[1]), BOUNDS[-1])
+            peak = lift*h
         phase = np.clip((frame-launch)/(land-launch), 0, 1)
         air = 4*phase*(1-phase)
         bones['Root'].location.y = peak*air
@@ -242,7 +255,7 @@ def animate(rig, joints, character, h):
         for bone in bones:
             for prop in ('location','rotation_quaternion','scale'):
                 bone.keyframe_insert(prop, frame=frame)
-    rig.animation_data.action.name = 'Hop'
+    rig.animation_data.action.name = 'Bounds' if attack else 'Hop'
     return launch, land, keys[-1][0]
 
 
@@ -332,28 +345,36 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
     if name == 'grumpy_cube':
         doc['scenes'][0]['extras'].update(steps=grumpy_cube.STEPS, beat=grumpy_cube.BEAT/60,
                                          stride=grumpy_cube.STRIDE, drop=grumpy_cube.DROP/60)
-    clip = dict(name=rig.animation_data.action.name, samplers=[], channels=[])
-    doc['animations'] = [clip]
-    times = store(np.arange(end+1)[:,None]/60, 'SCALAR', bounds=True)
-    tracks = {}
-    for frame in range(end+1):
-        bpy.context.scene.frame_set(frame)
-        for i, bone in enumerate(names, 1):
-            loc, q, scale = rig.pose.bones[bone].matrix_basis.decompose()
-            loc += Vector(nodes[i]['translation'])
-            for path, vector in [('translation', list(loc)), ('rotation', [q.x,q.y,q.z,q.w]),
-                                 ('scale', list(scale))]:
-                tracks.setdefault((i,path), []).append(vector)
-    for (i, path), data in tracks.items():
-        if np.allclose(data, data[0], atol=1e-6):
-            continue
-        clip['channels'].append(dict(target=dict(node=i, path=path), sampler=len(clip['samplers'])))
-        clip['samplers'].append(dict(input=times, output=store(data,'VEC'+str(len(data[0])))))
-    if name in ('angry_dumpling','angry_dumpling_sa','puffball'):
+    doc['animations'] = []
+    def sample_action(end):
+        clip = dict(name=rig.animation_data.action.name, samplers=[], channels=[])
+        doc['animations'].append(clip)
+        times = store(np.arange(end+1)[:,None]/60, 'SCALAR', bounds=True)
+        tracks = {}
+        for frame in range(end+1):
+            bpy.context.scene.frame_set(frame)
+            for i, bone in enumerate(names, 1):
+                loc, q, scale = rig.pose.bones[bone].matrix_basis.decompose()
+                loc += Vector(nodes[i]['translation'])
+                for path, vector in [('translation', list(loc)), ('rotation', [q.x,q.y,q.z,q.w]),
+                                     ('scale', list(scale))]:
+                    tracks.setdefault((i,path), []).append(vector)
+        for (i, path), data in tracks.items():
+            if np.allclose(data, data[0], atol=1e-6):
+                continue
+            clip['channels'].append(dict(target=dict(node=i, path=path), sampler=len(clip['samplers'])))
+            clip['samplers'].append(dict(input=times, output=store(data,'VEC'+str(len(data[0])))))
+
+    sample_action(end)
+    if name == 'angry_dumpling_sa':
+        rig.animation_data.action = None
+        _, _, end = animate(rig, joints, name, doc['scenes'][0]['extras']['height'], attack=True)
+        sample_action(end)
+        doc['scenes'][0]['extras']['bounds'] = [[a/60,b/60] for a,b,_ in BOUNDS]
+    if name == 'puffball':
         assert names[0] == 'Root'
         doc['animations'].append(roll_clip(rig, attrs['POSITION'], store))
-        if name == 'puffball':
-            doc['animations'].append(roll_clip(rig, attrs['POSITION'], store, airborne=True))
+        doc['animations'].append(roll_clip(rig, attrs['POSITION'], store, airborne=True))
     binary = bytearray()
     for v, part in zip(doc['bufferViews'], parts):
         v.update(byteOffset=len(binary), byteLength=len(part))
@@ -368,7 +389,7 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
         f.write(meta)
         f.write(struct.pack('<I4s', len(binary), b'BIN\0'))
         f.write(binary)
-    print(name, len(faces), 'triangles', len(clip['channels']), 'tracks', doc['scenes'])
+    print(name, len(faces), 'triangles', len(doc['animations'][0]['channels']), 'tracks', doc['scenes'])
 
 
 def build(name):

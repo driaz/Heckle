@@ -5,7 +5,6 @@ import { npcContacts } from './npc-contacts.js'
 import { createPlayer, tick } from './controller.js'
 import { save } from './review.js'
 import { cubeEffects, puffEffects } from './effects.js'
-import { dumplingPath, loadHopper } from './hoppers.js'
 
 export async function hopReview({ renderer, scene, view, output, patrols, review }) {
   const { camera } = view
@@ -158,7 +157,7 @@ export async function hopReview({ renderer, scene, view, output, patrols, review
     cube.pose(cube.leg+land+.16)
     await snap()
     output.dispose()
-    location.replace(location.pathname+(location.search.includes('dumpling=short') ? '?dumpling=short' : ''))
+    location.replace(location.pathname)
     return
   }
 
@@ -251,78 +250,8 @@ export async function hopReview({ renderer, scene, view, output, patrols, review
   location.replace(location.pathname)
 }
 
-// Use exactly the same lane, pose and lens for each half of the comparison.
-export async function dumplingReview({ renderer, scene, view, output, patrols, surfaces }) {
-  const { camera } = view
-  const current = patrols.hoppers[0]
-  const isShort = current.path.name === 'angry_dumpling_sa'
-  const other = await loadHopper(patrols.group,surfaces,dumplingPath(isShort ? 'long' : 'short'))
-  const pair = isShort ? [other,current] : [current,other]
-  function show(index) {
-    pair.forEach(({ actor },i) => { actor.visible = index === i })
-  }
-  const culled = []
-  scene.traverse(obj => {
-    if (obj.frustumCulled) culled.push(obj)
-    obj.frustumCulled = false
-  })
-  show(0)
-  output.draw()
-  for (const index of [0,1]) {
-    show(index)
-    output.draw()
-    await save(renderer, renderer.domElement)
-  }
-  for (const obj of culled) obj.frustumCulled = true
-
-  async function compare(w,h,fov,distance,up,frames,angle=0) {
-    renderer.setSize(w,h,false)
-    output.resize(w,h)
-    camera.aspect = w/h
-    camera.fov = fov
-    camera.updateProjectionMatrix()
-    const sheet = document.createElement('canvas')
-    const ctx = sheet.getContext('2d')
-    const cols = frames.length === 1 ? 2 : frames.length
-    sheet.width = cols*w + (cols+1)*6
-    sheet.height = (frames.length === 1 ? 1 : 2)*(h+52)+6
-    ctx.fillStyle = '#132b42'
-    ctx.fillRect(0,0,sheet.width,sheet.height)
-    ctx.font = 'bold 21px system-ui'
-    for (const [index, hopper] of pair.entries()) {
-      show(index)
-      const { actor, cycle, yaw, pose } = hopper
-      for (const [i,frame] of frames.entries()) {
-        pose(cycle+frame/60)
-        const focus = actor.position.clone()
-        focus.y += frames.length === 1 ? .285 : .35
-        camera.position.copy(focus).add(new Vector3(
-          distance*Math.sin(yaw+angle),up,distance*Math.cos(yaw+angle)))
-        camera.lookAt(focus)
-        output.draw()
-        const x = 6+(w+6)*(frames.length === 1 ? index : i)
-        const y = frames.length === 1 ? 0 : (h+52)*index
-        ctx.fillStyle = index ? '#ffd774' : '#fff6dd'
-        const title = index ? 'Short arms' : 'Long arms'
-        ctx.fillText(frames.length === 1 ? title : title+'   /   '+frame+' f',x+12,y+31)
-        ctx.drawImage(renderer.domElement,x,y+46)
-      }
-    }
-    await save(renderer,sheet)
-  }
-  // Check the rear pleats from two angles, including a compressed pose.
-  await compare(510,440,22,2.09,.58,[0,22,33],Math.PI)
-  await compare(510,440,22,2.09,.78,[0,22,33],-2.36)
-  await compare(620,510,22,2.02,.13,[0])
-  await compare(800,540,52,4.32,2.1,[0])
-  await compare(335,310,23,2.4,.18,[0,10,14,22,33,48])
-  await compare(335,310,23,2.4,.18,[0,10,14,22,33,48],-Math.PI/2)
-  output.dispose()
-  location.replace(location.pathname+'?dumpling=short')
-}
-
 // Exercise the live sight trigger from spawn, then dodge once he commits.
-export async function rollReview({ renderer, scene, view, output, patrols, player, rusty }) {
+export async function dumplingReview({ renderer, scene, view, output, patrols, player, rusty }) {
   const { camera } = view
   const starter = patrols.hoppers.find(h => h.path.island === 0)
   const culled = []
@@ -343,6 +272,14 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
   await save(renderer,renderer.domElement)
   for (const obj of culled) obj.frustumCulled = true
 
+  // Both starting-island lanes, the red spring and Rusty's spawn.
+  resize(1240,800,40)
+  const island = new Vector3(-17.25,.2,26.85)
+  camera.position.copy(island).add(new Vector3(7.7,7.6,3.5))
+  camera.lookAt(island)
+  output.draw()
+  await save(renderer,renderer.domElement)
+
   const w = 390, h = 255
   const sheet = document.createElement('canvas')
   sheet.width = 3*w
@@ -352,31 +289,28 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
   ctx.fillRect(0,0,sheet.width,sheet.height)
   ctx.fillStyle = '#fff7df'
   ctx.font = 'bold 16px system-ui'
-  resize(w,h,26)
-  let begin, count = 0
-  for (let i=0; i<240; i++) {
+  // Keep the camera fixed so all three strides share the same scale.
+  resize(w,h,31)
+  const middle = starter.actor.position.clone().lerp(player.position,.69)
+  middle.y += .53
+  camera.position.copy(middle).add(new Vector3(7.1,1.45,3.41))
+  camera.lookAt(middle)
+  const stages = new Map([[10,'Load'],[27,'First'],[61,'Second'],[87,'Third'],[100,'Squash'],[116,'Stop']])
+  for (let frame=1;frame<=116;frame++) {
     starter.update(1/60,player.position)
-    if (starter.state === 'roll' && begin === undefined) {
-      begin = i
-      player.position.x += .95
-      rusty.pose(player,0)
+    if (frame>=17 && frame<=34) {
+      player.position.x += .95/18
+      rusty.pose(player,1/60)
     }
-    if (begin === undefined) continue
-    const frame = i-begin
-    const stopped = starter.state === 'stop'
-    if (!stopped && ![0,10,17,28,37].includes(frame)) continue
-    const focus = starter.actor.position.clone()
-    focus.y += .29
-    camera.position.copy(focus).add(new Vector3(-2.1,.65,1.65))
-    camera.lookAt(focus)
+    if (!stages.has(frame)) continue
     output.draw()
-    const x = count%3*w, y = Math.floor(count/3)*(h+32)
+    const index = [...stages.keys()].indexOf(frame)
+    const x = index%3*w, y = Math.floor(index/3)*(h+32)
     ctx.drawImage(renderer.domElement,x,y)
-    ctx.fillText((stopped ? 'Stopped' : frame ? 'Rolling' : 'Locked on')+'    '+(frame/60).toFixed(2)+' s',x+12,y+h+22)
-    count++
-    if (stopped) break
+    ctx.fillText(stages.get(frame)+'    '+(frame/60).toFixed(2)+' s',x+12,y+h+22)
   }
   await save(renderer,sheet)
+  resize(w,h,26)
 
   // Frame Tiny on the path beside the first spring, using the same live chase.
   const walker = patrols.walkers[0]
@@ -390,8 +324,7 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
   camera.position.copy(focus).add(new Vector3(2.5,.62,.63))
   camera.lookAt(focus)
   const labels = new Map([[21,'Dive'],[30,'Contact'],[37,'Slide'],[46,'Skid'],[58,'Stop'],[78,'Up again']])
-  begin = undefined
-  count = 0
+  let begin, count = 0
   for (let i=0; i<180; i++) {
     walker.update(1/60,player.position)
     if (walker.state === 'dive' && begin === undefined) begin = i
@@ -428,7 +361,7 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
   if (count !== labels.size) throw new Error('Missed the dive at the first spring')
   await save(renderer,sheet)
   output.dispose()
-  location.replace(location.pathname+(starter.path.name === 'angry_dumpling_sa' ? '?dumpling=short' : ''))
+  location.replace(location.pathname)
 }
 
 // Fixed camera and a stationary player. The two NPCs reach spawn in order.
@@ -452,7 +385,7 @@ export async function contactReview({ renderer, view, output, patrols, player, r
   ctx.fillRect(0,0,canvas.width,canvas.height)
   ctx.fillStyle = '#fff7df'
   ctx.font = 'bold 16px system-ui'
-  const times = [1.14,1.24,1.62,4.06,4.24,4.72]
+  const times = [1.02,1.36,1.69,4.06,4.24,4.72]
   let i = 0
   for (let frame=1; i<times.length; frame++) {
     player.step({})
@@ -463,7 +396,7 @@ export async function contactReview({ renderer, view, output, patrols, player, r
     output.draw()
     const x = i%3*w, y = Math.floor(i/3)*(h+32)
     ctx.drawImage(renderer.domElement,x,y)
-    ctx.fillText(['Roll','Contact','Recoil','Dive','Slide','Nudge'][i]+'    '+times[i]+' s',x+12,y+h+22)
+    ctx.fillText(['Bound','Contact','Squash','Dive','Slide','Nudge'][i]+'    '+times[i]+' s',x+12,y+h+22)
     i++
   }
   await save(renderer,canvas)
@@ -508,7 +441,7 @@ function listen(effects,label) {
   const play = document.createElement('a')
   play.className = 'music-prompt'
   play.style.left = '14px'
-  play.href = location.pathname+(location.search.includes('dumpling=short') ? '?dumpling=short' : '')
+  play.href = location.pathname
   play.style.pointerEvents = 'auto'
   play.textContent = 'Play World 63'
   document.body.append(play)

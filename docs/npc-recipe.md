@@ -10,13 +10,12 @@ Run these from the repository root on the silo box.
 
 ```sh
 ./tools/blender.sh inspect-npcs
-./tools/blender.sh angry_dumpling
 ./tools/blender.sh angry_dumpling_sa
 ./tools/blender.sh puffball
 ./tools/blender.sh grumpy_cube
 ```
 
-The last four commands build one model each in `assets/character/`. A clean
+The last three commands build one model each in `assets/character/`. A clean
 output folder works. The input mapping in `characters/hoppers.py` is
 intentional. In the December 26 drop, `ref/meshy/puffball.glb` contains
 Dumpling and `ref/meshy/angry_dumpling.glb` contains Puffball. Check a
@@ -65,8 +64,9 @@ dough from the existing texture. The contour, radii and UV sample are
 specific to this mesh. Check a new source against the back and rear
 three-quarter art before reusing them. The current build verifies every
 panel edge has an opposite edge and keeps the original triangle count.
-Use `/world-63.html?review=dumpling` for rear hop captures and
-`/world-63.html?dumpling=short` to play the repaired version.
+World 63 uses short arms at all three placements. The original long-arm
+asset remains archived. Use `/world-63.html?review=dumpling` for the
+starting island and the three attack bounds.
 
 ## 3. Groom a plush body before rigging
 
@@ -106,7 +106,7 @@ keep X/Z travel out of the clip. Grounded feet have no pitch or lift.
 
 | Character | Crouch | Launch | Land | Deepest landing | End | Root peak in model units |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Angry Dumpling | 10 | 14 | 30 | 33 | 48 | .204 |
+| Short-arm Dumpling | 10 | 14 | 30 | 33 | 48 | .463 |
 | Puffball | 7 | 11 | 45 | 50 | 64 | .660 |
 
 Export the clip as `Hop` with scene extras `launch` and `land` in seconds
@@ -129,12 +129,19 @@ tick, then resolve player contact before updating the camera.
 
 For a rolling character, bake a full forward turn on Root. For each angle
 rotate around the body center and shift the lowest vertex onto the floor.
-Both Dumpling builds export this second clip as `Roll`. Keep travel in
-`src/world63/roll-attack.js` so aiming, terrain, recoil and the return
+Puffball exports this clip as `Roll`. Keep travel in
+`src/world63/hopper-attack.js` so aiming, terrain, recoil and the return
 hops use a single safe segment. Give the path a list of connected grass
 banks. Share the model data between placements and clone the skeleton.
 
-Puffball uses the same ground roll with an additional Blender `Spin` clip.
+Dumpling uses a separate Blender `Bounds` clip. The `bounds` metadata
+gives three takeoff and landing pairs in seconds. Each span moves 23%,
+32% or 45% of the safe line, respectively. Keep Root lift within .48,
+.70 and .93 body heights. Key the recovery after the final squash.
+When Rusty makes contact, finish the current landing and cancel the
+remaining jumps. Play a squish once per touchdown.
+
+Puffball uses the ground roll with an additional Blender `Spin` clip.
 In the air rotate about the center and add a parabolic lift. Remove the
 pivot offset when sampling the collider. During the spin, draw back along
 the locked line only as far as the starting lawn and obstacles allow.
@@ -142,7 +149,7 @@ Keep the original patrol point for the return, including hits behind it.
 Use the integral of the speed ramp for both ground travel and roll phase.
 Start a single whirling loop on entry to
 the spin. Follow the root's angular speed through touchdown and release
-the sound at the first collision or the end of an uninterrupted roll. Use `?review=puff&dumpling=short` on `/world-63.html` to compare
+the sound at the first collision or the end of an uninterrupted roll. Use `?review=puff` on `/world-63.html` to compare
 a direct hit and a sidestep. Enable the sound in the preview to hear it.
 
 For Tiny use `./tools/blender.sh tiny` to rebuild both skins. The planted
@@ -155,7 +162,7 @@ Use separate simple shapes in `src/world63/npc-contacts.js`. The cube has a
 rotated square footprint. Lift the collider with the animation so the player
 can run underneath. Apply the shove once per impact, with usable steering
 and a floor check before each displacement. The development reviews
-`?review=roll&dumpling=short` and `?review=contacts&dumpling=short` on
+`?review=dumpling` and `?review=contacts` on
 `/world-63.html` capture misses and hits respectively.
 
 ## 5. Verify in the game

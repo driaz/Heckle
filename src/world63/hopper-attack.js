@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { inset } from './collision.js'
-import { dumplingRoll, puffRoll } from './tuning.js'
+import { dumplingBounds, puffRoll } from './tuning.js'
 
 // Return the interval of this ray inside a convex footprint. Shrink
 // grass by the body radius and expand steps, rails and trunks by it.
@@ -21,8 +21,8 @@ function angleDelta(from,to) {
   return Math.atan2(Math.sin(to-from), Math.cos(to-from))
 }
 
-export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path, spin, hopSound) {
-  const tune = spin ? puffRoll : dumplingRoll
+export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, hopSound, { spin, roll, bounds }) {
+  const tune = spin ? puffRoll : dumplingBounds
   const rotation = spin && actor.getObjectByName('Root').quaternion
   const previous = rotation?.clone()
   let sound
@@ -31,7 +31,8 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
   const obstacles = surfaces.filter(s => s.depth && s.center.y > lawn.center.y+.01 &&
     s.center.y-s.depth < lawn.center.y+.58)
   const home = new Vector3(), dir = new Vector3()
-  const { launch, land } = actor.userData
+  const { launch, land, bounds:arcs } = actor.userData
+  let hitTime, touchTime, hitTravel
   let state = 'patrol', elapsed = 0, cooldown = 0
   let heading, aim, distance, duration, hops, turns, initialPose, impactPhase, recoil
   let pullback = 0, returnYaw
@@ -77,11 +78,15 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     home.copy(p)
     heading = actor.rotation.y
     aim = heading + angleDelta(heading,Math.atan2(dir.x,dir.z))
-    if (spin) pullback = windupRoom(p)
-    const run = distance+pullback
-    const speed = spin ? (tune.startSpeed+tune.endSpeed)/2 : tune.speed
-    turns = Math.max(1,Math.round(run/(Math.PI*path.height)))
-    duration = Math.max(spin ? .145 : .29,run/speed)
+    if (bounds) {
+      bounds.enabled = true
+      bounds.time = 0
+    } else {
+      pullback = windupRoom(p)
+      const run = distance+pullback
+      turns = Math.max(1,Math.round(run/(Math.PI*path.height)))
+      duration = Math.max(.145,2*run/(tune.startSpeed+tune.endSpeed))
+    }
     hops = Math.ceil(distance/.73)
     return true
   }
@@ -102,8 +107,19 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
   // Cut the trip short at contact. Rock back along the already clear path
   // and finish at the nearest upright pose instead of snapping the spin.
   function impact() {
-    if (state !== 'roll') return
+    if (state !== 'roll' && state !== 'bound') return
     const travelled = (actor.position.x-home.x)*dir.x+(actor.position.z-home.z)*dir.z
+    if (state === 'bound') {
+      // Finish the current arc in place, then settle without another leap.
+      hitTime = elapsed
+      touchTime = arcs.find(([up,down]) => up<=hitTime && hitTime<down)?.[1] ?? hitTime
+      hitTravel = travelled
+      distance = Math.max(0,travelled-.12)
+      hops = Math.ceil(distance/.73)
+      state = 'settle'
+      elapsed = 0
+      return
+    }
     recoil = Math.min(.15,Math.max(0,travelled+pullback))
     distance = travelled-recoil
     hops = Math.ceil(Math.abs(distance)/.73)
@@ -128,8 +144,33 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     }
     state = 'stop'
     elapsed = 0
-    roll.enabled = false
+    if (bounds) bounds.enabled = false
+    else roll.enabled = false
+    hop.weight = 1
     hop.enabled = true
+  }
+
+  // The GLB supplies the vertical arcs, squash and stretch. Keep the
+  // planted frames still, moving only between the authored flight keys.
+  function boundPose(time, travel, weight, yaw) {
+    bounds.time = Math.min(time,bounds.getClip().duration-1e-6)
+    bounds.weight = weight
+    hop.weight = 1-weight
+    place(travel,yaw,state==='windup' ? initialPose : 0)
+  }
+
+  function boundStep(before,target,audio) {
+    const turn = MathUtils.smoothstep(elapsed,0,arcs[0][0])
+    if (elapsed>=arcs[0][0]) state = before>=arcs.at(-1)[1] ? 'recover' : 'bound'
+    let fraction = 0, landed = false
+    for (const [i,[up,down]] of arcs.entries()) {
+      fraction += tune.strides[i]*MathUtils.clamp((elapsed-up)/(down-up),0,1)
+      if (before<down && elapsed>=down) landed = true
+    }
+    boundPose(elapsed,distance*fraction,MathUtils.smoothstep(elapsed,0,.1),
+      heading+(aim-heading)*turn)
+    if (landed && target) audio?.squish?.(false,actor.position.distanceTo(target))
+    if (elapsed>=bounds.getClip().duration) stop()
   }
 
   function update(dt,target,localTime,audio) {
@@ -143,19 +184,26 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     if (spin) previous.copy(rotation)
     const before = elapsed
     elapsed += dt
-    if (state === 'windup') {
+    if (bounds && (state==='windup' || state==='bound' || state==='recover')) {
+      boundStep(before,target,audio)
+    } else if (state==='settle') {
+      const air = touchTime-hitTime
+      const time = Math.min(elapsed,air+.05,arcs.find(([up]) => up>hitTime)?.[0]-hitTime || Infinity)
+      const t = MathUtils.smoothstep(elapsed,air+.05,air+.20)
+      boundPose(hitTime+time,MathUtils.lerp(hitTravel,distance,Math.min(1,elapsed/.13)),1-t,aim)
+      if (before<air && elapsed>=air && target) audio?.squish?.(false,actor.position.distanceTo(target))
+      if (t===1) stop()
+    } else if (state === 'windup') {
       const t = Math.min(1,elapsed/tune.windup)
       const frame = initialPose >= land ? initialPose+(cycle-initialPose)*t :
         initialPose*(1-t)+(.14-.5*initialPose)*Math.sin(Math.PI*t)
       place(0,heading+(aim-heading)*MathUtils.smoothstep(t,0,1),frame)
       if (t === 1) {
-        state = spin ? 'spin' : 'roll'
+        state = 'spin'
         elapsed = 0
         hop.enabled = false
-        if (spin) {
-          spin.enabled = true
-          spin.time = 0
-        } else roll.enabled = true
+        spin.enabled = true
+        spin.time = 0
       }
     } else if (state === 'spin') {
       spin.time = Math.min(elapsed,spin.getClip().duration)
@@ -170,8 +218,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       const t = Math.min(1,elapsed/duration)
       // Integrate a linear speed ramp. Ground travel and spin use the
       // same fraction, so both keep accelerating right up to the stop.
-      const progress = spin ? t*MathUtils.lerp(2*tune.startSpeed/(tune.startSpeed+tune.endSpeed),1,t)
-        : t-Math.sin(2*Math.PI*t)*.075
+      const progress = t*MathUtils.lerp(2*tune.startSpeed/(tune.startSpeed+tune.endSpeed),1,t)
       roll.time = (turns*progress%1)*roll.getClip().duration
       place(MathUtils.lerp(-pullback,distance,progress),aim,0)
       if (t === 1) stop()

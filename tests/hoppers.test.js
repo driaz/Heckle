@@ -8,10 +8,10 @@ import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
 import { start } from '../src/world63/route.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, dumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
+import { paths, hopPatrol, treeDumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
-const variants = [...paths, dumplingPath('short')]
+const variants = [...paths, startDumplingPath, treeDumplingPath]
 const surfaces = []
 const { coins } = createWorld(null,surfaces)
 
@@ -29,7 +29,7 @@ async function loadRig(name) {
 }
 
 for (const path of variants) {
-  test(path.name+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {
+  test(path.name+' at '+path.a+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {
     const lawn = surfaces.find(s => s.island === path.island)
     for (const fps of [30,60]) {
       const model = await loadRig(path.name)
@@ -75,7 +75,7 @@ for (const path of variants) {
   })
 }
 
-for (const path of [...variants,cubePath]) {
+for (const path of [...paths,cubePath]) {
   test(path.name+' has a rigid face, a closed hop and normalized skin weights', async () => {
     const model = await loadRig(path.name)
     const patrol = path === cubePath ? cubePatrol : hopPatrol
@@ -296,96 +296,91 @@ test('Wobbles are softer and more local than the slam',() => {
   }
 })
 
-test('both Dumplings commit, roll toward Rusty, stop on grass and hop home',async () => {
-  for (const variant of ['long','short']) {
-    for (const path of [startDumplingPath(variant),dumplingPath(variant)]) {
-      const lawns = surfaces.filter(s => path.banks.includes(s.island))
-      for (const fps of [30,60,120]) {
-        const h = hopPatrol(await loadRig(path.name),surfaces,path)
-        const p = h.actor.position, root = h.actor.getObjectByName('Root')
-        const target = path.island ? new Vector3(-9.42,2,13.41) : new Vector3(-17.25,.043,30.74)
-        const states = new Set()
-        let from, dir, begin, spin = 0, angle = 0, stop, contacts = 0
-        const audio = { squish() {
-          if (h.state === 'return') contacts++
-          else assert.equal(h.state,'patrol')
-        } }
-        for (let frame=0;frame<10*fps;frame++) {
-          h.update(1/fps,target,audio)
-          if (!from && h.state === 'patrol') continue
-          states.add(h.state)
-          if (!from) {
-            from = p.clone()
-            dir = target.clone().sub(p).setY(0).normalize()
-            target.add(new Vector3(dir.z,0,-dir.x))
-          }
-          assert(lawns.some(s => inset(s,p) >= .39-1e-6))
-          const delta = p.clone().sub(from).setY(0)
-          assert(Math.abs(delta.dot(dir)-delta.length()) < 1e-6)
-          if (h.state === 'windup') assert(delta.length() < 1e-6)
-          if (h.state === 'roll') {
-            begin ??= frame
-            const next = root.rotation.x
-            spin += Math.atan2(Math.sin(next-angle),Math.cos(next-angle))
-            angle = next
-          }
-          if (h.state === 'stop') {
-            if (!stop) {
-              assert((frame-begin)/fps <= (path.island ? .34 : .97))
-              assert(delta.length() >= (path.island ? 1.1 : 4.4))
-              assert(Math.abs(spin-angle-(path.island ? 2 : 4)*Math.PI) < 1e-5)
-              stop = p.clone()
-            }
-            assert(Math.hypot(p.x-stop.x,p.z-stop.z) < 1e-6)
-            assert(Math.abs(root.rotation.x)<1e-5)
-          }
-          if (h.state === 'patrol') {
-            assert(delta.length()<1e-6)
-            break
-          }
-        }
-        assert.equal(contacts,path.island ? 2 : 7)
-        assert.deepEqual([...states],['windup','roll','stop','return','patrol'])
+test('each short-arm Dumpling commits to three longer, faster bounds and hops home',async () => {
+  for (const path of [startDumplingPath,treeDumplingPath,paths[0]]) {
+    const lawns = surfaces.filter(s => path.banks.includes(s.island))
+    for (const fps of [30,60,120]) {
+      const rig = await loadRig(path.name)
+      assert.deepEqual(rig.animations.map(c=>c.name),['Hop','Bounds'])
+      const h = hopPatrol(rig,surfaces,path)
+      const p = h.actor.position, root = h.actor.getObjectByName('Root')
+      const target = path.island ? new Vector3(-9.42,2,13.41) :
+        path===treeDumplingPath ? new Vector3(-18.1,.043,26) : start.clone()
+      const from = p.clone(), dir = target.clone().sub(from).setY(0).normalize()
+      const states = new Set(), strides = [], peaks = []
+      let peak = 0, last = 0
+      const audio = { squish() {
+        if (h.state!=='bound') return
+        const travel = p.clone().sub(from).dot(dir)
+        strides.push(travel-last)
+        last = travel
+        peaks.push(peak)
+        peak = 0
+      } }
+      for (let frame=0;frame<10*fps;frame++) {
+        h.update(1/fps,target,audio)
+        states.add(h.state)
+        if (!frame) target.add(new Vector3(dir.z,0,-dir.x))
+        assert(lawns.some(s => inset(s,p) >= .39-1e-6))
+        const delta = p.clone().sub(from).setY(0)
+        assert(Math.abs(delta.dot(dir)-delta.length()) < 1e-6)
+        assert(Math.abs(root.rotation.x)<1e-5)
+        if (h.state==='windup') assert(delta.length()<1e-6)
+        peak = Math.max(peak,root.position.y*h.actor.scale.y)
+        if (h.state==='patrol') break
       }
+      assert.deepEqual([...states],['windup','bound','recover','stop','return','patrol'])
+      assert.equal(strides.length,3)
+      assert(strides[0]>0 && strides[0]<strides[1] && strides[1]<strides[2])
+      if (path===startDumplingPath) assert(strides[0]>1 && strides[2]>2)
+      const [a,b,c] = h.actor.userData.bounds.map(([up,down])=>down-up)
+      assert(a>b && b>c)
+      peaks.forEach((height,i)=>assert(Math.abs(height-[.274,.399,.53][i])<.015))
+      assert(p.distanceTo(from)<1e-6)
     }
   }
 })
 
-test('Dumpling ignores Rusty behind the spring or high above the lawn',async () => {
-  const path = startDumplingPath('short')
-  const h = hopPatrol(await loadRig(path.name),surfaces,path)
-  for (const target of [new Vector3(-16.11,.04,25.5), new Vector3(-16,2,28.6)]) {
-    for (let i=0;i<500;i++) {
-      h.update(1/60,target)
-      assert.equal(h.state,'patrol')
-    }
+test('the tree Dumpling waits beyond spawn while the first sees out to 4.65',async () => {
+  const tree = hopPatrol(await loadRig(treeDumplingPath.name),surfaces,treeDumplingPath)
+  for (let i=0;i<12*60;i++) {
+    tree.update(1/60,start)
+    assert.equal(tree.state,'patrol')
   }
+  const h = hopPatrol(await loadRig(startDumplingPath.name),surfaces,startDumplingPath)
+  const dir = new Vector3(Math.sin(25*Math.PI/18),0,Math.cos(25*Math.PI/18))
+  for (const target of [new Vector3(-16.11,.04,25.5), new Vector3(-16,2,28.6),
+    h.actor.position.clone().addScaledVector(dir,4.66)]) {
+    h.update(0,target)
+    assert.equal(h.state,'patrol')
+  }
+  h.update(tick,h.actor.position.clone().addScaledVector(dir,4.64))
+  assert.equal(h.state,'windup')
 })
 
-test('a roll recoils on contact once, while a jump or dodge lets it pass',async () => {
-  for (const variant of ['long','short']) {
-    for (const mode of ['hit','jump','dodge']) {
-      const path = startDumplingPath(variant)
-      const h = hopPatrol(await loadRig(path.name),surfaces,path)
-      const resolve = npcContacts({ walkers:[], hoppers:[h] },surfaces)
-      const player = createPlayer(surfaces,start)
-      const origin = player.position.clone()
-      let hits = 0
-      for (let i=0;i<9/tick;i++) {
-        player.step({ pressed:mode==='jump' && i===120, held:true,
-          x:(mode==='dodge' && i>=100 && i<118) || (mode==='jump' && i>=430 && i<448) ? 1 : 0 })
-        h.update(tick,player.position)
-        const rolling = h.state === 'roll'
-        resolve(player,tick)
-        if (rolling && h.state === 'recoil') hits++
-        if (mode==='hit') assert(player.position.distanceTo(h.actor.position) >= .515-1e-6)
-        if (i>240 && h.state==='patrol') break
-      }
-      assert.equal(hits,mode==='hit' ? 1 : 0)
-      assert.equal(h.state,'patrol')
-      if (mode==='hit') assert(Math.abs(player.position.distanceTo(origin)-.95)<.04)
-      else assert.equal(player.position.z,origin.z)
+test('a bound bumps Rusty once, while a jump or dodge lets it pass',async () => {
+  for (const mode of ['hit','jump','dodge']) {
+    const path = startDumplingPath
+    const h = hopPatrol(await loadRig(path.name),surfaces,path)
+    const resolve = npcContacts({ walkers:[], hoppers:[h] },surfaces)
+    const player = createPlayer(surfaces,start)
+    const origin = player.position.clone()
+    let hits = 0, squishes = 0
+    const audio = { squish() { if (h.state!=='return') squishes++ } }
+    for (let i=0;i<10/tick;i++) {
+      player.step({ pressed:mode==='jump' && i===124, held:true,
+        x:(mode==='dodge' && i>=55 && i<73) || (mode==='jump' && i>=240 && i<258) ? 1 : 0 })
+      h.update(tick,player.position,audio)
+      const bounding = h.state==='bound'
+      resolve(player,tick)
+      if (bounding && h.state==='settle') hits++
+      if (i>240 && h.state==='patrol') break
     }
+    assert.equal(hits,mode==='hit' ? 1 : 0)
+    assert.equal(squishes,3)
+    assert.equal(h.state,'patrol')
+    if (mode==='hit') assert(Math.abs(player.position.distanceTo(origin)-.95)<.04)
+    else assert.equal(player.position.z,origin.z)
   }
 })
 

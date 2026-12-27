@@ -1,5 +1,32 @@
 # World 63 — patrols, movement and sound
 
+## Pull request summary — Give World 63 four distinct NPC attacks
+
+World 63 now has four recurring characters. Each attack has a visible
+windup, a way to dodge and a distinct physical response. Hits push Rusty
+without changing health or score.
+
+| Character | Where to look | What to try |
+| --- | --- | --- |
+| Tiny Troublemaker | Starting path, next island and plaza | Sidestep the dive and watch the dust trail as Tiny slides past. |
+| Angry Dumpling | Beside the first spring, beyond it near the tree and on the flag terrace | Watch the short-arm Dumpling make three increasingly long, fast bounds. Move sideways after the crouch. |
+| Grumpy Cube | Both sides of the plaza spring | Watch the alternating waddles and slams. Stand just inside the dust ring, then try jumping clear. |
+| Puffball | Below the fort stairs | Dodge after the lilac spin begins. The roll accelerates along the original line and the whir stops at impact or the end of the run. |
+
+Includes the game-ready rigs, Blender build scripts, sound and visual
+effects, collision handling, development reviews and [NPC recipe](../../npc-recipe.md).
+The short-arm Dumpling is the only version loaded in play.
+
+All 67 tests, controller, obstacle, shortcut, changed-file lint and
+whitespace checks passed. The route check reached the fort, respawned
+and collected all 25 coins once. The full idle scene uses 1,267,848
+triangles and 134 draw calls, including 55,910 triangles and one call
+for Puffball's coat. These are scene counts, not a frame-rate benchmark.
+
+Review first-time difficulty on the starting island. Hit points and
+a level-completion objective for the narrator are future work.
+The entries below record the experiments that led to this version.
+
 ## December 25 — include the approved coat in Git
 
 Daniel chose to ship the approved peach coat with the original. This
@@ -1313,3 +1340,36 @@ clearance uses 762,087 triangles and 64 calls. The active effect adds
 triangles and 133 calls with short arms or 1,249,890 and 133 with long arms.
 All 67 tests, changed-file lint and whitespace checks passed.
 No generated images or sounds, refusals, sandbox denials or firewall blocks.
+
+## December 27 — short-arm bounds and second starting-island Dumpling
+
+Kept all four characters. Short-arm Dumpling is the only live version.
+The old long-arm asset stays archived. Replaced the roll with three
+progressively longer and quicker bounds in `characters/hoppers.py`
+and `assets/character/angry_dumpling_sa.glb`. The first tall arcs felt
+too vertical. The accepted peaks are .48, .70 and .93 body heights.
+Verified the geometry, skin, maps and original Hop data match the prior
+asset. The new clip changes only the attack.
+
+Renamed the shared attack module to `src/world63/hopper-attack.js`.
+Updated hoppers, patrol, play, tuning, NPC contacts, the review, the NPC
+recipe and hopper tests. Sight reaches 4.65 units, up 50%. Each jump uses
+23%, 32% or 45% of a safe straight line. A hit stops further jumps, keeps
+the .95 push and finishes the landing squish. Puffball keeps the roll.
+The new Dumpling patrols near the tree beyond the first red spring.
+Only the nearer one reacts at spawn. The third remains on the flag terrace.
+Shorter lanes limit forward travel. The starting island may still be
+challenging for a first-time player.
+
+The owner approved `open 'http://localhost:5173/world-63.html?review=dumpling'`
+twice. Checked the flatter arcs in `shots/b-1798353859280-762f02cb.jpg`
+and the pair in `shots/b-1798353959115-7aaafa23.jpg` (736,189 triangles,
+49 calls). The full scene went from 1,249,148 triangles and 133 calls to
+1,267,848 and 134. All 67 tests plus changed-file lint and whitespace
+checks passed. Blender ran through the approved wrapper. No generated
+image or sound assets, command refusals, sandbox or firewall denials.
+
+Next session, discuss first-time player difficulty, hit points and a
+clear objective at the fort that gives the narrator a completion event.
+These are ideas for the next session. No health, goal or narrator changes
+were made in this pass.

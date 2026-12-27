@@ -92,11 +92,11 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
       v.x -= inward*nx
       v.z -= inward*nz
       // Transfer momentum once per impact, without taking away steering.
-      if (state === 'roll') {
+      if (state === 'roll' || state === 'bound') {
         npc.impact()
         // The fast roll can travel .175 units in a tick. Count the initial
         // separation toward Puffball's shove to keep its strength consistent.
-        const push = path?.name === 'puffball' ? knockback.puff-overlap : knockback.roll
+        const push = (state==='roll' ? knockback.puff : knockback.bound)-overlap
         impulse.set(nx,0,nz).multiplyScalar(push)
       } else if (state === 'slam') {
         if (!body.nudged) impulse.set(nx,0,nz).multiplyScalar(knockback.slam)

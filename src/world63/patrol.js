@@ -118,7 +118,7 @@ function peachCoat(material) {
   }
 }
 
-export async function addPatrols(scene, surfaces, variant, dumpling) {
+export async function addPatrols(scene, surfaces, variant) {
   // Both models ship in Git. Keep the original available for comparison
   // and as a fallback if the coat is absent during a local rebuild.
   const models = import.meta.glob('../../assets/character/tiny_troublemaker*.glb', {
@@ -129,7 +129,7 @@ export async function addPatrols(scene, surfaces, variant, dumpling) {
   const url = original ? models['../../assets/character/tiny_troublemaker.glb'] : fur
   const group = new T.Group()
   const [model, hoppers] = await Promise.all([
-    new GLTFLoader().loadAsync(url), addHoppers(group, surfaces, dumpling),
+    new GLTFLoader().loadAsync(url), addHoppers(group, surfaces),
   ])
   model.scene.traverse(part => {
     if (!part.isMesh) return
