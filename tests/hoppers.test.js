@@ -666,6 +666,43 @@ test('Puffball delivers one three-quarter-strength slam push and misses a sidest
   assert.equal(stops,3)
 })
 
+test('the lilac swirl follows spin height and leaves a fading trail on a hit or miss',async () => {
+  const path = paths[1]
+  for (const hit of [false,true]) {
+    const puff = hopPatrol(await loadRig(path.name),surfaces,path)
+    const swirl = puff.actor.getObjectByName('Lilac swirl')
+    const { travel, fade } = swirl.material.uniforms
+    assert(!swirl.visible && !swirl.material.depthWrite)
+    const target = new Vector3(12.15,3.915,-2.75)
+    const player = createPlayer(surfaces,target)
+    const resolve = npcContacts({ walkers:[], hoppers:[puff] },surfaces)
+    let peak = 0, length = 0, anchor, cleared = false
+    for (let i=0;i<3/tick;i++) {
+      player.step({})
+      puff.update(tick,player.position)
+      if (hit) resolve(player,tick)
+      const pos = swirl.getWorldPosition(new Vector3())
+      if (puff.state==='spin') {
+        assert(swirl.visible && travel.value===0)
+        peak = Math.max(peak,pos.y-puff.actor.position.y)
+      } else if (puff.state==='roll') {
+        assert(swirl.visible && travel.value>=length)
+        length = travel.value
+      } else if (swirl.visible) {
+        anchor ??= pos
+        assert(anchor.distanceTo(pos)<1e-6)
+        assert(fade.value<1)
+      } else if (anchor) {
+        assert.equal(fade.value,1)
+        cleared = true
+      }
+    }
+    assert(Math.abs(peak-1.176-path.height/2)<.02)
+    assert(hit ? length>1.5 && length<2.1 : length>4)
+    assert(cleared && !swirl.visible)
+  }
+})
+
 test('Puffball puffs once per takeoff on patrol, turns and the way home',async () => {
   const path = paths[1]
   for (const fps of [15,30,60,120]) {

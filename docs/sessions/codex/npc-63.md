@@ -1293,3 +1293,23 @@ All 66 tests, changed-file lint and whitespace checks passed. No generated
 images or sounds. An initial inline test resolved a relative model path
 incorrectly and found no file. Corrected it to the repository asset.
 No approval refusals, firewall blocks or sandbox denials.
+
+## December 27 — Puffball's lilac swirl
+
+The owner chose to keep Tiny Troublemaker, Angry Dumpling, Grumpy Cube
+and Puffball. Added two curls of lilac mist and small four-point glints
+in `src/world63/puff-swirl.js`. The curls follow Puffball's airborne
+rotation and turn into a trail as he accelerates. Both a hit and a miss
+leave the last wisp in place for a .22 s fade. The trail is intentionally
+short on early hits. No changes to collision, motion or audio.
+
+Hooked the effect into `src/world63/hoppers.js`, updated the timing strip
+in `src/world63/hop-review.js` and checked spin height, trail growth,
+recoil and clearance on hits and misses in `tests/hoppers.test.js`.
+The owner approved `open 'http://localhost:5173/world-63.html?review=puff&dumpling=short'`.
+Reviewed `shots/b-1798353500319-cd9e70aa.jpg`. The final frame after
+clearance uses 762,087 triangles and 64 calls. The active effect adds
+96 triangles and one draw call. Idle full scene is unchanged at 1,249,148
+triangles and 133 calls with short arms or 1,249,890 and 133 with long arms.
+All 67 tests, changed-file lint and whitespace checks passed.
+No generated images or sounds, refusals, sandbox denials or firewall blocks.

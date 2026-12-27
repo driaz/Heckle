@@ -587,14 +587,14 @@ export async function puffReview({ renderer, view, output, patrols, surfaces, ru
     }
   }
   resize(w,h)
-  const keys = [1,77,126,141,154,201]
+  const keys = [1,77,126,137,141,170]
   for (const [i,key] of keys.entries()) {
     for (let j=0; frame<key && j<240; j++) step()
     if (frame!==key) throw new Error('Puffball missed the fort approach')
     output.draw()
     const x = i%3*w, y = Math.floor(i/3)*(h+32)
     ctx.drawImage(renderer.domElement,x,y)
-    ctx.fillText(['Spotted','Whirl','Roll','Contact','Push','Clear'][i]+'    '+(key*tick).toFixed(2)+' s',x+12,y+h+22)
+    ctx.fillText(['Spotted','Whirl','Roll','Trail','Contact','Clear'][i]+'    '+(key*tick).toFixed(2)+' s',x+12,y+h+22)
   }
   await save(renderer,canvas)
   resize(1440,810)

@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { slamDust } from './dust.js'
 import { rollAttack } from './roll-attack.js'
+import { puffSwirl } from './puff-swirl.js'
 
 export const paths = [
   { name: 'angry_dumpling', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
@@ -78,13 +79,16 @@ export function hopPatrol(model, surfaces, path) {
     }
   }
   const roll = AnimationClip.findByName(model.animations,'Roll')
-  let attack
+  let attack, swirl
   if (roll && path.banks) {
     const tumble = mixer.clipAction(roll).play()
     tumble.enabled = false
     const jump = AnimationClip.findByName(model.animations,'Spin')
     const spin = jump && mixer.clipAction(jump).play()
-    if (spin) spin.enabled = false
+    if (spin) {
+      spin.enabled = false
+      swirl = puffSwirl(actor,root,path.height)
+    }
     attack = rollAttack(actor,lawn,surfaces,ground,tumble,action,cycle,path,spin,hopSound)
   }
   let clock = 0
@@ -109,6 +113,7 @@ export function hopPatrol(model, surfaces, path) {
     const phase = clock%leg
     const local = phase >= (path.hops+1)*cycle ? 0 : phase%cycle
     if (attack?.update(dt,target,local,audio)) {
+      swirl?.(dt,attack.state)
       // Resume from the neutral pose at this exact landing point.
       if (attack.state === 'windup' && local > 0) {
         clock = (clock-local+(local>=land ? cycle : 0))%(2*leg)
