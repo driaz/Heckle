@@ -14,7 +14,6 @@ export async function play(renderer, query) {
   const canvas = renderer.domElement
   const surfaces = []
   const { scene, coins } = createWorld(null, surfaces)
-  const player = createPlayer(surfaces, start)
   const view = followCamera(surfaces)
   const { camera } = view
   const reviewing = import.meta.env.DEV && query.has('review')
@@ -23,6 +22,10 @@ export async function play(renderer, query) {
   const [rusty, patrols] = await Promise.all([
     addRusty(scene, surfaces), addPatrols(scene, surfaces, query.get('tiny')),
   ])
+  const narrator = query.has('grumple')
+    ? (await import('./narrator.js')).createNarrator(query, audio) : null
+  const player = createPlayer(surfaces, start, narrator
+    ? (name, position) => narrator.event(name, position, player.island) : undefined)
   if (compareTest) {
     const { compare } = await import('./compare.js')
     await compare({ renderer, scene, player, camera, rusty })

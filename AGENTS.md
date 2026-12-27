@@ -43,15 +43,23 @@ Revised again Dec 24, 2026: Codex's built-in generation may also make short soun
 
 ### Narrator and deploy code are off limits
 
-- Do not change the narrator, LiveKit, token endpoint, speech, or avatar code, in either the v1 or v2 path.
+- Do not change the narrator, LiveKit, token endpoint, speech, or avatar code, in either the v1 or v2 path, except as listed below. Reading it inside this repo is allowed.
 - Do not create or change anything under `.github/`.
 - Do not change `tools/dev.sh`.
-- One exception: if the game has no way to load with both narrator paths off, add a URL flag that does that and nothing else, in its own commit.
-- If world work seems to need a change in any of the above, stop and ask.
+- If work seems to need any other change here, stop and ask.
+
+Exception, only on a branch whose name starts with `codex/narrator-63`:
+
+- You may create and edit `src/world63/narrator.js` and its tests.
+- You may edit `server/livekitToken.js` only to choose between fixed level guides stored on the server. A request that names no level must behave exactly as before. An unknown level is rejected. Guide text never comes from the browser. Do not change token permissions, lifetime, room naming, or how secrets are read.
+- World 63 code must not import v1 narrator code, or read any provider key or `VITE_` key.
 
 ### Narrator stays off during agent work
 
-- Every page load with a narrator on starts paid sessions. Load the game with the narrator off for all testing and captures.
+- Only the owner starts live narrator sessions. Never start one, call the token endpoint, or join a room. Test with fakes.
+- Never load the old game page: the dev server's root URL or `index.html`. It has no off switch, and loading it starts a paid session.
+- Open World 63 only by its full path, `/world-63.html`, and never with `grumple=1`.
+- World 63 must make no narrator request until the owner clicks Start.
 
 ### Commands that run outside the sandbox
 

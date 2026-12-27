@@ -81,5 +81,8 @@ export function startAudio(track) {
     triedPad = true
     unlock()
   }
-  return { gamepadInput, ...effects }
+  function setMusicScale(scale) {
+    gain.gain.setTargetAtTime(music.volume * scale, context.currentTime, scale < 1 ? .05 : .22)
+  }
+  return { gamepadInput, setMusicScale, ...effects }
 }
