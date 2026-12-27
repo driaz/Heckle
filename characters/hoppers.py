@@ -12,6 +12,7 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
+import dumpling_back
 import puff_coat
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -322,6 +323,9 @@ def build(name):
     pos = attrs['POSITION']
     masks = parts_of(pos, faces)
     coat = None
+    if name == 'angry_dumpling_sa':
+        faces = dumpling_back.patch(attrs, faces, masks)
+        pos = attrs['POSITION']
     if puff:
         puff_coat.round_shell(attrs, masks['Squash'])
         locks, triangles, anchor, bary, image = puff_coat.grow(attrs, faces, masks, OUT)

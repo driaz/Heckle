@@ -858,3 +858,34 @@ Comparison only. No model or game changes, new captures, generated media,
 manual approvals, refusals, sandbox or firewall denials. Existing full
 scene counts remain 1,188,546 triangles and 130 calls with short arms,
 1,188,917 and 130 with long arms.
+
+## December 27 — Repair the short-arm crown
+
+With the owner's go-ahead, rebuilt the back of the short-arm Dumpling
+from the two rear drawings. Smoothing the original overlapping surfaces
+exposed holes. Instead, `characters/dumpling_back.py` replaces the oval
+and dent with a rounded panel, stitches its 155-point rim, bridges two
+open side seams and reuses dough from the original texture. The outer
+side pleat is still visible from an angle. The repair is specific to this
+source and leaves unrelated openings in the original mesh alone.
+
+Hooked the repair into `characters/hoppers.py` before skinning, rebuilt
+`assets/character/angry_dumpling_sa.glb` and updated `docs/npc-recipe.md`.
+No change to the source, long-arm default, bones, attack options, hop,
+route or squish. Two final Blender builds produced identical bytes. All
+8,228 front and non-body vertex records, all 13 animation tracks, inverse
+binds and embedded images match the previous game model exactly. All
+39 tests and the controller, obstacle and shortcut checks passed.
+
+Final game captures in `shots/` include the matched before/after
+`b-1798348414156-ad1ad149.jpg`, back `b-1798348413881-59a023d7.jpg`
+and rear three-quarter `b-1798348413902-14bda986.jpg` at rest, in the air
+and on landing. The temporary comparison setup was removed. No new
+generated art or sound. The model stays at 18,700 triangles. Full scene
+before and after with short arms is 1,188,546 triangles and 130 calls.
+Long arms remain at 1,188,917 and 130.
+
+Approved commands were
+`open 'http://localhost:5173/world-63.html?review=dumpling&rear-check'`
+and `open 'http://localhost:5173/world-63.html?review=dumpling'`.
+No rule refusals, sandbox or firewall denials.

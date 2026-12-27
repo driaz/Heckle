@@ -11,10 +11,11 @@ Run these from the repository root on the silo box.
 ```sh
 ./tools/blender.sh inspect-npcs
 ./tools/blender.sh angry_dumpling
+./tools/blender.sh angry_dumpling_sa
 ./tools/blender.sh puffball
 ```
 
-The last two commands build one model each in `assets/character/`. A clean
+The last three commands build one model each in `assets/character/`. A clean
 output folder works. The input mapping in `characters/hoppers.py` is
 intentional. In the December 26 drop, `ref/meshy/puffball.glb` contains
 Dumpling and `ref/meshy/angry_dumpling.glb` contains Puffball. Check a
@@ -53,7 +54,18 @@ the mask beyond the features. Put the face beside Squash in the hierarchy
 so it can follow the changing surface without inheriting its scale. The
 exporter writes the same weights used in Blender, inverse bind matrices and
 sampled local pose channels into the source GLB structure. It preserves UV
-splits, source triangles and compressed texture bytes.
+splits, source triangles and compressed texture bytes by default.
+
+The short-arm Dumpling has a model-specific repair in
+`characters/dumpling_back.py`. After identifying parts and before weighting,
+replace the stray rear folds with a rounded panel. Match the boundary by
+position across UV splits, bridge the two open side seams and sample intact
+dough from the existing texture. The contour, radii and UV sample are
+specific to this mesh. Check a new source against the back and rear
+three-quarter art before reusing them. The current build verifies every
+panel edge has an opposite edge and keeps the original triangle count.
+Use `/world-63.html?review=dumpling` for rear hop captures and
+`/world-63.html?dumpling=short` to play the repaired version.
 
 ## 3. Groom a plush body before rigging
 
