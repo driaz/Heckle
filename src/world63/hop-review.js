@@ -1,0 +1,147 @@
+// Development only. Capture the actual Three.js skin, grass and play renderer.
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Vector3 } from 'three'
+import { save } from './review.js'
+
+export async function hopReview({ renderer, scene, view, output, patrols }) {
+  const { camera } = view
+  const { hoppers } = patrols
+  function resize(w,h,fov) {
+    renderer.setSize(w,h,false)
+    output.resize(w,h)
+    camera.aspect = w/h
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+  const snap = async () => {
+    output.draw()
+    await save(renderer,renderer.domElement)
+  }
+  function aim(focus, yaw, distance, up) {
+    camera.position.copy(focus).add(new Vector3(Math.sin(yaw)*distance,up,Math.cos(yaw)*distance))
+    camera.lookAt(focus)
+  }
+  async function strips(hopper) {
+    const { actor, pose, yaw, cycle, path } = hopper
+    const w = 330, h = 310
+    resize(w,h,23)
+    const frames = path.name === 'puffball' ? [0,7,11,14,20,28,37,43,45,50,57,64] :
+      [0,6,10,14,17,22,26,29,30,33,39,48]
+    for (const angle of [yaw,yaw+(path.name === 'puffball' ? 1 : -1)*Math.PI/2]) {
+      const sheet = document.createElement('canvas')
+      sheet.width = w*4
+      sheet.height = (h+30)*3
+      const ctx = sheet.getContext('2d')
+      ctx.fillStyle = '#132b42'
+      ctx.fillRect(0,0,sheet.width,sheet.height)
+      ctx.fillStyle = '#fff7df'
+      ctx.font = 'bold 16px system-ui'
+      pose(cycle*1.5)
+      const focus = actor.position.clone()
+      focus.y += path.height*(path.name === 'puffball' ? .84 : .61)
+      aim(focus,angle,path.height*(path.name === 'puffball' ? 5.3 : 4.65),path.name === 'puffball' ? .68 : .12)
+      for (const [i,frame] of frames.entries()) {
+        pose(cycle+frame/60)
+        output.draw()
+        const x = i%4*w, y = Math.floor(i/4)*(h+30)
+        ctx.drawImage(renderer.domElement,x,y)
+        ctx.fillText(path.name+'    /    '+(angle===yaw?'front':'side')+'    /    '+frame+' f',x+12,y+h+21)
+      }
+      await save(renderer,sheet)
+    }
+    pose(cycle)
+  }
+  // Exercise both endpoints at each fixed timestep. Save a continuous
+  // contact sheet, taking extra samples while the feet pivot in the air.
+  async function turns(hopper, fps) {
+    const { actor, pose, path, cycle, leg, yaw } = hopper
+    const w = 220, h = 166
+    resize(w,h,32)
+    const sheet = document.createElement('canvas')
+    sheet.width = w*8
+    sheet.height = h*6+36
+    const ctx = sheet.getContext('2d')
+    ctx.fillStyle = '#132b42'
+    ctx.fillRect(0,0,sheet.width,sheet.height)
+    ctx.fillStyle = '#fff7df'
+    ctx.font = 'bold 18px system-ui'
+    ctx.fillText(path.name+'    /    '+fps+' fps    /    out and back',12,25)
+    pose(0)
+    const focus = actor.position.clone()
+    focus.x = (path.a[0]+path.b[0])/2
+    focus.z = (path.a[1]+path.b[1])/2
+    focus.y += .36
+    aim(focus,yaw+(path.name==='puffball'?1:-1)*1.35,3.3,1.03)
+    const samples = []
+    for (const lap of [0,1]) {
+      const { launch, land } = actor.userData
+      const turn = path.hops*cycle
+      const sample = t => samples.push(Math.round((lap*leg+t)*fps))
+      for (let i=0;i<15;i++) sample(i*turn/15)
+      sample(turn)
+      for (let i=0;i<6;i++) sample(turn+launch+(land-launch)*i/5)
+      sample(turn+land+.09)
+      sample(leg-.06)
+    }
+    let i = 0
+    for (let frame=0; frame<=Math.ceil(2*leg*fps); frame++) {
+      pose(frame/fps)
+      output.draw()
+      if (frame === samples[i]) {
+        ctx.drawImage(renderer.domElement,i%8*w,36+Math.floor(i/8)*h)
+        i++
+      }
+    }
+    await save(renderer,sheet)
+    pose(0)
+  }
+
+  // Include every scene batch, independent of the player's sight line.
+  const culled = []
+  scene.traverse(obj => {
+    if (obj.frustumCulled) culled.push(obj)
+    obj.frustumCulled = false
+  })
+  const puff = hoppers[1].actor
+  let locks
+  puff.traverse(obj => {
+    if (obj.material?.name === 'Lilac locks') locks = obj
+  })
+  output.draw()
+  for (const hopper of hoppers) hopper.actor.visible = false
+  await snap()
+  for (const hopper of hoppers) hopper.actor.visible = true
+  locks.visible = false
+  await snap()
+  locks.visible = true
+  await snap()
+  for (const obj of culled) obj.frustumCulled = true
+
+  // Compare the original and groomed coat with the same pose and cameras.
+  const raw = await new GLTFLoader().loadAsync('/ref/meshy/angry_dumpling.glb')
+  const source = raw.scene
+  source.scale.setScalar(.49/.98584)
+  scene.add(source)
+  const focus = new Vector3(13.27,3.904+.245,-3.45)
+  source.position.copy(focus)
+  puff.position.copy(focus)
+  puff.position.y -= .245
+  puff.rotation.y = 0
+  for (const original of [true,false]) {
+    source.visible = original
+    puff.visible = !original
+    resize(780,720,22)
+    aim(focus,-.2,1.66,.075)
+    await snap()
+    resize(1280,720,52)
+    aim(focus,-.2,4.32,2.1)
+    await snap()
+  }
+  scene.remove(source)
+  for (const hopper of hoppers) {
+    await strips(hopper)
+    for (const fps of [30,60]) await turns(hopper,fps)
+  }
+  output.dispose()
+  location.replace(location.pathname)
+}

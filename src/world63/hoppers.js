@@ -1,0 +1,104 @@
+import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+
+export const paths = [
+  { name: 'angry_dumpling', height: .57, island: 9, a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5 },
+  { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
+]
+
+// As with Tiny, sample a whole number of cycles along a fixed lawn chord.
+// Grounded time advances the pose alone, including at both ends of a turn.
+export function hopPatrol(model, surfaces, path) {
+  const actor = model.scene
+  const { launch, land, height } = actor.userData
+  actor.scale.setScalar(path.height/height)
+  const lawn = surfaces.find(s => s.island === path.island)
+  const a = new Vector3(path.a[0], 0, path.a[1])
+  const b = new Vector3(path.b[0], 0, path.b[1])
+  const yaw = Math.atan2(b.x-a.x, b.z-a.z)
+  const mixer = new AnimationMixer(actor)
+  const clip = AnimationClip.findByName(model.animations, 'Hop')
+  const action = mixer.clipAction(clip).play()
+  const cycle = clip.duration
+  const leg = (path.hops+1)*cycle + path.pause
+  const root = actor.getObjectByName('Root')
+  const feet = ['FootL','FootR'].map(name => ({
+    bone: actor.getObjectByName(name), offset: 0, sample: new Vector3(),
+  }))
+  let clock = 0
+
+  function pose(time) {
+    const lap = Math.floor(time/leg)
+    const elapsed = time - lap*leg
+    const step = Math.floor(elapsed/cycle)
+    const turn = step === path.hops
+    const local = step > path.hops ? 0 : elapsed-step*cycle
+    const air = MathUtils.clamp((local-launch)/(land-launch),0,1)
+    const fraction = Math.min(1,(step+air)/path.hops)
+    actor.position.lerpVectors(a,b,lap%2 ? 1-fraction : fraction)
+    const pivot = turn ? MathUtils.smoothstep(air,0,1) : Number(step > path.hops)
+    actor.rotation.y = yaw + Math.PI*(lap%2 + pivot)
+    // Undo the last terrain correction even when the mixer skips a repeat key.
+    for (const foot of feet) foot.bone.position.y -= foot.offset
+    action.time = local
+    mixer.update(0)
+    // The small ripples on a lawn can put the soles at different heights.
+    // Sample under each ankle, then carry the body at their mean elevation.
+    for (const { bone, sample } of feet) {
+      sample.copy(bone.position).multiplyScalar(actor.scale.y)
+        .applyQuaternion(actor.quaternion).add(actor.position)
+      sample.y = lawn.grassHeight(sample)
+    }
+    actor.position.y = (feet[0].sample.y + feet[1].sample.y)/2
+    for (const foot of feet) {
+      foot.offset = (foot.sample.y-actor.position.y)/actor.scale.y
+      foot.bone.position.y += foot.offset
+    }
+    if (turn) actor.position.y -= .58*root.position.y*actor.scale.y
+  }
+
+  pose(0)
+  function update(dt) {
+    clock = (clock+dt)%(2*leg)
+    pose(clock)
+  }
+  return { actor, pose, update, cycle, leg, yaw, path }
+}
+
+export async function addHoppers(group, surfaces) {
+  const urls = import.meta.glob('../../assets/character/{angry_dumpling,puffball}.glb', {
+    eager: true, query: '?url', import: 'default',
+  })
+  const loader = new GLTFLoader()
+  return Promise.all(paths.map(async path => {
+    const model = await loader.loadAsync(urls['../../assets/character/'+path.name+'.glb'])
+    model.scene.traverse(part => {
+      if (!part.isMesh) return
+      part.receiveShadow = true
+      // Cover the full jump, independent of which pose first enters the view.
+      const h = model.scene.userData.height
+      part.boundingSphere = new Sphere(new Vector3(0,.85*h,0),1.24*h)
+      if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
+        part.material.emissiveMap = part.material.map
+        part.material.emissive.setRGB(.26,.23,.26)
+      }
+      if (part.material.name === 'Lilac locks') {
+        const mat = part.material
+        mat.map.anisotropy = 4
+        mat.onBeforeCompile = shader => {
+          // Normals follow the plush surface on both sides of a lock.
+          shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', `
+            #include <normal_fragment_begin>
+            normal *= faceDirection;
+          `).replace('#include <opaque_fragment>', `
+            float fuzz = pow(1. - max(0.,dot(normal,normalize(vViewPosition))), 2.5);
+            outgoingLight += diffuseColor.rgb * (.46 + .24 * fuzz);
+            #include <opaque_fragment>
+          `)
+        }
+      }
+    })
+    group.add(model.scene)
+    return hopPatrol(model,surfaces,path)
+  }))
+}

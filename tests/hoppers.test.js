@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { inset } from '../src/world63/collision.js'
+import { paths, hopPatrol } from '../src/world63/hoppers.js'
+import { createWorld } from '../src/world63/world.js'
+
+const surfaces = []
+const { coins } = createWorld(null,surfaces)
+
+// Keep the shipped skin and animation data. Skip browser-only image decoding.
+async function loadRig(name) {
+  const bytes = await readFile(new URL('../assets/character/'+name+'.glb',import.meta.url))
+  const size = bytes.readUInt32LE(12)
+  const doc = JSON.parse(bytes.toString('utf8',20,20+size))
+  delete doc.images
+  delete doc.textures
+  delete doc.materials
+  for (const prim of doc.meshes[0].primitives) delete prim.material
+  bytes.write(JSON.stringify(doc).padEnd(size),20,size)
+  return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+}
+
+for (const path of paths) {
+  test(path.name+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {
+    const lawn = surfaces.find(s => s.island === path.island)
+    for (const fps of [30,60]) {
+      const model = await loadRig(path.name)
+      const feet = ['FootL','FootR'].map(name => model.scene.getObjectByName(name))
+      const ankles = feet.map(foot => foot.position.y)
+      const { actor, update, leg, cycle, yaw } = hopPatrol(model,surfaces,path)
+      const { launch, land } = actor.userData
+      const obstacles = surfaces.filter(s => s.center.y > lawn.center.y+.01)
+      const pos = actor.position
+      let lastGround, lastHeading, turns = 0
+      for (let frame=0; frame<=Math.ceil(2*leg*fps); frame++) {
+        if (frame) update(1/fps)
+        const time = frame/fps
+        const lap = Math.floor(time/leg)
+        const elapsed = time-lap*leg
+        const step = Math.floor(elapsed/cycle)
+        const local = elapsed-step*cycle
+        const airborne = step <= path.hops && local > launch+1e-6 && local < land-1e-6
+        assert(inset(lawn,pos) > .5)
+        for (const s of obstacles) assert(inset(s,pos) < -.43)
+        for (const { placements } of coins) {
+          for (const [p] of placements) assert(p.distanceTo(pos) > .8)
+        }
+        if (airborne) {
+          lastGround = null
+          continue
+        }
+        const heading = Math.cos(actor.rotation.y-yaw)
+        assert(Math.abs(heading) > .999999)
+        if (lastHeading*heading < 0) turns++
+        lastHeading = heading
+        const current = feet.map((foot,i) => {
+          const p = foot.getWorldPosition(new Vector3())
+          assert(Math.abs(p.y-ankles[i]*actor.scale.y-lawn.grassHeight(p)) < 1e-6)
+          if (lastGround) assert(lastGround[i].distanceTo(p) < 1e-6)
+          return p
+        })
+        lastGround = current
+      }
+      assert.equal(turns,2)
+      assert(Math.hypot(pos.x-path.a[0],pos.z-path.a[1]) < 1e-6)
+    }
+  })
+}
+
+for (const path of paths) {
+  test(path.name+' has a rigid face, a closed hop and normalized skin weights', async () => {
+    const model = await loadRig(path.name)
+    const { actor, pose, cycle } = hopPatrol(model,surfaces,path)
+    const face = actor.getObjectByName('Face')
+    const squash = actor.getObjectByName('Squash')
+    const scale = new Vector3()
+    actor.traverse(part => {
+      if (!part.isSkinnedMesh) return
+      const { skinWeight, skinIndex } = part.geometry.attributes
+      for (let i=0;i<skinWeight.count;i++) {
+        let sum = 0
+        for (let j=0;j<4;j++) {
+          const w = skinWeight.getComponent(i,j)
+          assert(w>=0 && w<=1)
+          assert(skinIndex.getComponent(i,j) < part.skeleton.bones.length)
+          sum += w
+        }
+        assert(Math.abs(sum-1) < 1e-6)
+      }
+    })
+    for (let i=0;i<=Math.round(cycle*60);i++) {
+      pose(i/60)
+      face.getWorldScale(scale)
+      assert(scale.distanceTo(actor.scale) < 1e-6)
+      const { x,y,z } = squash.scale
+      assert(Math.abs(x*y*z-1) < 1e-5)
+    }
+    for (const track of model.animations[0].tracks) {
+      const n = track.getValueSize()
+      assert.deepEqual(track.values.slice(0,n), track.values.slice(-n))
+    }
+  })
+}

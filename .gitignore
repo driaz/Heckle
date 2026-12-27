@@ -46,3 +46,7 @@ dist-ssr
 
 # Local auditions rendered from the in-game Web Audio buffers
 /assets/audio/sfx/preview-*.wav
+
+# Session 9 patrols
+!/assets/character/angry_dumpling.glb
+!/assets/character/puffball.glb

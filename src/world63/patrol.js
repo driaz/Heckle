@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { troublemakers as tune } from './tuning.js'
 import { inset } from './collision.js'
+import { addHoppers } from './hoppers.js'
 import { chase } from './chase.js'
 
 // Backward travel of each planted foot is about .27 model units per step.
@@ -113,17 +114,20 @@ export async function addPatrols(scene, surfaces, variant) {
   const fur = models['../../assets/character/tiny_troublemaker_fur.glb']
   const original = variant === 'original' || !fur
   const url = original ? models['../../assets/character/tiny_troublemaker.glb'] : fur
-  const model = await new GLTFLoader().loadAsync(url)
+  const group = new T.Group()
+  const [model, hoppers] = await Promise.all([
+    new GLTFLoader().loadAsync(url), addHoppers(group, surfaces),
+  ])
   model.scene.traverse(part => {
     if (!part.isMesh) return
     part.receiveShadow = true
     if (!original) peachCoat(part.material)
   })
-  const group = new T.Group()
   scene.add(group)
   const walkers = tune.patrols.map(path => patrol(group, surfaces, model, path))
   function update(dt, target, audio) {
+    for (const hopper of hoppers) hopper.update(dt)
     for (const walker of walkers) walker.update(dt,target,audio)
   }
-  return { group, walkers, update }
+  return { group, walkers, hoppers, update }
 }

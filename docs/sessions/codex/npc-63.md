@@ -610,3 +610,150 @@ No game changes or outstanding merge issues. Triangle and draw-call
 counts were not measured during this Git-only session. No images or
 sounds were generated. No commands required manual approval, and no
 commands were refused or blocked by the sandbox or firewall.
+
+## December 26, 2026 — Session 9 preflight
+
+The filenames in the pull are reversed. I checked the silhouettes and faces
+in World 63 before assigning the rigs. The lilac spiked ball matches
+`ref/Puffball-Small-Arms-Front.png`. Leave the files in place and map by
+content. Dimensions below are X/Y/Z in glTF, +Y up. Both have an identity
+transform, origin at the centre of their bounds, face toward +Z, and one
+double-sided metallic/roughness material with three 2048² maps (JPEG colour,
+PNG packed surface and normal).
+
+- **Angry Dumpling** in `ref/meshy/puffball.glb` has 19,071 triangles,
+  1.000 × .716 × .711. Eleven connected pieces after matching coincident
+  positions. Feet and fists are separate. The slender upper arms join the
+  dough, the pleats belong to the crown and the face has separate inserts.
+  207 boundary edges, one repeated directed edge, 37 faces opposing their
+  mean vertex normal. No zero-area triangles. Pin the inserts and surrounding
+  skin to one rigid face control. Blend each shoulder into the body, carry
+  its fist with the arm, let the pleats follow the squash.
+- **Puffball** in `ref/meshy/angry_dumpling.glb` has 22,662 triangles,
+  1.000 × .986 × 1.000. Nine pieces including separate mitts, feet and eye
+  parts. Brows, cheeks and frown are in the main shell. 358 boundary edges,
+  13 repeated directed edges, 533 opposing normals and no zero-area faces.
+  The spikes and shards need replacement. Preserve the central face and
+  the four little limbs, round the exposed shell and grow a longer coat
+  there than on the mitts and feet. No independent top ornament.
+- Neither needs a humanoid rig or wholesale hole filling. Use a planted
+  Root, a mobile Body, volume-preserving Squash, rigid Face, paired Arm
+  and Foot controls. Keep feet independent of compression and use one
+  airborne interval for lift, horizontal travel and turns.
+
+Initial Three.js source turntables in `shots/` are
+`b-1798345809919-2a7a1c5b.jpg` and `b-1798345810080-4dbae164.jpg`.
+The spring obscured part of these views. Use clear lanes for comparisons.
+
+## December 26, 2026 — Session 9, two harmless hopping patrols
+
+### Where to play
+
+- **Angry Dumpling** stomps across island 9 on the flag terrace, past the
+  orange blocks and before the short stone stairs. The route runs from
+  (−8.57, 13.49) to (−8.42, 14.34) in world X/Z. Height .57.
+- **Puffball** bounces along island 57 on the fenced path just below the
+  final fort stairs, from (13.83, −3.94) to (12.9, −3.1). Height .49
+  before fur. Change either height in `src/world63/hoppers.js`.
+
+Both take three hops, make a low airborne half-turn and rest in the
+settled pose for .50 or .62 seconds. No separate idle clip. No new
+colliders, damage, pursuit, sound, or changes to Tiny's movement. Left
+Rusty, the course, narrator, music and old game alone.
+
+### Assets and motion
+
+`tools/blender.sh` gained three named modes in its own commit `b22a823`.
+`characters/hoppers.py` builds eight-bone Blender armatures and a 60 Hz
+Hop action per character. It samples the keyed poses into the source GLB
+layout. Rebuilding both outputs produced identical Git object IDs.
+The originals and all six embedded source maps are unchanged. Added
+exceptions in `.gitignore` for the two finished models.
+
+- `assets/character/angry_dumpling.glb` is 8,217,724 bytes. Only moved
+  the source mesh up to ground the soles. The 48-frame stomp launches
+  at 14 and lands at 30. Peak lift is .162 world units. The pleats squash
+  with the body and the fists swing with the blended upper arms. He can
+  wind up, lean, jab or body-check. Extreme shoulder rotation needs a
+  deformation check at the fused join. No elbow, wrist or crown controls.
+- `assets/character/puffball.glb` is 19,630,276 bytes. The 64-frame hop
+  launches at 11 and lands at 45. Peak lift is .344 world units. The mitts
+  can spread or swat, and Body can twist or lunge. Very wide swings may
+  reveal where the detached mitts overlap the torso. No articulated
+  fingers or independent facial expression on either character. Move Root
+  for a full-body lunge, or key the feet explicitly if moving Body alone.
+
+`characters/puff_coat.py` projects the spiky shell onto an ellipsoid
+outside the face, blends normals and reduces normal-map strength. This
+retains the cheek, brow and mouth geometry while letting the coat define
+the outline. The first try looked coarse and sparkled. Revision one used
+finer, denser locks and removed alpha-to-coverage. Revision two cleared
+a remaining chin shard, combed out the equatorial ridge and softened the
+shading. Shipped revision two. The short arm tips still look a little
+mottled up close and the coat is darker in shade than the white-background
+art. No visible tearing, facial wobble, bald gaps or drifting in the
+review sheets. Small grass blades can cross the toes. The only newly
+made texture is the script-drawn 256² RGBA lock mask embedded in Puffball.
+No AI-generated media, standalone images, sound files or video assets.
+
+### Runtime and checks
+
+`src/world63/patrol.js` loads both hoppers alongside Tiny.
+`src/world63/hoppers.js` uses the clip's takeoff and contact times to
+gate travel and turning. The original route grazed the clearance margin
+at a stair corner. Shifted and shortened it. Minimum edge insets are
+.545 and .987, with .483 and .627 clearance to higher footprints.
+Each ankle samples the turf independently. The check uses the same grass
+function as the scene, so sub-centimetre differences from the tessellated
+surface are possible.
+
+`src/world63/play.js` dispatches the development-only `review=hops`
+mode to `src/world63/hop-review.js`. The review warms the shadows, disables
+frustum culling for three count frames, then restores culling. These
+measurements include both postprocessing passes and exclude transient
+coin sparkles. A burst adds one call.
+
+| Full scene | Triangles | Draw calls |
+| --- | ---: | ---: |
+| Before, including three peach Tinys | 1,091,196 | 127 |
+| Both new bodies, coat hidden | 1,132,929 | 129 |
+| Both finished NPCs | 1,188,917 | 130 |
+| Puffball fur alone, 27,994 locks | 55,988 | 1 |
+
+Ran the controller, obstacle and shortcut scripts, all four Troublemaker
+tests and four new tests in `tests/hoppers.test.js`. All passed. The new
+tests load the shipped skins and clips, check foot positions through two
+turns at 30 and 60 fps, route clearance, weights, loop closure, volume and
+rigid face scale. ESLint on the changed JS and Git whitespace checks passed.
+The game rendered two full turns per character per rate at fixed steps.
+Reviewed saved contact sheets, not real-time playback or a frame pacing
+benchmark. An earlier review waiting on animation frames stalled, so the
+final review samples each simulation time directly. See `docs/npc-recipe.md`
+for the repeatable workflow and limits.
+
+### Local review frames
+
+All files below are in `shots/` and stay untracked.
+
+| View | First | Second |
+| --- | --- | --- |
+| Original Puffball, close / gameplay | b-1798346365980-77434d22.jpg | b-1798346365997-2e393bdd.jpg |
+| Final Puffball, close / gameplay | b-1798346366017-a4cdba95.jpg | b-1798346366037-fee067f2.jpg |
+| Dumpling, front / side | b-1798346366062-ce1225d3.jpg | b-1798346366090-33fd8afa.jpg |
+| Dumpling, 30 / 60 fps | b-1798346366477-a6471036.jpg | b-1798346367379-b87d6156.jpg |
+| Puffball, front / side | b-1798346367417-29867f10.jpg | b-1798346367451-79836740.jpg |
+| Puffball, 30 / 60 fps | b-1798346367878-11bb53a5.jpg | b-1798346368590-26e04d80.jpg |
+
+### Git and permissions
+
+Started clean apart from the two existing untracked files
+`assets/spring-boing-preview.wav` and `tools/dev.sh`. Left both alone.
+Updated main to `fc144c7`. Creating `codex/npc-63` failed because the
+branch already existed. Its earlier sync note was on the remote too.
+Git stopped the pull on divergent histories. The owner approved
+`git merge --no-edit main` on the feature branch to preserve that note
+and bring in main. The owner also approved
+`open 'http://localhost:5173/world-63.html?review=hops'` twice, including
+the final route recheck. Git, the Blender wrapper and dev server otherwise
+used pre-approved commands. No rule refusals, sandbox or firewall denials.
+No package changes, production build, live narrator session or PR.

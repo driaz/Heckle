@@ -1,0 +1,124 @@
+# A hopping NPC for World 63
+
+This recipe fits a round Meshy character with stubby arms and feet. The
+game reads the exported rig, one in-place clip and three scene properties.
+It can play the GLBs without Blender or any files from the reference folder.
+
+## 1. Identify and inspect the source
+
+Run these from the repository root on the silo box.
+
+```sh
+./tools/blender.sh inspect-npcs
+./tools/blender.sh angry_dumpling
+./tools/blender.sh puffball
+```
+
+The last two commands build one model each in `assets/character/`. A clean
+output folder works. The input mapping in `characters/hoppers.py` is
+intentional. In the December 26 drop, `ref/meshy/puffball.glb` contains
+Dumpling and `ref/meshy/angry_dumpling.glb` contains Puffball. Check a
+Three.js front and side view against the concept art before assigning bones.
+
+For a new model, add its input stem to `SOURCES` and allow its output stem
+in `tools/blender.sh` in a separate wrapper commit. Check the asset layout.
+The current reader expects one identity-transformed mesh, one indexed
+triangle primitive, tightly packed float attributes and unsigned 32-bit
+indices. Adapt the reader first if the export differs. Inspect dimensions,
+direction, map sizes, loose pieces, edge counts and normals. The diagnostic
+matches equal positions across UV seams without welding the rendered mesh.
+Open boundaries inside overlapping inserts do not always need repair.
+
+## 2. Fit the skin in Blender
+
+Work in glTF coordinates with +Y up and +Z forward. `armature()` converts
+points to Blender (x, −z, y) and uses parallel vertical bones. Place joints
+in `skeleton()` and move the lowest sole to y = 0. Left is the character's
+left (+X). Adjust `parts_of()` and `weights()` for each new silhouette.
+Their thresholds are in source coordinates before grounding.
+
+| Bone | Parent | Purpose |
+| --- | --- | --- |
+| Root | — | Ground origin and vertical flight |
+| Body | Root | Lean, wind-up, lift the centre during stretch |
+| Squash | Body | Deform the trunk, crown and belly |
+| Face | Body | Rigid eyes, brows, mouth and their supporting skin |
+| ArmL, ArmR | Body | Swing from each shoulder |
+| FootL, FootR | Root | Plant independently and tuck during flight |
+
+Weight detached pieces as units. Blend a fused shoulder over a band
+spanning the join, keeping nearby belly vertices out of the arm group.
+Keep facial inserts and the skin underneath on the same transform. Feather
+the mask beyond the features. Put the face beside Squash in the hierarchy
+so it can follow the changing surface without inheriting its scale. The
+exporter writes the same weights used in Blender, inverse bind matrices and
+sampled local pose channels into the source GLB structure. It preserves UV
+splits, source triangles and compressed texture bytes.
+
+## 3. Groom a plush body before rigging
+
+Skip this section for bare skin. Tiny's useful ideas were the bind-space
+face mask, area-weighted sampling and grazing light. Short ridges alone
+could not hide Puffball's hard silhouette. In `characters/puff_coat.py`,
+`round_shell()` moves the spikes onto an ellipsoid and blends its normals
+into the protected face. For a different shape, refit the radii and masks.
+Check the brow line, chin and corners of the cheeks from an angle.
+
+`grow()` samples 24,700 trunk and 6,200 limb roots with a fixed seed.
+Reject roots or tips that cover the features or cross the ground. Sweep
+locks away from the eyes and down the back. Limb locks are 30% of trunk
+length. A 256² RGBA strand texture made in Blender gives each two-triangle
+lock a broken outline. All four vertices inherit the interpolated weights
+of the source triangle. Use the shared skin and a second masked material,
+`Lilac locks`, cutoff .4. Keep the surface normal on both sides and use 4×
+anisotropy. Alpha-to-coverage left bright speckles in this game's composite.
+Wide cards read as scales, and reversing the comb at the equator left a
+visible ridge. Inspect the back as well as the face.
+
+## 4. Key the hop and choose a route
+
+In `animate()`, edit key poses at 60 Hz and sample every frame. Scale the
+trunk vertically by s and horizontally by 1/√s in both axes. Lift Root
+with a parabola between launch and land. Match first and last poses and
+keep X/Z travel out of the clip. Grounded feet have no pitch or lift.
+
+| Character | Crouch | Launch | Land | Deepest landing | End | Root peak in model units |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Angry Dumpling | 10 | 14 | 30 | 33 | 48 | .204 |
+| Puffball | 7 | 11 | 45 | 50 | 64 | .660 |
+
+Export the clip as `Hop` with scene extras `launch` and `land` in seconds
+and `height` measured on the grounded base mesh. In
+`src/world63/hoppers.js`, include the asset in the Vite glob and add a
+path. Use `height` there to tune world size. Pick a convex island with
+`grassHeight`, two X/Z endpoints, an integer hop count and a pause in
+seconds. Check the entire segment against stairs, props, pickups, bridge
+landings and other patrols. Endpoints alone can miss a stair corner.
+
+`hopPatrol()` derives the fraction of a leg from completed hops and the
+airborne fraction of the current hop. A fourth hop turns 180° in place
+at 42% of the lift. Sample the turf under both ankles, position the body at
+the mean, and undo each foot correction before the next mixer update.
+Use an enclosing sphere large enough for the apex. The existing patrol
+group drives the clock without sending these actors targets or audio.
+
+## 5. Verify in the game
+
+```sh
+node --test tests/hoppers.test.js tests/troublemakers.test.js
+node tools/check-controller.js
+node tools/check-obstacles.js
+node tools/check-shortcuts.js
+./tools/dev.sh
+```
+
+Use the printed local port and the full path, for example
+`open 'http://localhost:5173/world-63.html?review=hops'` with owner approval.
+The development review saves fresh JPEGs to `shots/` and returns to
+`/world-63.html`. It records three warm, unculled scene counts, matched
+Puffball views, then front, side, 30 fps and 60 fps sheets for each actor.
+Read the new paths from Vite. Adjust the cameras and frame selection for
+each new route. The frame rates are fixed simulation samples, not a GPU
+benchmark. Look for sole drift through the pause, face stretch, detached
+arms, exposed bald spots and occlusion on the return. Keep the captures
+local. Check the repo's asset tracking rules before staging new models.
