@@ -1,11 +1,11 @@
 import { MathUtils, Vector3 } from 'three'
 import { inset } from './collision.js'
-import { dumplingRoll as tune } from './tuning.js'
+import { dumplingRoll, puffRoll } from './tuning.js'
 
 // Return the interval of this ray inside a convex footprint. Shrink
 // grass by the body radius and expand steps, rails and trunks by it.
-function interval(surface, origin, dir, margin) {
-  let enter = 0, exit = tune.maxTravel
+function interval(surface, origin, dir, margin, limit) {
+  let enter = 0, exit = limit
   for (const edge of surface.edges) {
     const offset = edge.offset + margin - edge.x*origin.x - edge.z*origin.z
     const speed = edge.x*dir.x + edge.z*dir.z
@@ -21,9 +21,10 @@ function angleDelta(from,to) {
   return Math.atan2(Math.sin(to-from), Math.cos(to-from))
 }
 
-export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path) {
+export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path, spin) {
+  const tune = spin ? puffRoll : dumplingRoll
   const lawns = surfaces.filter(s => path.banks.includes(s.island))
-  const lower = lawns.find(s => s !== lawn)
+  const neighbors = lawns.filter(s => s !== lawn)
   const obstacles = surfaces.filter(s => s.depth && s.center.y > lawn.center.y+.01 &&
     s.center.y-s.depth < lawn.center.y+.58)
   const home = new Vector3(), dir = new Vector3()
@@ -34,7 +35,8 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
   function acquire(target) {
     const p = actor.position
     const height = target.y-lawn.center.y
-    if (height < -.4 || height > 1.35 || !lawns.some(s => inset(s,target)>=-.12)) return false
+    if (height < (spin ? -1.65 : -.4) || height > 1.35) return false
+    if (!spin && !lawns.some(s => inset(s,target)>=-.12)) return false
     dir.subVectors(target,p).setY(0)
     const range = dir.length()
     if (range < .08 || range > tune.range) return false
@@ -43,19 +45,19 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     if (range > tune.near && forward < .1) return false
 
     // Only traverse intervals continuously connected to the starting lawn.
-    const spans = lawns.map(s => interval(s,p,dir,tune.margin)).filter(Boolean)
+    const spans = lawns.map(s => interval(s,p,dir,tune.margin,tune.maxTravel)).filter(Boolean)
     distance = 0
     for (const span of spans.sort((a,b) => a.enter-b.enter)) {
       if (span.enter > distance+1e-6) break
       distance = Math.max(distance,span.exit)
     }
     for (const obstacle of obstacles) {
-      const sight = interval(obstacle,p,dir,0)
-      if (sight && sight.enter < range) return false
-      const wall = interval(obstacle,p,dir,-tune.margin)
+      const sight = interval(obstacle,p,dir,0,tune.maxTravel)
+      if (sight && sight.enter < range && (!spin || obstacle.barrier)) return false
+      const wall = interval(obstacle,p,dir,-tune.margin,tune.maxTravel)
       if (wall) distance = Math.min(distance,wall.enter)
     }
-    if (distance < tune.minRun || distance < range-tune.margin-.22) return false
+    if (distance < tune.minRun || (!spin && distance < range-tune.margin-.22)) return false
     home.copy(p)
     heading = actor.rotation.y
     aim = heading + angleDelta(heading,Math.atan2(dir.x,dir.z))
@@ -69,10 +71,13 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     actor.position.copy(home).addScaledVector(dir,travel)
     actor.rotation.y = yaw
     ground(time)
-    // The two grass banks overlap with a small lip at the flag.
+    // Blend the slight height difference across overlapping grass banks.
     const upper = MathUtils.smoothstep(inset(lawn,actor.position),-.04,.06)
-    if (lower && upper < 1) actor.position.y += (lower.grassHeight(actor.position)-
-      lawn.grassHeight(actor.position))*(1-upper)
+    if (upper < 1) {
+      const lower = neighbors.find(s => inset(s,actor.position)>=0)
+      if (lower) actor.position.y += (lower.grassHeight(actor.position)-
+        lawn.grassHeight(actor.position))*(1-upper)
+    }
   }
 
   // Cut the trip short at contact. Rock back along the already clear path
@@ -111,14 +116,27 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
         initialPose*(1-t)+(.14-.5*initialPose)*Math.sin(Math.PI*t)
       place(0,heading+(aim-heading)*MathUtils.smoothstep(t,0,1),frame)
       if (t === 1) {
-        state = 'roll'
+        state = spin ? 'spin' : 'roll'
         elapsed = 0
         hop.enabled = false
+        if (spin) {
+          spin.enabled = true
+          spin.time = 0
+          if (target) audio?.zoom?.(actor.position.distanceTo(target),duration)
+        } else roll.enabled = true
+      }
+    } else if (state === 'spin') {
+      spin.time = Math.min(elapsed,spin.getClip().duration)
+      place(0,aim,0)
+      if (elapsed >= spin.getClip().duration) {
+        spin.enabled = false
         roll.enabled = true
+        roll.time = elapsed = 0
+        state = 'roll'
       }
     } else if (state === 'roll') {
       const t = Math.min(1,elapsed/duration)
-      const progress = t-Math.sin(2*Math.PI*t)*.075
+      const progress = spin ? t+t*t*(1-t) : t-Math.sin(2*Math.PI*t)*.075
       roll.time = (turns*progress%1)*roll.getClip().duration
       place(distance*progress,aim,0)
       if (t === 1) stop()
@@ -162,8 +180,8 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       const turn = MathUtils.smoothstep(step+air,hops-1,hops)
       place(distance*(1-fraction),aim+Math.PI+turn*angleDelta(aim+Math.PI,heading),local)
       const contact = step*cycle+land
-      if (target && step < hops && before < contact && elapsed >= contact) {
-        audio?.squish?.(false,actor.position.distanceTo(target))
+      if (target && path.landing && before < contact && elapsed >= contact) {
+        audio?.[path.landing]?.(false,actor.position.distanceTo(target))
       }
     }
     return true

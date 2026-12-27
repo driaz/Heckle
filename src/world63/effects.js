@@ -119,6 +119,32 @@ export function dumplingSquish(context) {
   })
 }
 
+// A rising, airy zip with a quick pitch drop as Puffball rushes past.
+export function puffZoom(context) {
+  const random = randomStream(6357)
+  let phase = 0, low = 0, high = 0, flutter = 0
+  return sample(context,.48,(t,dt) => {
+    const u = t/.48, air = random(-1,1)
+    const pass = Math.exp(-(((u-.42)/.25)**2))
+    low += (air-low)*(1-Math.exp(-tau*340*dt))
+    high += (air-high)*(1-Math.exp(-tau*(890+1950*pass)*dt))
+    flutter += (air-flutter)*(1-Math.exp(-tau*54*dt))
+    phase += tau*(168+324*pass-80*u+86*flutter)*dt
+    const hum = Math.sin(phase)+.19*Math.sin(2*phase)
+    const sweep = (1-Math.exp(-t*55))*(1-u)**.86
+    return sweep*((.9+.6*pass)*(high-low)+.46*low+(.15+.22*pass)*hum)
+  })
+}
+
+export function puffEffects(context, play) {
+  const zoom = puffZoom(context)
+  return { zoom(distance,duration) {
+    if (distance >= 9) return
+    const rate = Math.max(.85,Math.min(1.45,.48/duration))
+    play(zoom,effects.zoom*(1-(distance/9)**2)**2,rate)
+  } }
+}
+
 // A padded block hitting turf. A fast pitch fall supplies the weight,
 // with a short wooden knock above it for smaller speakers.
 export function cubeSlam(context) {
@@ -346,5 +372,5 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, slide, squish, ...cubeEffects(context,play) }
+  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,play), ...cubeEffects(context,play) }
 }

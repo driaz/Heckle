@@ -37,6 +37,11 @@ export async function play(renderer, query) {
   const output = createRenderer(renderer, scene, camera, true, query.get('quality') === 'baseline')
   view.update(player.position, 0, true)
   rusty.pose(player, 0)
+  if (reviewing && query.get('review') === 'puff') {
+    const { puffReview } = await import('./hop-review.js')
+    await puffReview({ renderer, view, output, patrols, surfaces, rusty })
+    return
+  }
   if (reviewing && query.get('review') === 'contacts') {
     const { contactReview } = await import('./hop-review.js')
     await contactReview({ renderer, view, output, patrols, player, rusty, surfaces })

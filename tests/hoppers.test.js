@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cubeEffects, cubeSlam } from '../src/world63/effects.js'
+import { cubeEffects, cubeSlam, puffEffects } from '../src/world63/effects.js'
 import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
 import { start } from '../src/world63/route.js'
@@ -417,4 +417,119 @@ test('Cube only gives the strongest push under the descending footprint, once pe
       else assert(travel>1.25 && travel<1.65)
     }
   }
+})
+
+test('Puffball zooms at takeoff, spins four times and rolls toward the locked point',async () => {
+  const path = paths[1]
+  const lawns = surfaces.filter(s => path.banks.includes(s.island))
+  for (const fps of [30,60,120]) {
+    const h = hopPatrol(await loadRig(path.name),surfaces,path)
+    const root = h.actor.getObjectByName('Root')
+    const origin = h.actor.position.clone()
+    const p = h.actor.position
+    const target = new Vector3(11.25,3.915,-2.11)
+    const dir = target.clone().sub(p).setY(0).normalize()
+    let angle = 0, spin = 0, peak = 0, sounds = 0
+    const states = new Set()
+    const audio = {
+      zoom(distance,duration) {
+        assert.equal(h.state,'spin')
+        assert(!states.has('spin'))
+        assert.equal(distance,p.distanceTo(target))
+        assert(duration>.7 && duration<.8)
+        sounds++
+      },
+      squish() { assert.fail('Puffball should not use the Dumpling landing') },
+    }
+    for (let i=0;i<11*fps;i++) {
+      h.update(1/fps,target,audio)
+      states.add(h.state)
+      if (i === 0) target.set(11.74,3.915,-1.38)
+      if (h.state === 'spin') {
+        assert(Math.hypot(p.x-origin.x,p.z-origin.z)<1e-6)
+        const tilt = root.rotation.x
+        spin += Math.atan2(Math.sin(tilt-angle),Math.cos(tilt-angle))
+        angle = tilt
+        const lift = root.position.y*h.actor.scale.y - .5*path.height*(1-Math.cos(tilt))
+        peak = Math.max(peak,lift)
+      }
+      const delta = p.clone().sub(origin).setY(0)
+      assert(Math.abs(delta.dot(dir)-delta.length())<1e-5)
+      assert(lawns.some(l => inset(l,p)>=.30-1e-6))
+      if (h.state === 'stop') assert(delta.length()>4)
+      if (h.state === 'patrol') break
+    }
+    assert.deepEqual([...states],['windup','spin','roll','stop','return','patrol'])
+    assert(Math.abs(spin-angle-8*Math.PI)<1e-5)
+    assert(Math.abs(peak-1.176)<.02)
+    assert.equal(sounds,1)
+    assert(p.distanceTo(origin)<1e-5)
+  }
+})
+
+test('Puffball detects across the approach but stays on connected ground',async () => {
+  const path = paths[1]
+  const h = hopPatrol(await loadRig(path.name),surfaces,path)
+  const p = h.actor.position
+  const target = new Vector3(p.x,3.915,p.z+6.6)
+  h.update(tick,target)
+  assert.equal(h.state,'patrol')
+  target.set(11.57,2.52,.93)
+  assert(target.distanceTo(p)>5)
+  h.update(tick,target)
+  assert.equal(h.state,'windup')
+  for (let i=0;i<3/tick && h.state!=='stop';i++) h.update(tick,target)
+  assert.equal(h.state,'stop')
+  assert(inset(surfaces.find(s=>s.island===57),p)>.29)
+})
+
+test('Puffball zoom is local, finite and shorter for a short run',() => {
+  for (const sampleRate of [44100,48000,96000]) {
+    const hits = []
+    const audio = puffEffects({ sampleRate, createBuffer(_,n) {
+      const samples = new Float32Array(n)
+      return { getChannelData: () => samples }
+    } },(buffer,gain,rate)=>hits.push({ buffer,gain,rate }))
+    audio.zoom(0,.3)
+    audio.zoom(5,.77)
+    audio.zoom(9,.6)
+    assert.equal(hits.length,2)
+    assert(hits[0].gain>hits[1].gain && hits[1].gain>0)
+    assert(hits[0].rate>hits[1].rate)
+    const data = hits[0].buffer.getChannelData(0)
+    assert(data.every(Number.isFinite))
+    assert(data.some(x=>Math.abs(x)>.5))
+    assert(Math.abs(data[0])+Math.abs(data.at(-1))===0)
+  }
+})
+
+test('Puffball delivers one three-quarter-strength slam push and misses a sidestep',async () => {
+  const path = paths[1]
+  const puff = hopPatrol(await loadRig(path.name),surfaces,path)
+  const resolve = npcContacts({ walkers:[], hoppers:[puff] },surfaces)
+  const mark = new Vector3(12.15,3.915,-2.75)
+  let player = createPlayer(surfaces,mark)
+  let frame = 0, count = 0, zooms = 0, hits = 0
+  const audio = { zoom() { zooms++ } }
+  for (let i=0;i<2600 && count<3;i++) {
+    const side = count===1 && frame>=50 && frame<66
+    player.step(side ? { x:.57,z:.82 } : {})
+    puff.update(tick,player.position,audio)
+    const rolling = puff.state === 'roll'
+    resolve(player,tick)
+    if (rolling && puff.state==='recoil') hits++
+    assert(player.grounded)
+    if (puff.state!=='patrol') frame++
+    else if (frame) {
+      const displacement = player.position.distanceTo(mark)
+      if (count===1) assert(displacement<.85)
+      else assert(Math.abs(displacement-2.325*.75)<.06)
+      count++
+      frame = 0
+      player = createPlayer(surfaces,mark)
+    }
+  }
+  assert.equal(count,3)
+  assert.equal(hits,2)
+  assert.equal(zooms,3)
 })

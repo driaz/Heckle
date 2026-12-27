@@ -1,11 +1,11 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { rollAttack } from './dumpling-roll.js'
+import { rollAttack } from './roll-attack.js'
 
 export const paths = [
   { name: 'angry_dumpling', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
-  { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
+  { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
 ]
 
 export const cubePath = {
@@ -65,10 +65,13 @@ export function hopPatrol(model, surfaces, path) {
   const ground = groundedPose(actor,lawn,action,mixer)
   const roll = AnimationClip.findByName(model.animations,'Roll')
   let attack
-  if (roll) {
-    const spin = mixer.clipAction(roll).play()
-    spin.enabled = false
-    attack = rollAttack(actor,lawn,surfaces,ground,spin,action,cycle,path)
+  if (roll && path.banks) {
+    const tumble = mixer.clipAction(roll).play()
+    tumble.enabled = false
+    const jump = AnimationClip.findByName(model.animations,'Spin')
+    const spin = jump && mixer.clipAction(jump).play()
+    if (spin) spin.enabled = false
+    attack = rollAttack(actor,lawn,surfaces,ground,tumble,action,cycle,path,spin)
   }
   let clock = 0
 
@@ -192,7 +195,8 @@ export async function loadHopper(group, surfaces, path, secondPath) {
     const h = model.scene.userData.height
     part.boundingSphere = path.name === 'grumpy_cube'
       ? new Sphere(new Vector3(0,2.06*h,0),2.36*h)
-      : new Sphere(new Vector3(0,.85*h,0),1.24*h)
+      : path.name === 'puffball' ? new Sphere(new Vector3(0,1.7*h,0),1.95*h)
+        : new Sphere(new Vector3(0,.85*h,0),1.24*h)
     if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
       part.material.emissiveMap = part.material.map
       part.material.emissive.setRGB(.26,.23,.26)

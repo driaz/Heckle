@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { npcContacts } from './npc-contacts.js'
 import { createPlayer, tick } from './controller.js'
 import { save } from './review.js'
-import { cubeEffects } from './effects.js'
+import { cubeEffects, puffEffects } from './effects.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
 
 export async function hopReview({ renderer, scene, view, output, patrols, cubeOnly }) {
@@ -169,41 +169,11 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
     pose(0)
     await snap()
     document.title = 'Grumpy Cube · World 63'
-    const play = document.createElement('a')
-    play.className = 'music-prompt'
-    play.style.left = '14px'
-    play.href = location.pathname
-    play.style.pointerEvents = 'auto'
-    play.textContent = 'Play World 63'
-    document.body.append(play)
-    // An opt-in audition without the game soundtrack or any other effects.
-    const sound = document.createElement('button')
-    sound.className = 'music-prompt'
-    sound.style.right = '14px'
-    sound.style.pointerEvents = 'auto'
-    sound.textContent = 'Enable wobble and slam'
-    document.body.append(sound)
-    let context, audio, enabled = false
-    function audition(buffer, volume) {
-      if (!enabled || document.hidden || context.state !== 'running') return
-      const source = context.createBufferSource()
-      source.buffer = buffer
-      const gain = context.createGain()
-      gain.gain.value = volume
-      source.connect(gain).connect(context.destination)
-      source.start()
-    }
-    sound.onclick = () => {
-      context ??= new AudioContext()
-      audio ??= cubeEffects(context,audition)
-      context.resume()
-      enabled = !enabled
-      sound.textContent = enabled ? 'Mute wobble and slam' : 'Enable wobble and slam'
-    }
+    const audio = listen(cubeEffects,'wobble and slam')
     let previous
     renderer.setAnimationLoop(time => {
       previous ??= time
-      update(Math.min(.1,(time-previous)/1000),actor.position,audio)
+      update(Math.min(.1,(time-previous)/1000),actor.position,audio())
       previous = time
       output.draw()
     })
@@ -475,4 +445,107 @@ export async function contactReview({ renderer, view, output, patrols, player, r
   await save(renderer,canvas)
   output.dispose()
   location.replace(location.pathname+location.search.replace(/review=contacts&?/,''))
+}
+
+function listen(effects,label) {
+  const play = document.createElement('a')
+  play.className = 'music-prompt'
+  play.style.left = '14px'
+  play.href = location.pathname+(location.search.includes('dumpling=short') ? '?dumpling=short' : '')
+  play.style.pointerEvents = 'auto'
+  play.textContent = 'Play World 63'
+  document.body.append(play)
+  // An opt-in audition without the game soundtrack or any other effects.
+  const sound = document.createElement('button')
+  sound.className = 'music-prompt'
+  sound.style.right = '14px'
+  sound.style.pointerEvents = 'auto'
+  sound.textContent = 'Enable '+label
+  document.body.append(sound)
+  let context, audio, enabled = false
+  function audition(buffer, volume, rate = 1) {
+    if (!enabled || document.hidden || context.state !== 'running') return
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.playbackRate.value = rate
+    const gain = context.createGain()
+    gain.gain.value = volume
+    source.connect(gain).connect(context.destination)
+    source.start()
+  }
+  sound.onclick = () => {
+    context ??= new AudioContext()
+    audio ??= effects(context,audition)
+    context.resume()
+    enabled = !enabled
+    sound.textContent = enabled ? 'Mute '+label : 'Enable '+label
+  }
+  return () => audio
+}
+
+// Alternate a direct hit with a sidestep after the target is locked.
+export async function puffReview({ renderer, view, output, patrols, surfaces, rusty }) {
+  const puff = patrols.hoppers.find(h => h.path.name === 'puffball')
+  const { camera } = view
+  const w = 412, h = 280
+  const canvas = document.createElement('canvas')
+  canvas.width = 3*w
+  canvas.height = 2*(h+32)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#132b42'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle = '#fff7df'
+  ctx.font = 'bold 16px system-ui'
+  function resize(width,height) {
+    renderer.setSize(width,height,false)
+    output.resize(width,height)
+    camera.aspect = width/height
+    camera.fov = 33
+    camera.updateProjectionMatrix()
+  }
+  const center = new Vector3(12.02,4.62,-2.85)
+  camera.position.copy(center).add(new Vector3(2.42,1.60,5.46))
+  camera.lookAt(center)
+  const resolve = npcContacts({ walkers:[], hoppers:[puff] },surfaces)
+  const mark = new Vector3(12.15,3.915,-2.75)
+  let player = createPlayer(surfaces,mark)
+  let frame = 0, dodge = false
+  function step(audio) {
+    const side = dodge && frame >= 50 && frame < 66
+    player.step(side ? { x:.57,z:.82 } : {})
+    puff.update(tick,player.position,audio)
+    resolve(player,tick)
+    rusty.pose(player,tick)
+    if (puff.state !== 'patrol') frame++
+    else if (frame) {
+      dodge = !dodge
+      frame = 0
+      player = createPlayer(surfaces,mark)
+    }
+  }
+  resize(w,h)
+  const keys = [1,77,126,155,166,215]
+  for (const [i,key] of keys.entries()) {
+    for (let j=0; frame<key && j<240; j++) step()
+    if (frame!==key) throw new Error('Puffball missed the fort approach')
+    output.draw()
+    const x = i%3*w, y = Math.floor(i/3)*(h+32)
+    ctx.drawImage(renderer.domElement,x,y)
+    ctx.fillText(['Spotted','Spin + zoom','Roll','Contact','Push','Clear'][i]+'    '+(key*tick).toFixed(2)+' s',x+12,y+h+22)
+  }
+  await save(renderer,canvas)
+  resize(1440,810)
+  const audio = listen(puffEffects,'zoom sound')
+  document.title = 'Puffball · World 63'
+  let previous, elapsed = 0
+  renderer.setAnimationLoop(time => {
+    previous ??= time
+    elapsed += Math.min(.1,(time-previous)/1000)
+    previous = time
+    while (elapsed >= tick) {
+      step(audio())
+      elapsed -= tick
+    }
+    output.draw()
+  })
 }

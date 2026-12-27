@@ -246,25 +246,28 @@ def animate(rig, joints, character, h):
     return launch, land, keys[-1][0]
 
 
-def roll_clip(rig, pos, store):
-    """One forward revolution about the body. Rest each angle on its
-    lowest point, so the crest, cheeks and feet all clear the grass."""
+def roll_clip(rig, pos, store, airborne=False):
+    """Spin around the body center in flight, or roll on the lowest point."""
     root = rig.pose.bones['Root']
     h = float(pos[:,1].max())/2
-    frames = 72
+    frames = 48 if airborne else 72
     scene = bpy.context.scene
     rig.animation_data.action = None
     y,z = pos[:,1],pos[:,2]
     for frame in range(frames+1):
-        angle = 2*np.pi*frame/frames
+        t = frame/frames
+        # Accelerate into four rotations, carrying speed through touchdown.
+        angle = 8*np.pi*t*t*(2.35-1.35*t) if airborne else 2*np.pi*frame/frames
         c,s = np.cos(angle),np.sin(angle)
         root.rotation_quaternion = Quaternion((1,0,0),angle)
-        root.location = (0, -float((c*y-s*z).min()), -h*s)
+        lift = h*(1-c)+4.8*h*4*t*(1-t) if airborne else -float((c*y-s*z).min())
+        root.location = (0, lift, -h*s)
         for prop in ('rotation_quaternion','location'):
             root.keyframe_insert(prop,frame=frame)
-    rig.animation_data.action.name = 'Roll'
+    name = 'Spin' if airborne else 'Roll'
+    rig.animation_data.action.name = name
     times = store(np.arange(frames+1)[:,None]/60, 'SCALAR', bounds=True)
-    clip = dict(name='Roll', samplers=[], channels=[])
+    clip = dict(name=name, samplers=[], channels=[])
     locations, rotations = [], []
     for frame in range(frames+1):
         scene.frame_set(frame)
@@ -346,9 +349,11 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
             continue
         clip['channels'].append(dict(target=dict(node=i, path=path), sampler=len(clip['samplers'])))
         clip['samplers'].append(dict(input=times, output=store(data,'VEC'+str(len(data[0])))))
-    if name in ('angry_dumpling','angry_dumpling_sa'):
+    if name in ('angry_dumpling','angry_dumpling_sa','puffball'):
         assert names[0] == 'Root'
         doc['animations'].append(roll_clip(rig, attrs['POSITION'], store))
+        if name == 'puffball':
+            doc['animations'].append(roll_clip(rig, attrs['POSITION'], store, airborne=True))
     binary = bytearray()
     for v, part in zip(doc['bufferViews'], parts):
         v.update(byteOffset=len(binary), byteLength=len(part))

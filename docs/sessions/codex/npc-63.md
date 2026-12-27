@@ -1094,3 +1094,35 @@ No command refusals, firewall blocks or sandbox denials in this pass.
 Final checks passed all 55 tests, changed-file lint, whitespace checks,
 controller, obstacles and shortcuts. The route reached the fort, collected
 all 25 coins and walked the four bridges both ways.
+
+## December 27 — Puffball spin, zoom and impact experiment
+
+At the foot of the fort stairs, Puffball locks onto Rusty's position
+within 6.5 units in any direction, with a height check and fences blocking
+sight. He winds up for .24 s, makes four forward turns in .8 s in the air
+and rolls along the original bearing. Reuses the connected lawn and obstacle
+checks, recoil and return hops. Detection can reach beyond connected grass,
+so a distant player can provoke a run that stops short. Clear ground allows
+a 1.744-unit shove, 75% of Cube's setting, with small differences for initial
+body separation. No damage or area effect.
+
+Updated `characters/hoppers.py` and `assets/character/puffball.glb` with
+Roll and Spin. All existing buffer views and Hop match the previous asset.
+Renamed `src/world63/dumpling-roll.js` to `roll-attack.js`. Updated
+`hoppers.js`, `npc-contacts.js`, `tuning.js`, `effects.js`, `play.js` and
+`hop-review.js` there, plus `tests/hoppers.test.js` and `docs/npc-recipe.md`.
+The initial asset refresh exposed a missing bank list while loading.
+Guarded the setup and verified the corrected preview. The review alternates
+a hit and a sidestep. Its opt-in audio shares the live Web Audio zoom.
+The owner heard the original landing cue and requested the same sound at
+the start of the spin. Tests confirm that timing and no second cue on
+landing. No new generated media files. Only the synthesized zoom was added.
+
+Reviewed `shots/b-1798351640445-389b582e.jpg` (dodge) and
+`shots/b-1798351788655-2add412c.jpg` (contact). 59 tests passed, including
+spin, sight, attack direction, hit strength, repeated misses/hits and audio
+timing. Changed-file lint, whitespace, controller, obstacles and shortcuts
+passed. Geometry and batches unchanged at 1,228,158 triangles and 132 calls
+with short arms or 1,228,900 and 132 with long arms. Coat is 55,910 and one
+call. Owner approved `open 'http://localhost:5173/world-63.html?review=puff&dumpling=short'`
+once. No command refusals, firewall blocks or sandbox denials.

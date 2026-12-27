@@ -130,9 +130,15 @@ tick, then resolve player contact before updating the camera.
 For a rolling character, bake a full forward turn on Root. For each angle
 rotate around the body center and shift the lowest vertex onto the floor.
 Both Dumpling builds export this second clip as `Roll`. Keep travel in
-`src/world63/dumpling-roll.js` so aiming, terrain, recoil and the return
+`src/world63/roll-attack.js` so aiming, terrain, recoil and the return
 hops use a single safe segment. Give the path a list of connected grass
 banks. Share the model data between placements and clone the skeleton.
+
+Puffball uses the same ground roll with an additional Blender `Spin` clip.
+In the air rotate about the center and add a parabolic lift. Remove the
+pivot offset when sampling the collider. Start the zoom sound on entry to
+the spin. Use `?review=puff&dumpling=short` on `/world-63.html` to compare
+a direct hit and a sidestep. Enable the sound in the preview to hear it.
 
 For Tiny use `./tools/blender.sh tiny` to rebuild both skins. The planted
 walk pose supplies the joint bases for `Dive`. Ground the posed skin before

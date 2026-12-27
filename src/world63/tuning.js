@@ -59,16 +59,22 @@ export const troublemakers = {
 }
 
 // Unobstructed horizontal displacement in world units. Keep steering live.
-export const knockback = { roll: .95, slide: .33, slam: 2.325, drag: 9 }
+const slamPush = 2.325
+export const knockback = { roll: .95, slide: .33, slam: slamPush, puff: .75*slamPush, drag: 9 }
 
 export const dumplingRoll = {
   range: 3.1, maxTravel: 4.45, near: 1.25, margin: .39, minRun: .58,
   windup: .22, speed: 4.8, pause: .55, cooldown: 1.45,
 }
 
+export const puffRoll = {
+  range: 6.5, maxTravel: 6.5, near: 6.5, margin: .30, minRun: .45,
+  windup: .24, speed: 5.4, pause: .45, cooldown: 1.8,
+}
+
 export const music = { volume: .21525 }
 
 export const effects = {
   jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18,
-  alert: .14, patter: .072, slide: .13, squish: .14, slam: .21, wobble: .036,
+  alert: .14, patter: .072, slide: .13, squish: .14, zoom: .16, slam: .21, wobble: .036,
 }

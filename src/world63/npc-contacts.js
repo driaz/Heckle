@@ -52,7 +52,9 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
       const lean = t ? MathUtils.smoothstep(t,dive.launch,dive.land) *
         (1-MathUtils.smoothstep(t,dive.slide,dive.end)) : 0
       const air = MathUtils.clamp(((t || 0)-dive.launch)/(dive.land-dive.launch),0,1)
-      const base = a.y + (root && !roll ? root.position.y*actor.scale.y : .64*troublemakers.scale*4*air*(1-air))
+      const pivot = state === 'spin' ? path.height*.5*(1-Math.cos(root.rotation.x)) : 0
+      const base = a.y + (root && !roll ? root.position.y*actor.scale.y-pivot :
+        .64*troublemakers.scale*4*air*(1-air))
       const height = path?.height ?? .51-.2*lean
       const top = base+height
       if (p.y>=top || p.y+movement.bodyHeight<=base) continue
@@ -83,7 +85,8 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
       // Transfer momentum once per impact, without taking away steering.
       if (state === 'roll') {
         npc.impact()
-        impulse.set(nx,0,nz).multiplyScalar(knockback.roll)
+        const push = path?.name === 'puffball' ? knockback.puff : knockback.roll
+        impulse.set(nx,0,nz).multiplyScalar(push)
       } else if (state === 'slam') {
         if (!body.nudged) impulse.set(nx,0,nz).multiplyScalar(knockback.slam)
         body.nudged = true
