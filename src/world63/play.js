@@ -7,6 +7,7 @@ import { addRusty } from './rusty.js'
 import { start, mapCamera } from './route.js'
 import { coinCounter } from './coins.js'
 import { coinSparkles } from './sparkles.js'
+import { npcContacts } from './npc-contacts.js'
 import { addPatrols } from './patrol.js'
 import { startAudio } from './music.js'
 
@@ -36,6 +37,16 @@ export async function play(renderer, query) {
   const output = createRenderer(renderer, scene, camera, true, query.get('quality') === 'baseline')
   view.update(player.position, 0, true)
   rusty.pose(player, 0)
+  if (reviewing && query.get('review') === 'contacts') {
+    const { contactReview } = await import('./hop-review.js')
+    await contactReview({ renderer, view, output, patrols, player, rusty, surfaces })
+    return
+  }
+  if (reviewing && query.get('review') === 'roll') {
+    const { rollReview } = await import('./hop-review.js')
+    await rollReview({ renderer, scene, view, output, patrols, player, rusty })
+    return
+  }
   if (reviewing && query.get('review') === 'dumpling') {
     const { dumplingReview } = await import('./hop-review.js')
     await dumplingReview({ renderer, scene, view, output, patrols, surfaces })
@@ -88,6 +99,7 @@ export async function play(renderer, query) {
   const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
   if (import.meta.env.DEV) (await import('./tune-panel.js')).tunePanel(view)
   const sample = controls(canvas, reportPads, audio.gamepadInput)
+  const contacts = npcContacts(patrols,surfaces)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
@@ -109,7 +121,10 @@ export async function play(renderer, query) {
     let reset = false
     while (elapsed >= tick) {
       input.pressed = pending
-      reset = player.step(input, audio.jump, audio.spring) || reset
+      const respawn = player.step(input, audio.jump, audio.spring)
+      reset ||= respawn
+      patrols.update(tick,player.position,audio)
+      contacts(player,tick,respawn)
       if (counter.collect(player.position)) {
         score.textContent = counter.count + ' / ' + counter.total
       }
@@ -118,7 +133,6 @@ export async function play(renderer, query) {
     }
     view.update(player.position, dt, reset)
     rusty.pose(player, dt, audio.step)
-    patrols.update(dt, player.position, audio)
     counter.update(dt)
     sparkles.update(dt)
     output.draw()

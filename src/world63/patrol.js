@@ -18,6 +18,8 @@ export function patrol(group, surfaces, model, path) {
   const clip = T.AnimationClip.findByName(model.animations, 'Walking')
   const walk = mixer.clipAction(clip).play()
   const run = mixer.clipAction(T.AnimationClip.findByName(model.animations, 'Running')).play()
+  const dive = mixer.clipAction(T.AnimationClip.findByName(model.animations, 'Dive')).play()
+  dive.weight = 0
   run.weight = 0
   const a = new T.Vector3(path.a[0], 0, path.a[1])
   const b = new T.Vector3(path.b[0], 0, path.b[1])
@@ -51,7 +53,14 @@ export function patrol(group, surfaces, model, path) {
   const pursuit = chase(actor,lawn,surfaces)
   let clock = offset
   function update(dt, target, audio) {
+    const previous = pursuit.diveTime
     const step = target ? pursuit.update(dt,target,audio?.alert) : null
+    const t = pursuit.diveTime
+    if (previous < tune.dive.land-1e-8 && t >= tune.dive.land-1e-8) {
+      audio?.slide?.(actor.position.distanceTo(target))
+    }
+    dive.time = t
+    dive.weight = T.MathUtils.smoothstep(t,0,5/60) * (1-T.MathUtils.smoothstep(t,tune.dive.end-.15,tune.dive.end))
     if (step === null) {
       run.weight = 0
       walk.weight = 1
@@ -70,17 +79,18 @@ export function patrol(group, surfaces, model, path) {
       for (const frame of [6,16]) {
         const contact = frame/19
         if (Math.floor(after-contact) > Math.floor(before-contact)) {
-          audio.patter(frame === 6, actor.position.distanceTo(target))
+          audio.patter?.(frame === 6, actor.position.distanceTo(target))
         }
       }
     }
     run.weight = T.MathUtils.damp(run.weight, step > 0 ? 1 : 0, 24, dt)
-    walk.weight = 1-run.weight
+    run.weight *= 1-dive.weight
+    walk.weight = 1-run.weight-dive.weight
     // The original run sits .12 model units lower than the grounded walk.
     actor.position.y += .12*tune.scale*run.weight
     mixer.update(0)
   }
-  return { actor, pose, update, offset, cycle, duration, yaw, get state() { return pursuit.state } }
+  return { actor, pose, update, offset, cycle, duration, yaw, get diveTime() { return pursuit.diveTime }, get state() { return pursuit.state } }
 }
 
 // Soft grazing light on the coat. Evaluate the face mask before skinning

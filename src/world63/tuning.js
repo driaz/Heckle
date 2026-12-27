@@ -44,10 +44,12 @@ export const troublemakers = {
   scale: .27, // about .54 world units tall during the walk
   speed: .19,
   turnTime: .4,
-  sightRange: 3.9,
+  sightRange: 5.85,
   chaseSpeed: 1.35,
   edgeMargin: .35,
   alertTime: .28,
+  // Seconds at the matching keys in characters/tiny.py.
+  dive: { reach: .96, travel: .64, launch: 12/60, land: 30/60, slide: 58/60, end: 83/60 },
   // A and B in world X/Z, initial fraction of the leg, speed multiplier.
   patrols: [
     { a: [-18.65, 26.22], b: [-17.64, 26.37], offset: .22, speed: 1 },
@@ -56,9 +58,17 @@ export const troublemakers = {
   ],
 }
 
+// Unobstructed horizontal displacement in world units. Keep steering live.
+export const knockback = { roll: .95, slide: .33, slam: 2.325, drag: 9 }
+
+export const dumplingRoll = {
+  range: 3.1, maxTravel: 4.45, near: 1.25, margin: .39, minRun: .58,
+  windup: .22, speed: 4.8, pause: .55, cooldown: 1.45,
+}
+
 export const music = { volume: .21525 }
 
 export const effects = {
   jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18,
-  alert: .14, patter: .072, squish: .14, slam: .21, wobble: .036,
+  alert: .14, patter: .072, slide: .13, squish: .14, slam: .21, wobble: .036,
 }

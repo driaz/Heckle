@@ -1,0 +1,172 @@
+import { MathUtils, Vector3 } from 'three'
+import { inset } from './collision.js'
+import { dumplingRoll as tune } from './tuning.js'
+
+// Return the interval of this ray inside a convex footprint. Shrink
+// grass by the body radius and expand steps, rails and trunks by it.
+function interval(surface, origin, dir, margin) {
+  let enter = 0, exit = tune.maxTravel
+  for (const edge of surface.edges) {
+    const offset = edge.offset + margin - edge.x*origin.x - edge.z*origin.z
+    const speed = edge.x*dir.x + edge.z*dir.z
+    if (speed > 0) enter = Math.max(enter,offset/speed)
+    else if (speed < 0) exit = Math.min(exit,offset/speed)
+    else if (offset > 0) return null
+    if (exit < enter) return null
+  }
+  return { enter, exit }
+}
+
+function angleDelta(from,to) {
+  return Math.atan2(Math.sin(to-from), Math.cos(to-from))
+}
+
+export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path) {
+  const lawns = surfaces.filter(s => path.banks.includes(s.island))
+  const lower = lawns.find(s => s !== lawn)
+  const obstacles = surfaces.filter(s => s.depth && s.center.y > lawn.center.y+.01 &&
+    s.center.y-s.depth < lawn.center.y+.58)
+  const home = new Vector3(), dir = new Vector3()
+  const { launch, land } = actor.userData
+  let state = 'patrol', elapsed = 0, cooldown = 0
+  let heading, aim, distance, duration, hops, turns, initialPose, impactPhase, recoil
+
+  function acquire(target) {
+    const p = actor.position
+    const height = target.y-lawn.center.y
+    if (height < -.4 || height > 1.35 || !lawns.some(s => inset(s,target)>=-.12)) return false
+    dir.subVectors(target,p).setY(0)
+    const range = dir.length()
+    if (range < .08 || range > tune.range) return false
+    dir.divideScalar(range)
+    const forward = Math.sin(actor.rotation.y)*dir.x + Math.cos(actor.rotation.y)*dir.z
+    if (range > tune.near && forward < .1) return false
+
+    // Only traverse intervals continuously connected to the starting lawn.
+    const spans = lawns.map(s => interval(s,p,dir,tune.margin)).filter(Boolean)
+    distance = 0
+    for (const span of spans.sort((a,b) => a.enter-b.enter)) {
+      if (span.enter > distance+1e-6) break
+      distance = Math.max(distance,span.exit)
+    }
+    for (const obstacle of obstacles) {
+      const sight = interval(obstacle,p,dir,0)
+      if (sight && sight.enter < range) return false
+      const wall = interval(obstacle,p,dir,-tune.margin)
+      if (wall) distance = Math.min(distance,wall.enter)
+    }
+    if (distance < tune.minRun || distance < range-tune.margin-.22) return false
+    home.copy(p)
+    heading = actor.rotation.y
+    aim = heading + angleDelta(heading,Math.atan2(dir.x,dir.z))
+    turns = Math.max(1,Math.round(distance/(Math.PI*path.height)))
+    duration = Math.max(.29,distance/tune.speed)
+    hops = Math.ceil(distance/.73)
+    return true
+  }
+
+  function place(travel, yaw, time) {
+    actor.position.copy(home).addScaledVector(dir,travel)
+    actor.rotation.y = yaw
+    ground(time)
+    // The two grass banks overlap with a small lip at the flag.
+    const upper = MathUtils.smoothstep(inset(lawn,actor.position),-.04,.06)
+    if (lower && upper < 1) actor.position.y += (lower.grassHeight(actor.position)-
+      lawn.grassHeight(actor.position))*(1-upper)
+  }
+
+  // Cut the trip short at contact. Rock back along the already clear path
+  // and finish at the nearest upright pose instead of snapping the spin.
+  function impact() {
+    if (state !== 'roll') return
+    const travelled = Math.hypot(actor.position.x-home.x,actor.position.z-home.z)
+    recoil = Math.min(.15,travelled)
+    distance = travelled-recoil
+    hops = Math.ceil(distance/.73)
+    impactPhase = roll.time/roll.getClip().duration
+    state = 'recoil'
+    elapsed = 0
+  }
+
+  function stop() {
+    state = 'stop'
+    elapsed = 0
+    roll.enabled = false
+    hop.enabled = true
+  }
+
+  function update(dt,target,localTime,audio) {
+    cooldown = Math.max(0,cooldown-dt)
+    if (state === 'patrol') {
+      if (cooldown || !target || (localTime>launch && localTime<land) || !acquire(target)) return false
+      initialPose = localTime
+      state = 'windup'
+      elapsed = 0
+    }
+    const before = elapsed
+    elapsed += dt
+    if (state === 'windup') {
+      const t = Math.min(1,elapsed/tune.windup)
+      const frame = initialPose >= land ? initialPose+(cycle-initialPose)*t :
+        initialPose*(1-t)+(.14-.5*initialPose)*Math.sin(Math.PI*t)
+      place(0,heading+(aim-heading)*MathUtils.smoothstep(t,0,1),frame)
+      if (t === 1) {
+        state = 'roll'
+        elapsed = 0
+        hop.enabled = false
+        roll.enabled = true
+      }
+    } else if (state === 'roll') {
+      const t = Math.min(1,elapsed/duration)
+      const progress = t-Math.sin(2*Math.PI*t)*.075
+      roll.time = (turns*progress%1)*roll.getClip().duration
+      place(distance*progress,aim,0)
+      if (t === 1) stop()
+    } else if (state === 'recoil') {
+      const t = Math.min(1,elapsed/.19)
+      const phase = MathUtils.lerp(impactPhase,Math.round(impactPhase),MathUtils.smoothstep(t,0,1))
+      roll.time = phase%1*roll.getClip().duration
+      place(distance+recoil*(1-t)**2,aim,0)
+      if (t === 1) stop()
+    } else if (state === 'stop') {
+      const t = Math.min(1,elapsed/tune.pause)
+      const face = hops ? aim+Math.PI : heading
+      place(distance,aim+angleDelta(aim,face)*MathUtils.smoothstep(t,.45,1),0)
+      if (t === 1) {
+        state = 'return'
+        elapsed = 0
+      }
+    } else {
+      // Hop home on the same safe segment, only moving while airborne.
+      if (elapsed >= hops*cycle) {
+        state = 'patrol'
+        cooldown = tune.cooldown
+        return false
+      }
+      const step = Math.floor(elapsed/cycle)
+      const local = elapsed%cycle
+      // Do not carry a stationary player home after they jump over the roll.
+      // Wait on planted feet until the next hop has a clear landing.
+      if (target && local >= launch && before <= step*cycle+launch &&
+          Math.abs(target.y-actor.position.y)<.6) {
+        const end = distance*(1-(step+1)/hops)
+        const dx = target.x-home.x, dz = target.z-home.z
+        const along = MathUtils.clamp(dx*dir.x+dz*dir.z,end,end+distance/hops)
+        if (Math.hypot(dx-along*dir.x,dz-along*dir.z)<.52) {
+          elapsed = before
+          return true
+        }
+      }
+      const air = MathUtils.clamp((local-launch)/(land-launch),0,1)
+      const fraction = Math.min(1,(step+air)/hops)
+      const turn = MathUtils.smoothstep(step+air,hops-1,hops)
+      place(distance*(1-fraction),aim+Math.PI+turn*angleDelta(aim+Math.PI,heading),local)
+      const contact = step*cycle+land
+      if (target && step < hops && before < contact && elapsed >= contact) {
+        audio?.squish?.(false,actor.position.distanceTo(target))
+      }
+    }
+    return true
+  }
+  return { update, impact, get state() { return state } }
+}

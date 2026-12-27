@@ -246,6 +246,37 @@ def animate(rig, joints, character, h):
     return launch, land, keys[-1][0]
 
 
+def roll_clip(rig, pos, store):
+    """One forward revolution about the body. Rest each angle on its
+    lowest point, so the crest, cheeks and feet all clear the grass."""
+    root = rig.pose.bones['Root']
+    h = float(pos[:,1].max())/2
+    frames = 72
+    scene = bpy.context.scene
+    rig.animation_data.action = None
+    y,z = pos[:,1],pos[:,2]
+    for frame in range(frames+1):
+        angle = 2*np.pi*frame/frames
+        c,s = np.cos(angle),np.sin(angle)
+        root.rotation_quaternion = Quaternion((1,0,0),angle)
+        root.location = (0, -float((c*y-s*z).min()), -h*s)
+        for prop in ('rotation_quaternion','location'):
+            root.keyframe_insert(prop,frame=frame)
+    rig.animation_data.action.name = 'Roll'
+    times = store(np.arange(frames+1)[:,None]/60, 'SCALAR', bounds=True)
+    clip = dict(name='Roll', samplers=[], channels=[])
+    locations, rotations = [], []
+    for frame in range(frames+1):
+        scene.frame_set(frame)
+        q = root.rotation_quaternion
+        locations.append(list(root.location))
+        rotations.append([q.x,q.y,q.z,q.w])
+    for path, values in [('translation',locations), ('rotation',rotations)]:
+        clip['channels'].append(dict(target=dict(node=1,path=path),sampler=len(clip['samplers'])))
+        clip['samplers'].append(dict(input=times,output=store(values,'VEC'+str(len(values[0])))))
+    return clip
+
+
 def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
     """Write Blender's sampled pose on the original UVs and compressed images."""
     def store(data, kind, component=5126, index=None, bounds=False):
@@ -315,6 +346,9 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
             continue
         clip['channels'].append(dict(target=dict(node=i, path=path), sampler=len(clip['samplers'])))
         clip['samplers'].append(dict(input=times, output=store(data,'VEC'+str(len(data[0])))))
+    if name in ('angry_dumpling','angry_dumpling_sa'):
+        assert names[0] == 'Root'
+        doc['animations'].append(roll_clip(rig, attrs['POSITION'], store))
     binary = bytearray()
     for v, part in zip(doc['bufferViews'], parts):
         v.update(byteOffset=len(binary), byteLength=len(part))

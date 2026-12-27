@@ -4,8 +4,11 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { cubeEffects, cubeSlam } from '../src/world63/effects.js'
+import { createPlayer, tick } from '../src/world63/controller.js'
+import { npcContacts } from '../src/world63/npc-contacts.js'
+import { start } from '../src/world63/route.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, dumplingPath, cubePath, cubePatrol } from '../src/world63/hoppers.js'
+import { paths, hopPatrol, dumplingPath, startDumplingPath, cubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
 const variants = [...paths, dumplingPath('short')]
@@ -112,7 +115,8 @@ test('only Dumpling squishes once per landing, including the softer pivots',asyn
   for (const path of variants) {
     for (const fps of [15,30,60,120]) {
       const { update, pose, actor, leg, cycle } = hopPatrol(await loadRig(path.name),surfaces,path)
-      const target = new Vector3(-9,2,14)
+      // Listen outside the sight trigger for uninterrupted patrol timing.
+      const target = new Vector3(-12,2,14)
       const hits = []
       const audio = { squish(turn, distance) {
         assert.equal(distance,actor.position.distanceTo(target))
@@ -288,6 +292,129 @@ test('Wobbles are softer and more local than the slam',() => {
       assert(data.every(x => Number.isFinite(x) && Math.abs(x)<=1))
       assert(data.some(x => Math.abs(x)>.9))
       assert(data[0]===0 && data.at(-1)===0)
+    }
+  }
+})
+
+test('both Dumplings commit, roll toward Rusty, stop on grass and hop home',async () => {
+  for (const variant of ['long','short']) {
+    for (const path of [startDumplingPath(variant),dumplingPath(variant)]) {
+      const lawns = surfaces.filter(s => path.banks.includes(s.island))
+      for (const fps of [30,60,120]) {
+        const h = hopPatrol(await loadRig(path.name),surfaces,path)
+        const p = h.actor.position, root = h.actor.getObjectByName('Root')
+        const target = path.island ? new Vector3(-9.42,2,13.41) : new Vector3(-17.25,.043,30.74)
+        const states = new Set()
+        let from, dir, begin, spin = 0, angle = 0, stop, contacts = 0
+        const audio = { squish() {
+          if (h.state === 'return') contacts++
+          else assert.equal(h.state,'patrol')
+        } }
+        for (let frame=0;frame<10*fps;frame++) {
+          h.update(1/fps,target,audio)
+          if (!from && h.state === 'patrol') continue
+          states.add(h.state)
+          if (!from) {
+            from = p.clone()
+            dir = target.clone().sub(p).setY(0).normalize()
+            target.add(new Vector3(dir.z,0,-dir.x))
+          }
+          assert(lawns.some(s => inset(s,p) >= .39-1e-6))
+          const delta = p.clone().sub(from).setY(0)
+          assert(Math.abs(delta.dot(dir)-delta.length()) < 1e-6)
+          if (h.state === 'windup') assert(delta.length() < 1e-6)
+          if (h.state === 'roll') {
+            begin ??= frame
+            const next = root.rotation.x
+            spin += Math.atan2(Math.sin(next-angle),Math.cos(next-angle))
+            angle = next
+          }
+          if (h.state === 'stop') {
+            if (!stop) {
+              assert((frame-begin)/fps <= (path.island ? .34 : .97))
+              assert(delta.length() >= (path.island ? 1.1 : 4.4))
+              assert(Math.abs(spin-angle-(path.island ? 2 : 4)*Math.PI) < 1e-5)
+              stop = p.clone()
+            }
+            assert(Math.hypot(p.x-stop.x,p.z-stop.z) < 1e-6)
+            assert(Math.abs(root.rotation.x)<1e-5)
+          }
+          if (h.state === 'patrol') {
+            assert(delta.length()<1e-6)
+            break
+          }
+        }
+        assert.equal(contacts,path.island ? 2 : 7)
+        assert.deepEqual([...states],['windup','roll','stop','return','patrol'])
+      }
+    }
+  }
+})
+
+test('Dumpling ignores Rusty behind the spring or high above the lawn',async () => {
+  const path = startDumplingPath('short')
+  const h = hopPatrol(await loadRig(path.name),surfaces,path)
+  for (const target of [new Vector3(-16.11,.04,25.5), new Vector3(-16,2,28.6)]) {
+    for (let i=0;i<500;i++) {
+      h.update(1/60,target)
+      assert.equal(h.state,'patrol')
+    }
+  }
+})
+
+test('a roll recoils on contact once, while a jump or dodge lets it pass',async () => {
+  for (const variant of ['long','short']) {
+    for (const mode of ['hit','jump','dodge']) {
+      const path = startDumplingPath(variant)
+      const h = hopPatrol(await loadRig(path.name),surfaces,path)
+      const resolve = npcContacts({ walkers:[], hoppers:[h] },surfaces)
+      const player = createPlayer(surfaces,start)
+      const origin = player.position.clone()
+      let hits = 0
+      for (let i=0;i<9/tick;i++) {
+        player.step({ pressed:mode==='jump' && i===120, held:true,
+          x:(mode==='dodge' && i>=100 && i<118) || (mode==='jump' && i>=430 && i<448) ? 1 : 0 })
+        h.update(tick,player.position)
+        const rolling = h.state === 'roll'
+        resolve(player,tick)
+        if (rolling && h.state === 'recoil') hits++
+        if (mode==='hit') assert(player.position.distanceTo(h.actor.position) >= .515-1e-6)
+        if (i>240 && h.state==='patrol') break
+      }
+      assert.equal(hits,mode==='hit' ? 1 : 0)
+      assert.equal(h.state,'patrol')
+      if (mode==='hit') assert(Math.abs(player.position.distanceTo(origin)-.95)<.04)
+      else assert.equal(player.position.z,origin.z)
+    }
+  }
+})
+
+test('Cube only gives the strongest push under the descending footprint, once per slam',async () => {
+  const cube = cubePatrol(await loadRig(cubePath.name),surfaces)
+  const { drop, land } = cube.actor.userData
+  for (const offset of [0,.18,.67]) {
+    cube.pose(drop)
+    const player = createPlayer(surfaces,cube.actor.position.clone().add(new Vector3(offset,0,0)))
+    const origin = player.position.clone()
+    const resolve = npcContacts({ walkers:[], hoppers:[cube] },surfaces)
+    let first
+    for (let frame=0; frame<120; frame++) {
+      const time = drop+frame*tick
+      cube.pose(time)
+      player.step({})
+      resolve(player,tick)
+      assert(player.grounded)
+      if (player.position.distanceTo(origin)>.001) first ??= time
+    }
+    const travel = player.position.distanceTo(origin)
+    if (offset === .67) {
+      assert.equal(first,undefined)
+      assert.equal(travel,0)
+    } else {
+      assert(first>drop+.14 && first<land)
+      // The centered hit has a clear diagonal. The offset hit meets the rim.
+      if (!offset) assert(Math.abs(travel-2.325)<.01)
+      else assert(travel>1.25 && travel<1.65)
     }
   }
 })

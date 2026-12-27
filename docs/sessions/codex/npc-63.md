@@ -1037,3 +1037,60 @@ samples and silent ends. Changed-file lint and whitespace checks passed.
 Verified sound data and timing in code. Speaker output was not measured.
 The scene remains at 1,209,829 triangles and 131 calls with the default
 Dumpling. No manual approvals, refusals, sandbox or firewall denials.
+
+## December 27 — Dumpling rolls, Tiny dives and physical contact
+
+Added a second Dumpling near the first spring and kept the flag terrace
+one. Both arm variants spot Rusty, aim once and roll at 4.8 units/s
+nominal speed (up from 3.2). They stop before an outside rim or obstacle,
+rock back on contact, then hop home. A blocked return hop waits for
+Rusty to clear the path. The two placements share geometry and textures.
+At spawn an uninterrupted charge makes two turns in about .93 s.
+
+All three Tinys have 5.85 units of sight range (up from 3.9). They brake
+before the dive, jump .36 units forward, then skid .28 on a full attack.
+Short approaches scale down. The slide lasts 28/60 s, twice the first
+version. Added a matching code-synthesized grass brush in Web Audio.
+The untracked, louder audition is `assets/audio/sfx/preview-tiny-slide.wav`.
+No other new sound, generated images or external services in this pass.
+
+The 120 Hz loop resolves NPC bodies against Rusty. No damage, score or
+new combat rules. Tiny nudges about .33 world units and Dumpling pushes
+about .96 on clear ground. Cube hits once under its descending footprint.
+Increased its nominal shove from 1.55 to 2.325 after playtesting. A centered
+slam sends Rusty diagonally into open grass. Offset impacts push outward.
+Ledges, steps and walls can shorten a grounded push. These are approximate
+shapes and scripted motion. No NPC-to-NPC physics, tail collisions or
+standing on NPCs. Puffball has body contact only. A jump test caught
+Dumpling carrying Rusty back after a successful dodge. Waiting before a
+blocked return hop fixed it.
+
+Changed `characters/{hoppers,tiny}.py`, both `angry_dumpling` and both
+`tiny_troublemaker` GLBs under `assets/character/`, and the World 63
+`chase`, `patrol`, `hoppers`, `dumpling-roll`, `npc-contacts`, `effects`,
+`play`, `hop-review` and `tuning` modules. Updated the NPC recipe and the
+hopper, Troublemaker and NPC contact tests. Repeated Blender builds gave
+identical hashes. The earlier animation clips and every existing binary
+buffer view in all four models matched the previous commit.
+
+The default full scene moves from 1,209,829 triangles and 131 calls to
+1,228,900 and 132 by adding 19,071 triangles and one draw. Measured the
+short-arm pair at 1,228,158 triangles and 132 calls. Puffball's coat is
+unchanged at 55,910 triangles and one draw. In-game captures in `shots/`
+include `b-1798350767436-f3225ce1.jpg` (roll), `b-1798350767454-1150706f.jpg`
+(dive), `b-1798351355297-85c8aef4.jpg` (two bumps) and
+`b-1798351355465-4ba237bd.jpg` (stronger slam). Verified contact timing,
+misses, safe stops, recovery, finite slide audio and relative pushback.
+Audio tested with fakes and a local audition, without measuring speakers.
+
+The owner approved these commands for game captures and the return to play
+three and four times respectively.
+
+- `open 'http://localhost:5173/world-63.html?review=roll&dumpling=short'`
+- `open 'http://localhost:5173/world-63.html?review=contacts&dumpling=short'`
+
+No command refusals, firewall blocks or sandbox denials in this pass.
+
+Final checks passed all 55 tests, changed-file lint, whitespace checks,
+controller, obstacles and shortcuts. The route reached the fort, collected
+all 25 coins and walked the four bridges both ways.

@@ -1,8 +1,10 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { rollAttack } from './dumpling-roll.js'
 
 export const paths = [
-  { name: 'angry_dumpling', height: .57, island: 9, a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
+  { name: 'angry_dumpling', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
   { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
 ]
 
@@ -12,6 +14,10 @@ export const cubePath = {
 
 export function dumplingPath(variant) {
   return variant === 'short' ? { ...paths[0], name: 'angry_dumpling_sa' } : paths[0]
+}
+
+export function startDumplingPath(variant) {
+  return { ...dumplingPath(variant), island: 0, banks: [0], a: [-15.8,27.72], b: [-16.55,28.21] }
 }
 
 // Re-sample after posing so the moving foot follows the terrain too.
@@ -57,6 +63,13 @@ export function hopPatrol(model, surfaces, path) {
   const leg = (path.hops+1)*cycle + path.pause
   const root = actor.getObjectByName('Root')
   const ground = groundedPose(actor,lawn,action,mixer)
+  const roll = AnimationClip.findByName(model.animations,'Roll')
+  let attack
+  if (roll) {
+    const spin = mixer.clipAction(roll).play()
+    spin.enabled = false
+    attack = rollAttack(actor,lawn,surfaces,ground,spin,action,cycle,path)
+  }
   let clock = 0
 
   function pose(time) {
@@ -76,6 +89,15 @@ export function hopPatrol(model, surfaces, path) {
 
   pose(0)
   function update(dt, target, audio) {
+    const phase = clock%leg
+    const local = phase >= (path.hops+1)*cycle ? 0 : phase%cycle
+    if (attack?.update(dt,target,local,audio)) {
+      // Resume from the neutral pose at this exact landing point.
+      if (attack.state === 'windup' && local > 0) {
+        clock = (clock-local+(local>=land ? cycle : 0))%(2*leg)
+      }
+      return
+    }
     const before = clock%leg
     clock = (clock+dt)%(2*leg)
     pose(clock)
@@ -88,7 +110,7 @@ export function hopPatrol(model, surfaces, path) {
       audio?.[path.landing]?.(step === path.hops, actor.position.distanceTo(target))
     }
   }
-  return { actor, pose, update, cycle, leg, yaw, path }
+  return { actor, pose, update, cycle, leg, yaw, path, impact: attack?.impact, get state() { return attack?.state ?? 'patrol' } }
 }
 
 // Drive travel from the supporting foot in the Blender clip. The first
@@ -148,10 +170,16 @@ export function cubePatrol(model, surfaces, path = cubePath) {
     }
     if (start < land && after >= land) audio.slam?.(actor.position.distanceTo(target))
   }
-  return { actor, pose, update, cycle, leg, yaw, path }
+  return {
+    actor, pose, update, cycle, leg, yaw, path,
+    get state() {
+      const local = clock%leg
+      return local >= drop && local <= land ? 'slam' : 'waddle'
+    },
+  }
 }
 
-export async function loadHopper(group, surfaces, path) {
+export async function loadHopper(group, surfaces, path, secondPath) {
   const urls = import.meta.glob('../../assets/character/{angry_dumpling,angry_dumpling_sa,puffball,grumpy_cube}.glb', {
     eager: true, query: '?url', import: 'default',
   })
@@ -190,9 +218,20 @@ export async function loadHopper(group, surfaces, path) {
     }
   })
   group.add(model.scene)
+  if (secondPath) {
+    // Share geometry and textures, but give each copy its own skin and mixer.
+    const second = { scene: clone(model.scene), animations: model.animations }
+    group.add(second.scene)
+    return [hopPatrol(model,surfaces,path),hopPatrol(second,surfaces,secondPath)]
+  }
   return path.name === 'grumpy_cube' ? cubePatrol(model,surfaces,path) : hopPatrol(model,surfaces,path)
 }
 
-export function addHoppers(group, surfaces, variant) {
-  return Promise.all([dumplingPath(variant), ...paths.slice(1), cubePath].map(path => loadHopper(group,surfaces,path)))
+export async function addHoppers(group, surfaces, variant) {
+  const [[terrace, starter], puff, cube] = await Promise.all([
+    loadHopper(group,surfaces,dumplingPath(variant),startDumplingPath(variant)),
+    loadHopper(group,surfaces,paths[1]),
+    loadHopper(group,surfaces,cubePath),
+  ])
+  return [terrace,puff,cube,starter]
 }

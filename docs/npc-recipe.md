@@ -121,8 +121,31 @@ landings and other patrols. Endpoints alone can miss a stair corner.
 airborne fraction of the current hop. A fourth hop turns 180° in place
 at 42% of the lift. Sample the turf under both ankles, position the body at
 the mean, and undo each foot correction before the next mixer update.
-Use an enclosing sphere large enough for the apex. The existing patrol
-group drives the clock without sending these actors targets or audio.
+Use an enclosing sphere large enough for the apex. In play, advance the
+patrol group with the player position and audio on the 120 Hz controller
+tick, then resolve player contact before updating the camera.
+
+### Attacks and physical contact
+
+For a rolling character, bake a full forward turn on Root. For each angle
+rotate around the body center and shift the lowest vertex onto the floor.
+Both Dumpling builds export this second clip as `Roll`. Keep travel in
+`src/world63/dumpling-roll.js` so aiming, terrain, recoil and the return
+hops use a single safe segment. Give the path a list of connected grass
+banks. Share the model data between placements and clone the skeleton.
+
+For Tiny use `./tools/blender.sh tiny` to rebuild both skins. The planted
+walk pose supplies the joint bases for `Dive`. Ground the posed skin before
+adding the arc. At 60 Hz the launch, landing, end of skid and recovery are
+frames 12, 30, 58 and 83. Keep the timing in `troublemakers.dive` in sync.
+The skid sound uses the same landing and braking interval.
+
+Use separate simple shapes in `src/world63/npc-contacts.js`. The cube has a
+rotated square footprint. Lift the collider with the animation so the player
+can run underneath. Apply the shove once per impact, with usable steering
+and a floor check before each displacement. The development reviews
+`?review=roll&dumpling=short` and `?review=contacts&dumpling=short` on
+`/world-63.html` capture misses and hits respectively.
 
 ## 5. Verify in the game
 

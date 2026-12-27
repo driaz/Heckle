@@ -79,6 +79,77 @@ def ground_walk(clip):
         a.update(min=values.min(axis=0).tolist(), max=values.max(axis=0).tolist())
 
 
+def dive_clip():
+    """Pose the existing skin in Blender's mathutils, in glTF's Y-up space."""
+    walk = next(c for c in doc['animations'] if c['name'] == 'Walking')
+    rest = {}
+    for ch in walk['channels']:
+        key = ch['target']
+        rest[key['node'], key['path']] = array(walk['samplers'][ch['sampler']]['output'])[2].copy()
+
+    # Take the planted pose as the reference for world-axis rotations.
+    bones = doc['skins'][0]['joints']
+    parent = {child: i for i in bones for child in doc['nodes'][i].get('children', [])}
+    bases = {None: Quaternion()}
+    for i in bones:
+        x, y, z, w = rest.get((i, 'rotation'), doc['nodes'][i].get('rotation', (0, 0, 0, 1)))
+        bases[i] = bases[parent.get(i)] @ Quaternion((w, x, y, z))
+
+    # 60 Hz. Load, push off, pitch forward, skid, then get up again.
+    # Frame, body pitch, head counter-pitch, arm spread, thigh, knee.
+    keys = [(0, 0, 0, 0, 0, 0), (5, 0, 0, 0, 0, 0),
+            (10, 17, -10, 22, -56, 72), (12, 20, -9, 36, -30, 22),
+            (21, 66, -19, 109, 8, 32), (30, 92, -31, 98, 3, 42),
+            (34, 94, -36, 91, 0, 25), (58, 88, -36, 80, 0, 8),
+            (63, 87, -35, 76, 0, 6), (74, 25, -19, 40, -61, 73),
+            (79, -4, 2, 9, 4, 0), (83, 0, 0, 0, 0, 0)]
+    frames = np.arange(keys[-1][0]+1)
+    tracks = {k: np.tile(v, (len(frames), 1)) for k, v in rest.items()}
+    for frame in frames:
+        a, b = next((a, b) for a, b in zip(keys, keys[1:]) if a[0] <= frame <= b[0])
+        t = (frame-a[0])/(b[0]-a[0])
+        pitch, head, arms, thigh, knee = np.radians(np.array(a[1:]) +
+            (np.array(b[1:])-a[1:])*t*t*(3-2*t))
+        for i in bones:
+            name = doc['nodes'][i]['name'].split(':')[-1]
+            angle = {'Hips': pitch, 'Neck': head, 'LeftUpLeg': thigh, 'RightUpLeg': thigh,
+                     'LeftLeg': knee, 'RightLeg': knee}.get(name)
+            if name in ('LeftArm', 'RightArm'):
+                delta = Quaternion((0, 0, 1), arms if name == 'LeftArm' else -arms)
+            elif angle is not None:
+                delta = Quaternion((1, 0, 0), angle)
+            else:
+                continue
+            q = bases[parent.get(i)].inverted() @ delta @ bases[i]
+            tracks[i, 'rotation'][frame] = (q.x, q.y, q.z, q.w)
+
+    def store(values, kind):
+        values = values.astype('<f4')
+        index = len(doc['accessors'])
+        doc['accessors'].append(dict(bufferView=len(views), count=len(values), type=kind,
+                                     componentType=5126, min=values.min(axis=0).tolist(),
+                                     max=values.max(axis=0).tolist()))
+        views.append(dict(buffer=0))
+        parts.append(bytearray(values.tobytes()))
+        return index
+
+    clip = dict(name='Dive', channels=[], samplers=[])
+    times = store(frames[:, None]/60, 'SCALAR')
+    for (i, path), values in tracks.items():
+        out = store(values, 'VEC'+str(values.shape[1]))
+        clip['channels'].append(dict(sampler=len(clip['samplers']), target=dict(node=i, path=path)))
+        clip['samplers'].append(dict(input=times, output=out))
+        if i == bones[0] and path == 'translation':
+            hips = out
+    # Ground each pose on the actual skin before lifting it through the arc.
+    ground_walk(clip)
+    t = np.clip((frames-12)/18, 0, 1)
+    positions = array(hips)
+    positions[:, 1] += .64*4*t*(1-t)
+    doc['accessors'][hips].update(max=positions.max(axis=0).tolist())
+    doc['animations'].append(clip)
+
+
 def resize_images(folder):
     for image in doc['images']:
         view = image['bufferView']
@@ -116,11 +187,10 @@ OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 for animation in doc['animations']:
     if animation['name'] in ('Walking', 'walking_2'):
         ground_walk(animation)
+dive_clip()
 with TemporaryDirectory(dir=OUTPUT.parent) as temp:
     resize_images(Path(temp))
-    # The original is the tracked baseline. Build it only if absent.
-    if not OUTPUT.exists():
-        save(OUTPUT)
+    save(OUTPUT)
     fur = runpy.run_path(str(ROOT/'characters/tiny_fur.py'))
     fur['coat'](doc, parts, array, Path(temp))
     save(OUTPUT.with_name('tiny_troublemaker_fur.glb'))

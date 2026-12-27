@@ -1,6 +1,8 @@
 // Development only. Capture the actual Three.js skin, grass and play renderer.
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3 } from 'three'
+import { npcContacts } from './npc-contacts.js'
+import { createPlayer, tick } from './controller.js'
 import { save } from './review.js'
 import { cubeEffects } from './effects.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
@@ -306,4 +308,171 @@ export async function dumplingReview({ renderer, scene, view, output, patrols, s
   await compare(335,310,23,2.4,.18,[0,10,14,22,33,48],-Math.PI/2)
   output.dispose()
   location.replace(location.pathname+'?dumpling=short')
+}
+
+// Exercise the live sight trigger from spawn, then dodge once he commits.
+export async function rollReview({ renderer, scene, view, output, patrols, player, rusty }) {
+  const { camera } = view
+  const starter = patrols.hoppers.find(h => h.path.island === 0)
+  const culled = []
+  scene.traverse(obj => {
+    if (obj.frustumCulled) culled.push(obj)
+    obj.frustumCulled = false
+  })
+  const resize = (w,h,fov) => {
+    renderer.setSize(w,h,false)
+    output.resize(w,h)
+    camera.aspect = w/h
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
+  resize(960,540,52)
+  output.draw()
+  output.draw()
+  await save(renderer,renderer.domElement)
+  for (const obj of culled) obj.frustumCulled = true
+
+  const w = 390, h = 255
+  const sheet = document.createElement('canvas')
+  sheet.width = 3*w
+  sheet.height = 2*(h+32)
+  const ctx = sheet.getContext('2d')
+  ctx.fillStyle = '#132b42'
+  ctx.fillRect(0,0,sheet.width,sheet.height)
+  ctx.fillStyle = '#fff7df'
+  ctx.font = 'bold 16px system-ui'
+  resize(w,h,26)
+  let begin, count = 0
+  for (let i=0; i<240; i++) {
+    starter.update(1/60,player.position)
+    if (starter.state === 'roll' && begin === undefined) {
+      begin = i
+      player.position.x += .95
+      rusty.pose(player,0)
+    }
+    if (begin === undefined) continue
+    const frame = i-begin
+    const stopped = starter.state === 'stop'
+    if (!stopped && ![0,10,17,28,37].includes(frame)) continue
+    const focus = starter.actor.position.clone()
+    focus.y += .29
+    camera.position.copy(focus).add(new Vector3(-2.1,.65,1.65))
+    camera.lookAt(focus)
+    output.draw()
+    const x = count%3*w, y = Math.floor(count/3)*(h+32)
+    ctx.drawImage(renderer.domElement,x,y)
+    ctx.fillText((stopped ? 'Stopped' : frame ? 'Rolling' : 'Locked on')+'    '+(frame/60).toFixed(2)+' s',x+12,y+h+22)
+    count++
+    if (stopped) break
+  }
+  await save(renderer,sheet)
+
+  // Frame Tiny on the path beside the first spring, using the same live chase.
+  const walker = patrols.walkers[0]
+  player.position.copy(walker.actor.position)
+  player.position.z += 1.23
+  player.velocity.set(0,0,1)
+  rusty.pose(player,.25)
+  player.velocity.set(0,0,0)
+  rusty.pose(player,.3)
+  const focus = player.position.clone().add(new Vector3(0,.30,-.40))
+  camera.position.copy(focus).add(new Vector3(2.5,.62,.63))
+  camera.lookAt(focus)
+  const labels = new Map([[0,'Caught up'],[10,'Crouch'],[21,'Dive'],[30,'Contact'],[58,'Skid'],[82,'Up again']])
+  begin = undefined
+  count = 0
+  for (let i=0; i<180; i++) {
+    walker.update(1/60,player.position)
+    if (walker.state === 'dive' && begin === undefined) begin = i
+    const frame = i-begin
+    if (frame > 0 && frame <= 18) {
+      player.position.x -= .72/18
+      player.velocity.set(-2.4,0,0)
+      rusty.pose(player,1/60)
+    } else if (frame > 18) {
+      player.velocity.set(0,0,0)
+      rusty.pose(player,1/60)
+    }
+    if (!labels.has(frame)) continue
+    output.draw()
+    const x = count%3*w, y = Math.floor(count/3)*(h+32)
+    ctx.fillStyle = '#132b42'
+    ctx.fillRect(x,y,w,h+32)
+    ctx.drawImage(renderer.domElement,x,y)
+    ctx.fillStyle = '#fff7df'
+    ctx.fillText(labels.get(frame)+'    '+(frame/60).toFixed(2)+' s',x+12,y+h+22)
+    count++
+    if (count === labels.size) break
+  }
+  if (count !== labels.size) throw new Error('Missed the dive at the first spring')
+  await save(renderer,sheet)
+  output.dispose()
+  location.replace(location.pathname+(starter.path.name === 'angry_dumpling_sa' ? '?dumpling=short' : ''))
+}
+
+// Fixed camera and a stationary player. The two NPCs reach spawn in order.
+export async function contactReview({ renderer, view, output, patrols, player, rusty, surfaces }) {
+  const resolve = npcContacts(patrols,surfaces)
+  const { camera } = view
+  const w = 412, h = 312
+  renderer.setSize(w,h,false)
+  output.resize(w,h)
+  camera.aspect = w/h
+  camera.fov = 33
+  camera.updateProjectionMatrix()
+  const focus = player.position.clone().add(new Vector3(0,.49,.21))
+  camera.position.copy(focus).add(new Vector3(-3.38,.9,-.12))
+  camera.lookAt(focus)
+  const canvas = document.createElement('canvas')
+  canvas.width = w*3
+  canvas.height = (h+32)*2
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#132b42'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle = '#fff7df'
+  ctx.font = 'bold 16px system-ui'
+  const times = [1.14,1.24,1.62,4.06,4.24,4.72]
+  let i = 0
+  for (let frame=1; i<times.length; frame++) {
+    player.step({})
+    patrols.update(tick,player.position)
+    resolve(player,tick)
+    if (frame*tick<times[i]) continue
+    rusty.pose(player,0)
+    output.draw()
+    const x = i%3*w, y = Math.floor(i/3)*(h+32)
+    ctx.drawImage(renderer.domElement,x,y)
+    ctx.fillText(['Roll','Contact','Recoil','Dive','Slide','Nudge'][i]+'    '+times[i]+' s',x+12,y+h+22)
+    i++
+  }
+  await save(renderer,canvas)
+
+  const cube = patrols.hoppers.find(h => h.path.name === 'grumpy_cube')
+  const { drop } = cube.actor.userData
+  cube.pose(drop)
+  const under = createPlayer(surfaces,cube.actor.position)
+  const slam = npcContacts({ walkers:[], hoppers:[cube] },surfaces)
+  focus.copy(under.position).add(new Vector3(-.87,1.23,-.87))
+  camera.position.copy(focus).add(new Vector3(-4.1,1.22,4.1))
+  camera.lookAt(focus)
+  const frames = [0,18,21,25,32,72]
+  i = 0
+  for (let frame=0; frame<=frames.at(-1); frame++) {
+    cube.pose(drop+frame*tick)
+    under.step({})
+    slam(under,tick)
+    if (frame !== frames[i]) continue
+    rusty.pose(under,0)
+    output.draw()
+    const x = i%3*w, y = Math.floor(i/3)*(h+32)
+    ctx.fillStyle = '#132b42'
+    ctx.fillRect(x,y,w,h+32)
+    ctx.drawImage(renderer.domElement,x,y)
+    ctx.fillStyle = '#fff7df'
+    ctx.fillText(['Overhead','Descent','Contact','Push','Landing','Clear'][i]+'    '+(frame*tick).toFixed(2)+' s',x+12,y+h+22)
+    i++
+  }
+  await save(renderer,canvas)
+  output.dispose()
+  location.replace(location.pathname+location.search.replace(/review=contacts&?/,''))
 }

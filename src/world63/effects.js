@@ -1,5 +1,5 @@
 import { randomStream, tau } from './model.js'
-import { effects, movement } from './tuning.js'
+import { effects, movement, troublemakers } from './tuning.js'
 
 // Render each synthesized effect once at the playback sample rate.
 function sample(context, seconds, render) {
@@ -75,6 +75,26 @@ function paw(context, seed, hz) {
     const tap = Math.sin(tau*hz*t + 4*(1-Math.exp(-110*t)))
     const pad = tap + .21*Math.sin(tau*hz*1.67*t)
     return (.62*pad*Math.exp(-64*t) + brush*Math.exp(-42*t)) * (1-Math.exp(-335*t))
+  })
+}
+
+// Soft belly contact, then tufts of grass brushing past at decreasing speed.
+export function tinySlide(context) {
+  const { land, slide } = troublemakers.dive
+  const duration = slide-land
+  const random = randomStream(6348)
+  let soft = 0, bright = 0, rustle = 0, pulse = 0
+  return sample(context,duration,(t,dt) => {
+    const speed = Math.max(0,1-t/duration)
+    const noise = random(-1,1)
+    soft += (noise-soft)*(1-Math.exp(-tau*320*dt))
+    bright += (noise-bright)*(1-Math.exp(-tau*(720+1820*speed)*dt))
+    if (random() < dt*125*speed) rustle = random(.2,.8)
+    rustle *= Math.exp(-100*dt)
+    pulse += tau*(105+110*Math.exp(-55*t))*dt
+    const pat = (.44*Math.sin(pulse)+.64*soft)*Math.exp(-43*t)
+    const swish = (.77+rustle)*(bright-soft)+.4*soft
+    return (pat+swish*speed**.76)*(1-Math.exp(-275*t))
   })
 }
 
@@ -263,6 +283,7 @@ export function gameEffects(context, output) {
   const squishSound = dumplingSquish(context)
   const squishRate = randomStream(6391)
   const alertSound = growl(context)
+  const skid = tinySlide(context)
   const left = paw(context, 6361, 223)
   const right = paw(context, 6316, 195)
   const steps = contacts.map(contact => grassStep(context, contact))
@@ -317,10 +338,13 @@ export function gameEffects(context, output) {
     const near = 1/(1+.11*distance*distance)
     play(isLeft ? left : right, effects.patter*near, 1)
   }
+  function slide(distance) {
+    if (distance < 5) play(skid, effects.slide*(1-(distance/5)**2)**2, 1)
+  }
   function squish(turn, distance) {
     if (distance >= 7) return
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, squish, ...cubeEffects(context,play) }
+  return { jump, step, coin, spring, alert, patter, slide, squish, ...cubeEffects(context,play) }
 }
