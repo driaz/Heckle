@@ -34,6 +34,19 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
   const { launch, land } = actor.userData
   let state = 'patrol', elapsed = 0, cooldown = 0
   let heading, aim, distance, duration, hops, turns, initialPose, impactPhase, recoil
+  let pullback = 0, returnYaw
+
+  // Keep the extra run-up on the launch lawn, clear of stairs and fences.
+  function windupRoom(p) {
+    const back = dir.clone().negate()
+    const limit = Math.min(tune.maxTravel-distance,distance*tune.pullback)
+    let room = interval(lawn,p,back,tune.margin,limit)?.exit ?? 0
+    for (const obstacle of obstacles) {
+      const wall = interval(obstacle,p,back,-tune.margin,room)
+      if (wall) room = Math.min(room,wall.enter)
+    }
+    return room
+  }
 
   function acquire(target) {
     const p = actor.position
@@ -64,8 +77,11 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
     home.copy(p)
     heading = actor.rotation.y
     aim = heading + angleDelta(heading,Math.atan2(dir.x,dir.z))
-    turns = Math.max(1,Math.round(distance/(Math.PI*path.height)))
-    duration = Math.max(.29,distance/tune.speed)
+    if (spin) pullback = windupRoom(p)
+    const run = distance+pullback
+    const speed = spin ? (tune.startSpeed+tune.endSpeed)/2 : tune.speed
+    turns = Math.max(1,Math.round(run/(Math.PI*path.height)))
+    duration = Math.max(spin ? .145 : .29,run/speed)
     hops = Math.ceil(distance/.73)
     return true
   }
@@ -87,10 +103,10 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
   // and finish at the nearest upright pose instead of snapping the spin.
   function impact() {
     if (state !== 'roll') return
-    const travelled = Math.hypot(actor.position.x-home.x,actor.position.z-home.z)
-    recoil = Math.min(.15,travelled)
+    const travelled = (actor.position.x-home.x)*dir.x+(actor.position.z-home.z)*dir.z
+    recoil = Math.min(.15,Math.max(0,travelled+pullback))
     distance = travelled-recoil
-    hops = Math.ceil(distance/.73)
+    hops = Math.ceil(Math.abs(distance)/.73)
     impactPhase = roll.time/roll.getClip().duration
     endWhirl()
     state = 'recoil'
@@ -104,6 +120,12 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
 
   function stop() {
     endWhirl()
+    // Rusty can intercept Puffball before he crosses his patrol point.
+    returnYaw = distance<0 ? aim : aim+Math.PI
+    if (distance<0) {
+      dir.negate()
+      distance = -distance
+    }
     state = 'stop'
     elapsed = 0
     roll.enabled = false
@@ -137,7 +159,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       }
     } else if (state === 'spin') {
       spin.time = Math.min(elapsed,spin.getClip().duration)
-      place(0,aim,0)
+      place(-pullback*MathUtils.smoothstep(spin.time,0,spin.getClip().duration),aim,0)
       if (elapsed >= spin.getClip().duration) {
         spin.enabled = false
         roll.enabled = true
@@ -146,9 +168,12 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       }
     } else if (state === 'roll') {
       const t = Math.min(1,elapsed/duration)
-      const progress = spin ? t+t*t*(1-t) : t-Math.sin(2*Math.PI*t)*.075
+      // Integrate a linear speed ramp. Ground travel and spin use the
+      // same fraction, so both keep accelerating right up to the stop.
+      const progress = spin ? t*MathUtils.lerp(2*tune.startSpeed/(tune.startSpeed+tune.endSpeed),1,t)
+        : t-Math.sin(2*Math.PI*t)*.075
       roll.time = (turns*progress%1)*roll.getClip().duration
-      place(distance*progress,aim,0)
+      place(MathUtils.lerp(-pullback,distance,progress),aim,0)
       if (t === 1) stop()
     } else if (state === 'recoil') {
       const t = Math.min(1,elapsed/.19)
@@ -158,7 +183,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       if (t === 1) stop()
     } else if (state === 'stop') {
       const t = Math.min(1,elapsed/tune.pause)
-      const face = hops ? aim+Math.PI : heading
+      const face = hops ? returnYaw : heading
       place(distance,aim+angleDelta(aim,face)*MathUtils.smoothstep(t,.45,1),0)
       if (t === 1) {
         state = 'return'
@@ -188,7 +213,7 @@ export function rollAttack(actor, lawn, surfaces, ground, roll, hop, cycle, path
       const air = MathUtils.clamp((local-launch)/(land-launch),0,1)
       const fraction = Math.min(1,(step+air)/hops)
       const turn = MathUtils.smoothstep(step+air,hops-1,hops)
-      place(distance*(1-fraction),aim+Math.PI+turn*angleDelta(aim+Math.PI,heading),local)
+      place(distance*(1-fraction),returnYaw+turn*angleDelta(returnYaw,heading),local)
       hopSound(before,elapsed,step,false,target,audio)
     }
     if (spin && (state === 'spin' || state === 'roll')) {

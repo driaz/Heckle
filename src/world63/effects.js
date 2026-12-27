@@ -180,7 +180,8 @@ export function puffEffects(context, output, play) {
       return
     }
     const now = context.currentTime
-    const speed = Math.max(.5,Math.min(1.55,turnsPerSecond/5))
+    // Compress the upper octave so the faster roll still climbs in pitch.
+    const speed = turnsPerSecond>7 ? 1.4+.06*(turnsPerSecond-7) : Math.max(.5,turnsPerSecond/5)
     if (!source) {
       source = context.createBufferSource()
       source.buffer = buffer

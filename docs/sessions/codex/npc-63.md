@@ -1263,3 +1263,33 @@ session budget at 1,249,148 triangles and 133 calls with
 short arms or 1,249,890 and 133 with long arms. All 64 tests, changed-file
 lint and whitespace checks passed. No generated image or sound assets,
 command refusals, firewall blocks or sandbox denials for this work.
+
+## December 27 — accelerating Puffball
+
+Changed Puffball's ground roll in `src/world63/roll-attack.js` and
+`tuning.js`. Doubled the trial ramp from 4.5–10.5 to 9–21 world units
+per second. Very short rolls still take at least .145 s. The roll keeps
+building speed until contact or the safe stop. The airborne spin keeps
+its four turns and timing. Updated pitch in `effects.js` so the whir
+continues to climb. Count initial separation toward the existing shove
+in `npc-contacts.js` so faster collisions keep the same push.
+
+The lawn ends before the old 6.5-unit cap. Increased the cap by 25% twice
+and used a backward drift during the spin to create extra rolling room
+without moving the patrol or letting Puffball cross a rim. This extends
+the run, but the forward endpoint on this lawn is still terrain-limited.
+At the preview target, unobstructed rolls from the four patrol positions
+went from 4.14, 3.73, 3.33 and 2.02 to 4.51, 4.54, 4.62 and 3.16 units.
+The last one makes the full 56% increase. A direct hit cuts it short.
+
+Updated the recipe, `hop-review.js` and `tests/hoppers.test.js`.
+The owner approved `open 'http://localhost:5173/world-63.html?review=puff&dumpling=short'`.
+Checked `shots/b-1798353259666-e12b0be4.jpg` at 762,087 triangles and
+64 calls. No geometry change. Full scene remains 1,249,148 triangles and
+133 calls with short arms, 1,249,890 and 133 with long arms at idle.
+Checked accelerating travel and rotation at 30, 60 and 120 fps, a hit
+before crossing home, a late hit near the rim, dodges, sound and return.
+All 66 tests, changed-file lint and whitespace checks passed. No generated
+images or sounds. An initial inline test resolved a relative model path
+incorrectly and found no file. Corrected it to the repository asset.
+No approval refusals, firewall blocks or sandbox denials.

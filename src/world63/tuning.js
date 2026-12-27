@@ -68,8 +68,8 @@ export const dumplingRoll = {
 }
 
 export const puffRoll = {
-  range: 6.5, maxTravel: 6.5, near: 6.5, margin: .30, minRun: .45,
-  windup: .24, speed: 5.4, pause: .45, cooldown: 1.8,
+  range: 6.5, maxTravel: 6.5*1.25**2, near: 6.5, margin: .30, minRun: .45,
+  windup: .24, pullback: 1.25**2-1, startSpeed: 9, endSpeed: 21, pause: .45, cooldown: 1.8,
 }
 
 export const music = { volume: .21525 }

@@ -136,7 +136,11 @@ banks. Share the model data between placements and clone the skeleton.
 
 Puffball uses the same ground roll with an additional Blender `Spin` clip.
 In the air rotate about the center and add a parabolic lift. Remove the
-pivot offset when sampling the collider. Start a single whirling loop on entry to
+pivot offset when sampling the collider. During the spin, draw back along
+the locked line only as far as the starting lawn and obstacles allow.
+Keep the original patrol point for the return, including hits behind it.
+Use the integral of the speed ramp for both ground travel and roll phase.
+Start a single whirling loop on entry to
 the spin. Follow the root's angular speed through touchdown and release
 the sound at the first collision or the end of an uninterrupted roll. Use `?review=puff&dumpling=short` on `/world-63.html` to compare
 a direct hit and a sidestep. Enable the sound in the preview to hear it.

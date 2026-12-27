@@ -547,6 +547,8 @@ function listen(effects,label) {
 // Alternate a direct hit with a sidestep after the target is locked.
 export async function puffReview({ renderer, view, output, patrols, surfaces, rusty }) {
   const puff = patrols.hoppers.find(h => h.path.name === 'puffball')
+  // Start at the end of the patrol with room for the full draw-back.
+  puff.update(3*puff.cycle)
   const { camera } = view
   const w = 412, h = 280
   const canvas = document.createElement('canvas')
@@ -585,7 +587,7 @@ export async function puffReview({ renderer, view, output, patrols, surfaces, ru
     }
   }
   resize(w,h)
-  const keys = [1,77,126,155,166,215]
+  const keys = [1,77,126,141,154,201]
   for (const [i,key] of keys.entries()) {
     for (let j=0; frame<key && j<240; j++) step()
     if (frame!==key) throw new Error('Puffball missed the fort approach')

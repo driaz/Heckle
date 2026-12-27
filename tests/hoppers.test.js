@@ -456,9 +456,11 @@ test('Puffball whirls through the airborne spin and the full missed roll',async 
     const target = new Vector3(11.25,3.915,-2.11)
     const dir = target.clone().sub(p).setY(0).normalize()
     let angle = 0, spin = 0, peak = 0, sounding = false, stops = 0, fastest = 0
+    let last, rate, speed = 0, lastRate = 0
     const states = new Set()
     const audio = {
-      whirl(distance,rate) {
+      whirl(distance,turns) {
+        rate = turns
         assert.equal(distance,p.distanceTo(target))
         assert(Number.isFinite(rate))
         fastest = Math.max(fastest,rate)
@@ -477,7 +479,7 @@ test('Puffball whirls through the airborne spin and the full missed roll',async 
       assert.equal(sounding,h.state==='spin' || h.state==='roll')
       if (i === 0) target.set(11.74,3.915,-1.38)
       if (h.state === 'spin') {
-        assert(Math.hypot(p.x-origin.x,p.z-origin.z)<1e-6)
+        assert(p.clone().sub(origin).dot(dir)<=1e-6)
         const tilt = root.rotation.x
         spin += Math.atan2(Math.sin(tilt-angle),Math.cos(tilt-angle))
         angle = tilt
@@ -485,7 +487,18 @@ test('Puffball whirls through the airborne spin and the full missed roll',async 
         peak = Math.max(peak,lift)
       }
       const delta = p.clone().sub(origin).setY(0)
-      assert(Math.abs(delta.dot(dir)-delta.length())<1e-5)
+      const along = delta.dot(dir)
+      assert(Math.abs(Math.abs(along)-delta.length())<1e-5)
+      if (h.state==='roll') {
+        if (last===undefined) assert(along<-.3 && along>-.4)
+        else {
+          const current = (along-last)*fps
+          assert(current>speed && rate>lastRate)
+          speed = current
+          lastRate = rate
+        }
+        last = along
+      }
       assert(lawns.some(l => inset(l,p)>=.30-1e-6))
       if (h.state === 'stop') assert(delta.length()>4)
       if (h.state === 'patrol') break
@@ -494,8 +507,37 @@ test('Puffball whirls through the airborne spin and the full missed roll',async 
     assert(Math.abs(spin-angle-8*Math.PI)<1e-5)
     assert(Math.abs(peak-1.176)<.02)
     assert.equal(stops,1)
-    assert(fastest>6 && fastest<8)
+    assert(speed>18.9 && speed<21.01)
+    assert(fastest>12 && fastest<14.1)
     assert(p.distanceTo(origin)<1e-5)
+  }
+})
+
+test('Puffball extends his run twice by 25% where clear and recovers from an early interception',async () => {
+  const path = paths[1]
+  for (const hit of [false,true]) {
+    const h = hopPatrol(await loadRig(path.name),surfaces,path)
+    h.update(3*h.cycle)
+    const p = h.actor.position, home = p.clone()
+    const target = new Vector3(12.15,3.915,-2.75)
+    const dir = target.clone().sub(home).setY(0).normalize()
+    let launch, stopped
+    for (let i=0;i<10/tick;i++) {
+      h.update(tick,target)
+      const along = p.clone().sub(home).dot(dir)
+      if (h.state==='roll' && launch===undefined) {
+        launch = along
+        if (hit) h.impact()
+        target.add(new Vector3(dir.z,0,-dir.x))
+      }
+      if (h.state==='stop') stopped = along
+      if (h.state==='patrol') break
+    }
+    assert(launch<-.8)
+    if (hit) assert(Math.abs(stopped-launch)<1e-6)
+    else assert(Math.abs(stopped-launch-1.25**2*stopped)<1e-6)
+    assert.equal(h.state,'patrol')
+    assert(p.distanceTo(home)<1e-6)
   }
 })
 
@@ -546,6 +588,10 @@ test('Puffball keeps a single local whirling loop, then fades and releases it',(
     assert(data.some(x=>Math.abs(x)>.5))
     assert(Math.abs(data[0])+Math.abs(data.at(-1))===0)
     const initial = source.level.gain.value
+    audio.whirl(0,10)
+    const rising = source.playbackRate.value
+    audio.whirl(0,14)
+    assert(source.playbackRate.value>rising && rising>1.4)
     context.currentTime = 1.28
     audio.whirl(5,3)
     assert.equal(sources.length,1)
@@ -559,6 +605,30 @@ test('Puffball keeps a single local whirling loop, then fades and releases it',(
     audio.whirl(10,5)
     assert.equal(sources[1].end,1.292)
   }
+})
+
+test('a late Puffball hit catches Rusty near the rim and leaves him on grass',async () => {
+  const path = paths[1]
+  const puff = hopPatrol(await loadRig(path.name),surfaces,path)
+  const resolve = npcContacts({ walkers:[], hoppers:[puff] },surfaces)
+  const home = puff.actor.position.clone()
+  const dir = new Vector3(12.15,0,-2.75).sub(home).setY(0).normalize()
+  const player = createPlayer(surfaces,home.clone().addScaledVector(dir,3.65))
+  let hits = 0
+  for (let frame=0;frame<240;frame++) {
+    player.step({})
+    const previous = puff.actor.position.clone()
+    puff.update(tick,player.position)
+    const rolling = puff.state==='roll'
+    resolve(player,tick)
+    if (rolling && puff.state==='recoil') {
+      assert(puff.actor.position.distanceTo(previous)/tick>18)
+      hits++
+    }
+    assert(player.grounded)
+  }
+  assert.equal(hits,1)
+  assert(player.position.clone().sub(home).dot(dir)>3.9)
 })
 
 test('Puffball delivers one three-quarter-strength slam push and misses a sidestep',async () => {

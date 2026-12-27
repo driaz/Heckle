@@ -3,7 +3,7 @@ import { floorBelow, slide } from './collision.js'
 import { knockback, movement, troublemakers } from './tuning.js'
 
 // Kinematic NPCs and a mobile player. Sample after both have moved on each
-// 120 Hz physics tick. Even the fastest head-on approach moves < .12 per tick.
+// 120 Hz physics tick. Puffball and Rusty close at most .23 per tick.
 export function npcContacts({ walkers, hoppers }, surfaces) {
   const bodies = [...walkers,...hoppers].map(npc => ({
     npc, root: npc.actor.getObjectByName('Root'), nudged: false,
@@ -94,7 +94,9 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
       // Transfer momentum once per impact, without taking away steering.
       if (state === 'roll') {
         npc.impact()
-        const push = path?.name === 'puffball' ? knockback.puff : knockback.roll
+        // The fast roll can travel .175 units in a tick. Count the initial
+        // separation toward Puffball's shove to keep its strength consistent.
+        const push = path?.name === 'puffball' ? knockback.puff-overlap : knockback.roll
         impulse.set(nx,0,nz).multiplyScalar(push)
       } else if (state === 'slam') {
         if (!body.nudged) impulse.set(nx,0,nz).multiplyScalar(knockback.slam)
