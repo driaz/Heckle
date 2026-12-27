@@ -842,3 +842,19 @@ See `shots/b-1798347738865-d10b3b76.jpg` and
 The full scene remains at 1,188,546 triangles and 130 calls with short
 arms, 1,188,917 and 130 with long arms. No other manual approvals,
 rule refusals, firewall or sandbox denials.
+
+## December 27 — Compare the intended rear silhouette
+
+Pulled the owner's rear artwork at `00acf88`. Compared
+`ref/AngryDumpling-Back.png` and `ref/AngryDumpling-Rear-135.png` with
+the two rear captures above. Both drawings have rounded folds clustered
+at the crown and a continuous convex surface below them. The short-arm
+mesh extends a fold into an oval on the viewer's left and a deep curved
+groove on the right. Neither appears in the drawings. The owner supplied
+only the front view to Meshy, so the missing angle plausibly explains the
+mismatch. The exact generation step that introduced it is unknown.
+
+Comparison only. No model or game changes, new captures, generated media,
+manual approvals, refusals, sandbox or firewall denials. Existing full
+scene counts remain 1,188,546 triangles and 130 calls with short arms,
+1,188,917 and 130 with long arms.
