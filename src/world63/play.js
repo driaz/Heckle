@@ -7,6 +7,7 @@ import { addRusty } from './rusty.js'
 import { start, mapCamera } from './route.js'
 import { coinCounter } from './coins.js'
 import { coinSparkles } from './sparkles.js'
+import { npcContacts } from './npc-contacts.js'
 import { addPatrols } from './patrol.js'
 import { startAudio } from './music.js'
 
@@ -36,6 +37,26 @@ export async function play(renderer, query) {
   const output = createRenderer(renderer, scene, camera, true, query.get('quality') === 'baseline')
   view.update(player.position, 0, true)
   rusty.pose(player, 0)
+  if (reviewing && query.get('review') === 'puff') {
+    const { puffReview } = await import('./hop-review.js')
+    await puffReview({ renderer, view, output, patrols, surfaces, rusty })
+    return
+  }
+  if (reviewing && query.get('review') === 'contacts') {
+    const { contactReview } = await import('./hop-review.js')
+    await contactReview({ renderer, view, output, patrols, player, rusty, surfaces })
+    return
+  }
+  if (reviewing && ['dumpling','roll'].includes(query.get('review'))) {
+    const { dumplingReview } = await import('./hop-review.js')
+    await dumplingReview({ renderer, scene, view, output, patrols, player, rusty })
+    return
+  }
+  if (reviewing && ['hops','cube','cubes'].includes(query.get('review'))) {
+    const { hopReview } = await import('./hop-review.js')
+    await hopReview({ renderer, scene, view, output, patrols, review: query.get('review') })
+    return
+  }
   if (reviewing && query.get('review') === 'npc') {
     const { npcReview } = await import('./npc-review.js')
     await npcReview({ renderer, scene, view, player, rusty, output, patrols })
@@ -78,6 +99,7 @@ export async function play(renderer, query) {
   const reportPads = import.meta.env.DEV ? (await import('./pad-readout.js')).padReadout() : null
   if (import.meta.env.DEV) (await import('./tune-panel.js')).tunePanel(view)
   const sample = controls(canvas, reportPads, audio.gamepadInput)
+  const contacts = npcContacts(patrols,surfaces)
   let previous, elapsed = 0, pending = false
   renderer.setAnimationLoop(time => {
     const dt = previous === undefined ? 0 : Math.min((time - previous)/1000, .1)
@@ -85,6 +107,7 @@ export async function play(renderer, query) {
     const input = sample(view, dt)
     if (input.map) {
       if (map.hidden) {
+        audio.stopWhirl()
         map.hidden = false
         const point = player.position.clone().project(overhead)
         marker.style.left = (1+point.x)*50 + '%'
@@ -99,7 +122,10 @@ export async function play(renderer, query) {
     let reset = false
     while (elapsed >= tick) {
       input.pressed = pending
-      reset = player.step(input, audio.jump, audio.spring) || reset
+      const respawn = player.step(input, audio.jump, audio.spring)
+      reset ||= respawn
+      patrols.update(tick,player.position,audio)
+      contacts(player,tick,respawn)
       if (counter.collect(player.position)) {
         score.textContent = counter.count + ' / ' + counter.total
       }
@@ -108,7 +134,6 @@ export async function play(renderer, query) {
     }
     view.update(player.position, dt, reset)
     rusty.pose(player, dt, audio.step)
-    patrols.update(dt, player.position, audio)
     counter.update(dt)
     sparkles.update(dt)
     output.draw()

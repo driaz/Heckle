@@ -87,6 +87,18 @@ const composite = common + `
   void main() {
     vec3 p = positionAt(coord);
     vec4 raw = lens(coord,-p.z);
+    // Puffball tags the half-float target with extra premultiplied weight.
+    // Resolve subpixel hairs together without blurring the face or scenery.
+    float fur = clamp(raw.a-1.,0.,1.);
+    if (fur > 0.) {
+      vec4 soft = raw*2.;
+      for (int i = 0; i < 4; ++i) {
+        vec2 dir = vec2(i < 2 ? -1. : 1., i%2 == 0 ? -1. : 1.);
+        vec4 tap = texture2D(frame,coord+dir*pixel*.88);
+        soft += tap.a > 1. ? tap : raw;
+      }
+      raw = mix(raw,soft/6.,min(1.,fur*1.6));
+    }
     vec3 air = clouds(coord);
     float ao = 0., weights = 0.;
     const int extent = PLAY ? 1 : 2;
@@ -97,7 +109,8 @@ const composite = common + `
       weights += w;
       ao += texture2D(shade,q).r*w;
     }
-    vec3 rgb = (raw.rgb / max(.01,raw.a)) * pow(ao/weights,1.45);
+    // Keep soft contact shade without dark creases between individual fibres.
+    vec3 rgb = (raw.rgb / max(.01,raw.a)) * pow(ao/weights,mix(1.45,.24,fur));
     float lum = dot(rgb,vec3(.2126,.7152,.0722));
     rgb = mix(vec3(lum),rgb,1.065);
     rgb = max(rgb,vec3(0.));
@@ -127,7 +140,7 @@ const composite = common + `
     }
     rgb += vec3(.001,.006,.011)*shade;
     rgb = mix(rgb, vec3(.45,.68,.91),mist);
-    vec3 result = mix(air, rgb, raw.a);
+    vec3 result = mix(air, rgb, min(1.,raw.a));
     gl_FragColor = vec4(result,1.);
   }
 `

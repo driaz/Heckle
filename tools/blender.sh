@@ -6,8 +6,9 @@ case "${1:-}" in
   "") script=tools/character/build.py ;;
   rusty) script=tools/character/rusty.py ;;
   tiny) script=characters/tiny.py ;;
-  *) echo "Usage: $0 [rusty|tiny]" >&2; exit 2 ;;
+  inspect-npcs|angry_dumpling|angry_dumpling_sa|puffball|grumpy_cube) script=characters/hoppers.py ;;
+  *) echo "Usage: $0 [rusty|tiny|inspect-npcs|angry_dumpling|angry_dumpling_sa|puffball|grumpy_cube]" >&2; exit 2 ;;
 esac
 exec /Applications/Blender.app/Contents/MacOS/Blender \
   --background --factory-startup --disable-autoexec --python-exit-code 1 \
-  --python "$PWD/$script"
+  --python "$PWD/$script" -- "${1:-}"
