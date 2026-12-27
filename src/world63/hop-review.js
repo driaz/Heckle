@@ -7,7 +7,7 @@ import { save } from './review.js'
 import { cubeEffects, puffEffects } from './effects.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
 
-export async function hopReview({ renderer, scene, view, output, patrols, cubeOnly }) {
+export async function hopReview({ renderer, scene, view, output, patrols, review }) {
   const { camera } = view
   const { hoppers } = patrols
   function resize(w,h,fov) {
@@ -121,7 +121,21 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
   await snap()
   for (const obj of culled) obj.frustumCulled = true
 
-  if (cubeOnly) {
+  if (review === 'cubes') {
+    const cubes = hoppers.filter(h => h.path.name === 'grumpy_cube')
+    const center = new Vector3(6.35,2.10,4.72)
+    resize(1220,760,36)
+    aim(center,-1.17,7.4,3.6)
+    for (const time of [0,.58,2.47]) {
+      for (const cube of cubes) cube.pose(time+(cube.path.phase ?? 0)*cube.leg)
+      await snap()
+    }
+    output.dispose()
+    location.replace(location.pathname+(location.search.includes('dumpling=short') ? '?dumpling=short' : ''))
+    return
+  }
+
+  if (review === 'cube') {
     const { actor, pose, update, yaw, leg, path } = hoppers.find(h => h.path.name === 'grumpy_cube')
     pose(0)
     const center = actor.position.clone()

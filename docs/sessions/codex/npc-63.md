@@ -1166,3 +1166,24 @@ fake listeners and the local audio audition, without measuring speakers.
 Unchanged scene counts of 1,228,158 triangles for short arms or 1,228,900
 for long arms, 132 draw calls each. No approval requests, command refusals,
 firewall blocks or sandbox denials.
+
+## December 27 — second Grumpy Cube on the plaza
+
+Placed a second cube on island 51 across the red spring from the original,
+near the wooden ramp. His route runs from (6.85, 2.65) to (5.85, 2.96)
+in X/Z. Kept the existing route and reused the GLB, geometry and materials.
+Separate skins and clocks start half a leg apart, alternating slams every
+1.89 seconds. Both use the existing wobble, thump and contact behavior.
+Patrol paths are clear of the spring, fences, steps and coins. NPCs still
+do not collide with one another if Tiny chases through this area.
+
+Updated `src/world63/hoppers.js`, `play.js`, `hop-review.js` and
+`tests/hoppers.test.js`. All 62 tests passed, including four legs with
+both cubes at 30, 60 and 120 fps. Changed-file lint and whitespace passed.
+The owner approved `open 'http://localhost:5173/world-63.html?review=cubes&dumpling=short'`.
+Reviewed `shots/b-1798352257203-2f95d411.jpg` for placement and
+`shots/b-1798352257215-29fdb1db.jpg` and `shots/b-1798352257229-d80e8c42.jpg`
+for the alternating jumps. Short-arm scene measured 1,249,148 triangles
+and 133 calls, up 20,990 triangles and one call from 1,228,158 and 132.
+Long-arm equivalent is 1,249,890 and 133. No new generated media,
+command refusals, firewall blocks or sandbox denials.

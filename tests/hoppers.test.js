@@ -8,7 +8,7 @@ import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
 import { start } from '../src/world63/route.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, dumplingPath, startDumplingPath, cubePath, cubePatrol } from '../src/world63/hoppers.js'
+import { paths, hopPatrol, dumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
 const variants = [...paths, dumplingPath('short')]
@@ -620,5 +620,35 @@ test('Puffball hop is brief, softer on turns, varied and local',() => {
     assert(data.every(Number.isFinite) && data.some(x=>Math.abs(x)>.5))
     assert(Math.abs(data[0])+Math.abs(data.at(-1))===0)
     assert(data.length/sampleRate<.2)
+  }
+})
+
+test('the two plaza cubes stay across the spring and alternate slams',async () => {
+  const lawn = surfaces.find(s => s.island === cubePath.island)
+  const obstacles = surfaces.filter(s => s.depth && s.center.y>lawn.center.y+.01)
+  const spring = obstacles.find(s => s.setSpringOffset && inset(lawn,s.center)>0)
+  for (const fps of [30,60,120]) {
+    const pair = await Promise.all([cubePath,farCubePath].map(async path =>
+      cubePatrol(await loadRig(path.name),surfaces,path)))
+    const { leg } = pair[0]
+    const hits = []
+    let frame
+    const sounds = pair.map((_,i) => ({ slam() { hits.push([i,frame/fps]) } }))
+    for (frame=1;frame<=Math.ceil(4*leg*fps);frame++) {
+      for (const [i,cube] of pair.entries()) {
+        cube.update(1/fps,spring.center,sounds[i])
+        const p = cube.actor.position
+        assert(inset(lawn,p)>.7)
+        assert(i ? p.z < spring.center.z-1.5 : p.z > spring.center.z+1.25)
+        for (const obstacle of obstacles) assert(inset(obstacle,p)<-.6)
+        for (const { placements } of coins) {
+          for (const [coin] of placements) assert(p.distanceTo(coin)>1)
+        }
+      }
+    }
+    assert.deepEqual(hits.map(([i])=>i),[1,0,1,0,1,0,1,0])
+    for (let i=1;i<hits.length;i++) {
+      assert(Math.abs(hits[i][1]-hits[i-1][1]-leg/2)<1/fps+1e-6)
+    }
   }
 })

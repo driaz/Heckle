@@ -12,6 +12,11 @@ export const cubePath = {
   name: 'grumpy_cube', height: .64, island: 51, a: [5.67,6.12], b: [5.98,7.12], pause: .43,
 }
 
+// Across the red spring. Same stride length, half a leg between slams.
+export const farCubePath = {
+  ...cubePath, a: [6.85,2.65], b: [5.85,2.96], phase: .5,
+}
+
 export function dumplingPath(variant) {
   return variant === 'short' ? { ...paths[0], name: 'angry_dumpling_sa' } : paths[0]
 }
@@ -162,7 +167,7 @@ export function cubePatrol(model, surfaces, path = cubePath) {
     for (let j=0;j<2;j++) feet[j].position.z -= correction[j]
     ground(local >= cycle ? 0 : local)
   }
-  pose(0)
+  pose((path.phase ?? 0)*leg)
   function update(dt, target, audio) {
     const before = clock%leg
     pose(clock+dt)
@@ -225,21 +230,22 @@ export async function loadHopper(group, surfaces, path, secondPath) {
       }
     }
   })
+  const patrol = path.name === 'grumpy_cube' ? cubePatrol : hopPatrol
   group.add(model.scene)
   if (secondPath) {
     // Share geometry and textures, but give each copy its own skin and mixer.
     const second = { scene: clone(model.scene), animations: model.animations }
     group.add(second.scene)
-    return [hopPatrol(model,surfaces,path),hopPatrol(second,surfaces,secondPath)]
+    return [patrol(model,surfaces,path),patrol(second,surfaces,secondPath)]
   }
-  return path.name === 'grumpy_cube' ? cubePatrol(model,surfaces,path) : hopPatrol(model,surfaces,path)
+  return patrol(model,surfaces,path)
 }
 
 export async function addHoppers(group, surfaces, variant) {
-  const [[terrace, starter], puff, cube] = await Promise.all([
+  const [[terrace, starter], puff, [cube,farCube]] = await Promise.all([
     loadHopper(group,surfaces,dumplingPath(variant),startDumplingPath(variant)),
     loadHopper(group,surfaces,paths[1]),
-    loadHopper(group,surfaces,cubePath),
+    loadHopper(group,surfaces,cubePath,farCubePath),
   ])
-  return [terrace,puff,cube,starter]
+  return [terrace,puff,cube,starter,farCube]
 }
