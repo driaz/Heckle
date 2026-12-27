@@ -99,6 +99,24 @@ export function dumplingSquish(context) {
   })
 }
 
+// A padded block hitting turf. A fast pitch fall supplies the weight,
+// with a short wooden knock above it for smaller speakers.
+export function cubeSlam(context) {
+  const random = randomStream(6373)
+  let bass = 0, knock = 0, low = 0, grit = 0
+  return sample(context,.29,(t,dt) => {
+    const noise = random(-1,1)
+    low += (noise-low)*(1-Math.exp(-tau*240*dt))
+    grit += (noise-grit)*(1-Math.exp(-tau*1850*dt))
+    bass += tau*(66+115*Math.exp(-74*t))*dt
+    knock += tau*(174+78*Math.exp(-95*t))*dt
+    const hit = (.82*Math.sin(bass)+.62*low)*Math.exp(-18*t)
+    const block = (.48*Math.sin(knock)+.22*Math.sin(knock*1.62))*Math.exp(-34*t)
+    const turf = (grit-low)*(.78*Math.exp(-68*t)+.26*Math.exp(-19*t))
+    return Math.tanh(1.4*(hit+block+turf))*(1-Math.exp(-880*t))
+  })
+}
+
 function bounce(context) {
   // A quick compression into one curved upward squeak. The brighter
   // harmonics fall away early, leaving a soft, rounded tip to the glide.
@@ -211,6 +229,7 @@ export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
   const squishSound = dumplingSquish(context)
+  const slamSound = cubeSlam(context)
   const squishRate = randomStream(6391)
   const alertSound = growl(context)
   const left = paw(context, 6361, 223)
@@ -272,5 +291,9 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, squish }
+  function slam(distance) {
+    if (distance >= 8) return
+    play(slamSound, effects.slam*(1-(distance/8)**2)**2, 1)
+  }
+  return { jump, step, coin, spring, alert, patter, squish, slam }
 }

@@ -2,6 +2,8 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3 } from 'three'
 import { save } from './review.js'
+import { cubeSlam } from './effects.js'
+import { effects } from './tuning.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
 
 export async function hopReview({ renderer, scene, view, output, patrols, cubeOnly }) {
@@ -119,7 +121,7 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
   for (const obj of culled) obj.frustumCulled = true
 
   if (cubeOnly) {
-    const { actor, pose, yaw, leg, path } = hoppers.find(h => h.path.name === 'grumpy_cube')
+    const { actor, pose, update, yaw, leg, path } = hoppers.find(h => h.path.name === 'grumpy_cube')
     pose(0)
     const center = actor.position.clone()
     center.y += .32
@@ -154,13 +156,13 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
     await poses([9,27,45,63,81,99].map((f,i) => [f,(i+1)+(i%2 ? '   Right':'   Left')]),
       390,350,2.25,.31,.35,0,true)
     const jump = [[119,'Crouch'],[132,'Launch'],[149,'Apex'],[165,'Drop'],[175,'Slam'],[193,'Settle']]
-    await poses(jump,310,510,5.24,.61,1.14,.35,true,leg)
+    await poses(jump,310,510,6.12,.61,1.34,.35,true,leg)
     await poses([[9,'Left'],[27,'Right'],[119,'Crouch'],[149,'Apex'],[175,'Slam'],[193,'Settle']],
       400,350,2.36,.52,.34,-.12,false)
     // A fixed lens keeps the height of the slam visible across both legs.
     resize(1672,941,33)
-    center.set((path.a[0]+path.b[0])/2,actor.position.y+1.03,(path.a[1]+path.b[1])/2)
-    aim(center,yaw+.74,4.73,1.06)
+    center.set((path.a[0]+path.b[0])/2,actor.position.y+1.23,(path.a[1]+path.b[1])/2)
+    aim(center,yaw+.74,5.45,1.06)
     pose(leg+149/60)
     await snap()
     pose(0)
@@ -173,10 +175,35 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
     play.style.pointerEvents = 'auto'
     play.textContent = 'Play World 63'
     document.body.append(play)
-    let start
+    // An opt-in audition without the game soundtrack or any other effects.
+    const sound = document.createElement('button')
+    sound.className = 'music-prompt'
+    sound.style.right = '14px'
+    sound.style.pointerEvents = 'auto'
+    sound.textContent = 'Enable slam sound'
+    document.body.append(sound)
+    let context, clip, enabled = false
+    sound.onclick = () => {
+      context ??= new AudioContext()
+      clip ??= cubeSlam(context)
+      context.resume()
+      enabled = !enabled
+      sound.textContent = enabled ? 'Mute slam sound' : 'Enable slam sound'
+    }
+    const audio = { slam() {
+      if (!enabled || document.hidden || context.state !== 'running') return
+      const source = context.createBufferSource()
+      source.buffer = clip
+      const gain = context.createGain()
+      gain.gain.value = effects.slam
+      source.connect(gain).connect(context.destination)
+      source.start()
+    } }
+    let previous
     renderer.setAnimationLoop(time => {
-      start ??= time
-      pose((time-start)/1000)
+      previous ??= time
+      update(Math.min(.1,(time-previous)/1000),center,audio)
+      previous = time
       output.draw()
     })
     return

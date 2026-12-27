@@ -60,5 +60,5 @@ export const music = { volume: .21525 }
 
 export const effects = {
   jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18,
-  alert: .14, patter: .072, squish: .14,
+  alert: .14, patter: .072, squish: .14, slam: .21,
 }

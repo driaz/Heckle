@@ -168,3 +168,12 @@ to include the full jump even when the ground is outside the camera.
 
 Use `/world-63.html?review=cube` on the local dev server for the capture
 sheets and looping preview. The play link returns to the ordinary level.
+
+For the revised cube, `frown()` replaces the original grey groove with a
+blue patch and a raised, tapering dark arc. Both use Face weights. It
+expects this source's specific 20-point rim. Keep the vertex colour
+attribute on export and verify the shading at rest and on impact.
+`PEAK` is the model-space lift, currently 2.8125. Adjust the bounding
+sphere and both fixed review cameras if the height changes again.
+`cubePatrol.update()` triggers a single `cubeSlam()` at the land marker.
+Seeking a pose stays silent. The review offers an opt-in impact preview.

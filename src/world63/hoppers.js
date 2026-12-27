@@ -95,7 +95,7 @@ export function hopPatrol(model, surfaces, path) {
 // and last steps are half length. The entire jump stays over the endpoint.
 export function cubePatrol(model, surfaces, path = cubePath) {
   const actor = model.scene
-  const { height, launch, drop, steps, beat, stride } = actor.userData
+  const { height, launch, drop, land, steps, beat, stride } = actor.userData
   actor.scale.setScalar(path.height/height)
   const lawn = surfaces.find(s => s.island === path.island)
   const a = new Vector3(path.a[0],0,path.a[1])
@@ -134,8 +134,12 @@ export function cubePatrol(model, surfaces, path = cubePath) {
     ground(local >= cycle ? 0 : local)
   }
   pose(0)
-  function update(dt) {
+  function update(dt, target, audio) {
+    const before = clock%leg
     pose(clock+dt)
+    if (target && before < land && clock%leg >= land) {
+      audio?.slam?.(actor.position.distanceTo(target))
+    }
   }
   return { actor, pose, update, cycle, leg, yaw, path }
 }
@@ -152,7 +156,7 @@ export async function loadHopper(group, surfaces, path) {
     // Cover the full jump, independent of which pose first enters the view.
     const h = model.scene.userData.height
     part.boundingSphere = path.name === 'grumpy_cube'
-      ? new Sphere(new Vector3(0,1.75*h,0),2.05*h)
+      ? new Sphere(new Vector3(0,2.06*h,0),2.36*h)
       : new Sphere(new Vector3(0,.85*h,0),1.24*h)
     if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
       part.material.emissiveMap = part.material.map

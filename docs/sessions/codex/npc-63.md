@@ -977,3 +977,38 @@ coverage in `tests/hoppers.test.js` for both directions at 30, 60 and
 120 fps, including sole contact, alternating roll, route clearance,
 jump height, heading and landing. All 41 tests, controller, obstacle,
 shortcut, lint and whitespace checks passed.
+
+## December 27 — Darker frown, higher jump and landing thump
+
+Replaced Grumpy Cube's grey recessed mouth and square ends with a
+slightly raised, dark tapered arc. The local repair in
+`characters/grumpy_cube.py` samples intact blue fabric, matches normals
+at the boundary and weights the new surface and frown to Face.
+`characters/hoppers.py` exports vertex colours into the existing
+material. Rebuilt `assets/character/grumpy_cube.glb` twice with identical
+bytes. All three source maps are unchanged. The arc is fixed to the face
+and has no independent expression control.
+
+Raised the root lift from 1.597 to 1.996 world units, exactly 25% higher.
+The other 12 tracks are byte-identical. The drop still takes 14 frames.
+Updated culling bounds and added the contact trigger in
+`src/world63/hoppers.js`. The 290 ms Web Audio slam combines a low thud,
+a short knock and a turf rustle in `src/world63/effects.js`. Gain starts
+at .21 in `src/world63/tuning.js` and falls to zero at eight units.
+Play uses the existing mute and hidden-page gate. The optional isolated
+preview in `src/world63/hop-review.js` has its own sound button and
+reframed cameras. The untracked code-rendered audition is
+`assets/audio/sfx/preview-grumpy-cube-slam.wav`. No generated artwork,
+external audio or new runtime media besides the updated model.
+
+Updated `tests/hoppers.test.js` and `docs/npc-recipe.md`. All 43 tests,
+changed-file lint and whitespace checks passed. Checked one sound per
+contact at 15, 30, 60 and 120 fps and finite samples with silent endpoints
+at 44.1, 48 and 96 kHz. Audio timing was tested with a fake listener.
+The default scene remains at 1,209,829 triangles and 131 calls, including
+20,990 triangles and one call for the cube. Final local game frames include
+`shots/b-1798349779565-fc8e8e5d.jpg` (face),
+`shots/b-1798349779615-3fd81433.jpg` (jump) and
+`shots/b-1798349779631-ca395bce.jpg` (close poses).
+The owner approved `open 'http://localhost:5173/world-63.html?review=cube'`
+twice. No command refusals, sandbox or firewall denials.

@@ -264,7 +264,7 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
 
     prim = doc['meshes'][0]['primitives'][0]
     for k, data in attrs.items():
-        store(data, 'VEC'+str(data.shape[1]), index=prim['attributes'][k])
+        prim['attributes'][k] = store(data, 'VEC'+str(data.shape[1]), index=prim['attributes'].get(k))
     store(faces.reshape(-1,1), 'SCALAR', 5125, prim['indices'])
     indices = np.argsort(-paint, axis=1)[:,:4]
     values = np.take_along_axis(paint, indices, axis=1)
@@ -338,6 +338,9 @@ def build(name):
     pos = attrs['POSITION']
     masks = parts_of(pos, faces, name)
     coat = None
+    if name == 'grumpy_cube':
+        faces = grumpy_cube.frown(attrs, faces, masks)
+        pos = attrs['POSITION']
     if name == 'angry_dumpling_sa':
         faces = dumpling_back.patch(attrs, faces, masks)
         pos = attrs['POSITION']
