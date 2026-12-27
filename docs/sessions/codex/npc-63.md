@@ -749,8 +749,9 @@ All files below are in `shots/` and stay untracked.
 Started clean apart from the two existing untracked files
 `assets/spring-boing-preview.wav` and `tools/dev.sh`. Left both alone.
 Updated main to `fc144c7`. Creating `codex/npc-63` failed because the
-branch already existed. Its earlier sync note was on the remote too.
-Git stopped the pull on divergent histories. The owner approved
+branch already existed locally. The cached origin ref also had the old
+sync note, but the push reported a new remote branch. Git stopped the
+pull on divergent histories. The owner approved
 `git merge --no-edit main` on the feature branch to preserve that note
 and bring in main. The owner also approved
 `open 'http://localhost:5173/world-63.html?review=hops'` twice, including
