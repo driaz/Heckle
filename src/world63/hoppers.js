@@ -104,8 +104,12 @@ export async function loadHopper(group, surfaces, path) {
           normal *= faceDirection;
         `).replace('#include <opaque_fragment>', `
           float fuzz = pow(1. - max(0.,dot(normal,normalize(vViewPosition))), 2.5);
-          outgoingLight += diffuseColor.rgb * (.46 + .24 * fuzz);
+          outgoingLight = .84 * outgoingLight + diffuseColor.rgb * (.47 + .24 * fuzz);
           #include <opaque_fragment>
+          // Preserve premultiplication. The half-float composite uses
+          // coverage above one to soften occlusion on individual hairs.
+          // Keep contact shadow where the coat parts at the cheeks and toes.
+          gl_FragColor *= 1. + .82 * (1. - smoothstep(.50,1.,vMapUv.y));
         `)
       }
     }

@@ -889,3 +889,46 @@ Approved commands were
 `open 'http://localhost:5173/world-63.html?review=dumpling&rear-check'`
 and `open 'http://localhost:5173/world-63.html?review=dumpling'`.
 No rule refusals, sandbox or firewall denials.
+
+## December 27 — Softer lilac coat for Puffball
+
+Rebuilt `assets/character/puffball.glb` with `characters/puff_coat.py`.
+The Blender script draws a new embedded 256 × 256 lilac lock PNG with
+128 fine curved fibres. Mirrored curls and gentle waves across nearby
+roots break up the straight comb lines. Lighter lilac and a smaller
+difference between roots and tips reduce the wiry texture.
+
+Blended tufts exposed triangles on the shell. Kept the masked material
+and reduced the dark creases that screen-space occlusion put between
+hairs. Only Puffball's coat tags the half-float target in
+`src/world63/hoppers.js`. The composite in `src/world63/render.js`
+filters tagged neighbours and keeps contact shade nearer the roots.
+Updated `docs/npc-recipe.md`. Captures with the coat hidden matched
+byte for byte before and after the composite change. Toe tips still
+have light flecks up close. The arms look a little coarser than the body.
+
+The two final Blender exports matched byte for byte. Body and face
+geometry, skin weights, original maps, bones, inverse binds and all
+13 hop tracks matched the prior model. The route and attack options are
+unchanged. All 39 tests, controller, obstacles, shortcuts, ESLint on the
+changed JS and whitespace checks passed. The review exercised both
+turns at 30 and 60 fps. No live frame-rate benchmark.
+
+Full scene with the default Dumpling went from 1,188,917 to 1,188,839
+triangles, still 130 calls. With the coat hidden it was 1,132,929 and
+129. The coat alone now costs 55,910 triangles and one call for 27,955
+tufts. The filter takes four additional texture samples on tagged pixels.
+
+Local game captures under `shots/` include the matched coat comparison
+`b-1798348809646-55972f47.jpg`, rear `b-1798348809661-91935a8e.jpg`,
+gameplay `b-1798348844585-368652b2.jpg`, front and side strips
+`b-1798348845718-55f38a53.jpg` and `b-1798348845755-48b4f0f8.jpg`,
+and both turn sheets `b-1798348846271-307b86b0.jpg` and
+`b-1798348847442-61dfaa7f.jpg`. No other new artwork or audio.
+
+The owner approved
+`open 'http://localhost:5173/world-63.html?review=hops&coat-check'`.
+The temporary comparison initially failed to load with a missing import
+and missing terrain data. Fixed the comparison, captured both versions,
+removed the temporary setup and confirmed all 15 standard review frames
+saved. No rule refusals, sandbox or firewall denials.

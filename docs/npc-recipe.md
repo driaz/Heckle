@@ -78,14 +78,23 @@ Check the brow line, chin and corners of the cheeks from an angle.
 
 `grow()` samples 24,700 trunk and 6,200 limb roots with a fixed seed.
 Reject roots or tips that cover the features or cross the ground. Sweep
-locks away from the eyes and down the back. Limb locks are 30% of trunk
+locks away from the eyes and down the back. Limb locks are 34% of trunk
 length. A 256² RGBA strand texture made in Blender gives each two-triangle
 lock a broken outline. All four vertices inherit the interpolated weights
 of the source triangle. Use the shared skin and a second masked material,
-`Lilac locks`, cutoff .4. Keep the surface normal on both sides and use 4×
+`Lilac locks`, cutoff .23. Keep the surface normal on both sides and use 4×
 anisotropy. Alpha-to-coverage left bright speckles in this game's composite.
 Wide cards read as scales, and reversing the comb at the equator left a
 visible ridge. Inspect the back as well as the face.
+
+For Puffball, vary the sweep in waves across adjacent roots and randomly
+mirror the curved strand mask. Keep the tufts opaque after the alpha test.
+Blending revealed triangles from the underlying shell. In `hoppers.js`,
+scale the premultiplied colour and alpha together toward the tips. In
+`render.js`, the half-float buffer retains that extra weight above one.
+Only tagged pixels get a four-sample filter and gentler ambient occlusion.
+Keep the tag and the composite together if changing render targets.
+Check the same view with the coat hidden to catch unintended scene changes.
 
 ## 4. Key the hop and choose a route
 

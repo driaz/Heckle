@@ -45,19 +45,19 @@ def feather(folder):
     rgba = np.ones((size,size,4),np.float32)
     alpha = np.zeros_like(v)
     tint = np.zeros_like(v)
-    for _ in range(106):
+    for _ in range(128):
         start = rng.uniform(-.45,.45)
-        end = start*.49 + rng.normal(0,.071)
+        end = start*.64 + rng.normal(0,.087)
         reach = min(.99, rng.uniform(.56,1.035)-.28*abs(start))
         t = v/reach
-        curve = rng.normal(.06,.035)*np.sin(4.3*t)
+        curve = rng.normal(.125,.042)*np.sin(np.pi*t) + .03*np.sin(7*t)
         x = .5 + start*(1-t) + end*t + curve
-        radius = rng.uniform(.005,.019)*(1-.94*t)
+        radius = rng.uniform(.004,.014)*(1-.94*t)
         hair = ramp((radius-abs(u-x)) * size + .5)*ramp((1-t)*24)
         alpha = np.maximum(alpha,hair)
         tint = tint*(1-hair)+hair*rng.uniform(.69,1)
-    rgba[:,:,:3] *= (.87+.13*v+.74*(tint-.84)*alpha)[:,:,None]
-    rgba[:,:,3] = alpha*ramp(v*14)*ramp(np.minimum(u,1-u)*25)
+    rgba[:,:,:3] *= (.96+.04*v+.35*(tint-.84)*alpha)[:,:,None]
+    rgba[:,:,3] = alpha*ramp(v*7)*ramp((1-v)*2.4)*ramp(np.minimum(u,1-u)*20)
     image = bpy.data.images.new('Lilac lock', size, size, alpha=True)
     image.pixels.foreach_set(rgba.ravel())
     image.file_format = 'PNG'
@@ -100,28 +100,34 @@ def grow(attrs, faces, masks, folder):
     axis[:,1] = axis[:,1]*(1-back) - back
     axis[:,0] += .22*back*np.sin(14*y+8*x)
     axis[~long] = [0,-1,.15]
-    axis += rng.normal(0,.21,axis.shape)
+    # Neighbouring tufts share a gentle wave, with a few stray fibres.
+    wave = np.sin(25*x+12*y-9*z)*np.cos(18*y-14*z)
+    axis[:,0] += .32*wave
+    axis[:,2] += .22*np.sin(23*y+10*x)
+    axis += rng.normal(0,.19,axis.shape)
     side = unit(np.cross(normal,axis))
     flow = unit(np.cross(side,normal))
-    lift = rng.uniform(.36,.72,(n,1))
+    lift = rng.uniform(.38,.68,(n,1))
     direction = unit(flow + normal*lift)
     # Roll locks around the shaft so the silhouette stays dense in profile.
-    roll = rng.uniform(-1.18,1.18,(n,1))
+    roll = rng.uniform(-.94,.94,(n,1))
     width = side*np.cos(roll)+np.cross(direction,side)*np.sin(roll)
-    length = rng.uniform(.075,.122,n)*np.where(long,1,.30)*mask
+    length = rng.uniform(.078,.131,n)*np.where(long,1,.34)*mask
     length *= .35+.65*ramp((y+.47)/.14)
-    span = length[:,None]*width*rng.uniform(.115,.204,(n,1))
+    span = length[:,None]*width*rng.uniform(.118,.182,(n,1))
     base = p-normal*length[:,None]*.115
     tip = p+direction*length[:,None]
     vertices = np.stack((base-span,base+span,tip+span,tip-span),axis=1)
     keep = (mask>.18) & (vertices[:,:,1].min(1)>-.488)
     keep &= ~long | (coverage(tip)>.56)
     # Avoid side-light seams between cards. Colour varies along the fibre.
-    normals = np.stack([normal,normal,unit(normal+.23*flow),unit(normal+.23*flow)],axis=1)
-    tint = rng.uniform(.87,1.07,(n,1,1))*np.array([.57,.366,.76])
-    tint[~long] *= 1.16
-    colors = tint*np.array([.81,.81,1.06,1.06])[None,:,None]
+    normals = np.stack([normal,normal,unit(normal+.15*flow),unit(normal+.15*flow)],axis=1)
+    tint = rng.uniform(.965,1.035,(n,1,1))*np.array([.655,.435,.85])
+    tint[~long] *= 1.02
+    colors = tint*np.array([.91,.91,1.055,1.055])[None,:,None]
     uv = np.tile([[0,1],[1,1],[1,0],[0,0]],(n,1,1))
+    # Mirror some curls so the sweep varies across the coat.
+    uv[rng.random(n)<.5,:,0] ^= 1
     data = dict(POSITION=vertices, NORMAL=normals, COLOR_0=colors, TEXCOORD_0=uv)
     data = {k:v[keep].reshape(-1,v.shape[-1]) for k,v in data.items()}
     idx = 4*np.arange(keep.sum())[:,None] + [0,1,2,0,2,3]
@@ -137,7 +143,7 @@ def material(doc, parts, image):
     doc['bufferViews'].append(dict(buffer=0))
     doc['textures'].append(dict(source=len(doc['images'])-1))
     doc['materials'].append(dict(name='Lilac locks', doubleSided=True, alphaMode='MASK',
-                                 alphaCutoff=.4, pbrMetallicRoughness=dict(
+                                 alphaCutoff=.23, pbrMetallicRoughness=dict(
                                      baseColorTexture=dict(index=len(doc['textures'])-1),
                                      metallicFactor=0, roughnessFactor=1)))
     doc['materials'][0]['normalTexture']['scale'] = .28
