@@ -117,6 +117,38 @@ export function cubeSlam(context) {
   })
 }
 
+// A little rubbery pitch bend under a soft brush of felt. Mirror the
+// bend on alternate leans so the pair sounds like one rocking motion.
+function cubeWobble(context, side) {
+  const random = randomStream(6380+side)
+  let phase = 0, soft = 0, brush = 0
+  return sample(context,.178,(t,dt) => {
+    const noise = random(-1,1)
+    soft += (noise-soft)*(1-Math.exp(-tau*420*dt))
+    brush += (noise-brush)*(1-Math.exp(-tau*1330*dt))
+    const bend = Math.sin(tau*(t/.188-.13))
+    phase += tau*(305+side*13+side*48*bend+32*Math.exp(-42*t))*dt
+    const rubber = Math.sin(phase)+.14*Math.sin(2*phase)
+    const envelope = (1-Math.exp(-68*t))*Math.exp(-((t-.052)**2)/.0038)
+    return envelope*(.62*rubber+.68*soft+.31*(brush-soft))
+  })
+}
+
+// Share the balance and the buffers with the isolated plaza preview.
+export function cubeEffects(context, play) {
+  const slamSound = cubeSlam(context)
+  const left = cubeWobble(context,1), right = cubeWobble(context,-1)
+  function wobble(isLeft, distance) {
+    if (distance >= 4.5) return
+    play(isLeft ? left : right, effects.wobble*(1-(distance/4.5)**2)**2, 1)
+  }
+  function slam(distance) {
+    if (distance >= 8) return
+    play(slamSound, effects.slam*(1-(distance/8)**2)**2, 1)
+  }
+  return { wobble, slam }
+}
+
 function bounce(context) {
   // A quick compression into one curved upward squeak. The brighter
   // harmonics fall away early, leaving a soft, rounded tip to the glide.
@@ -229,7 +261,6 @@ export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
   const squishSound = dumplingSquish(context)
-  const slamSound = cubeSlam(context)
   const squishRate = randomStream(6391)
   const alertSound = growl(context)
   const left = paw(context, 6361, 223)
@@ -291,9 +322,5 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  function slam(distance) {
-    if (distance >= 8) return
-    play(slamSound, effects.slam*(1-(distance/8)**2)**2, 1)
-  }
-  return { jump, step, coin, spring, alert, patter, squish, slam }
+  return { jump, step, coin, spring, alert, patter, squish, ...cubeEffects(context,play) }
 }

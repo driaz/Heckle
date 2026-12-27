@@ -137,9 +137,16 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   function update(dt, target, audio) {
     const before = clock%leg
     pose(clock+dt)
-    if (target && before < land && clock%leg >= land) {
-      audio?.slam?.(actor.position.distanceTo(target))
+    if (!target || !audio) return
+    const after = clock%leg
+    const start = after < before ? before-leg : before
+    // Let the soft onset swell into the peak tilt midway through the step.
+    const step = Math.floor(after/beat)
+    const cue = (step+.25)*beat
+    if (step < steps && start < cue && after >= cue) {
+      audio.wobble?.(step%2 === 0,actor.position.distanceTo(target))
     }
+    if (start < land && after >= land) audio.slam?.(actor.position.distanceTo(target))
   }
   return { actor, pose, update, cycle, leg, yaw, path }
 }

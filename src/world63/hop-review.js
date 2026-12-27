@@ -2,8 +2,7 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Vector3 } from 'three'
 import { save } from './review.js'
-import { cubeSlam } from './effects.js'
-import { effects } from './tuning.js'
+import { cubeEffects } from './effects.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
 
 export async function hopReview({ renderer, scene, view, output, patrols, cubeOnly }) {
@@ -180,29 +179,29 @@ export async function hopReview({ renderer, scene, view, output, patrols, cubeOn
     sound.className = 'music-prompt'
     sound.style.right = '14px'
     sound.style.pointerEvents = 'auto'
-    sound.textContent = 'Enable slam sound'
+    sound.textContent = 'Enable wobble and slam'
     document.body.append(sound)
-    let context, clip, enabled = false
-    sound.onclick = () => {
-      context ??= new AudioContext()
-      clip ??= cubeSlam(context)
-      context.resume()
-      enabled = !enabled
-      sound.textContent = enabled ? 'Mute slam sound' : 'Enable slam sound'
-    }
-    const audio = { slam() {
+    let context, audio, enabled = false
+    function audition(buffer, volume) {
       if (!enabled || document.hidden || context.state !== 'running') return
       const source = context.createBufferSource()
-      source.buffer = clip
+      source.buffer = buffer
       const gain = context.createGain()
-      gain.gain.value = effects.slam
+      gain.gain.value = volume
       source.connect(gain).connect(context.destination)
       source.start()
-    } }
+    }
+    sound.onclick = () => {
+      context ??= new AudioContext()
+      audio ??= cubeEffects(context,audition)
+      context.resume()
+      enabled = !enabled
+      sound.textContent = enabled ? 'Mute wobble and slam' : 'Enable wobble and slam'
+    }
     let previous
     renderer.setAnimationLoop(time => {
       previous ??= time
-      update(Math.min(.1,(time-previous)/1000),center,audio)
+      update(Math.min(.1,(time-previous)/1000),actor.position,audio)
       previous = time
       output.draw()
     })

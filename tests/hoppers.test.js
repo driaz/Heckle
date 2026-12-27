@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { cubeSlam } from '../src/world63/effects.js'
+import { cubeEffects, cubeSlam } from '../src/world63/effects.js'
 import { inset } from '../src/world63/collision.js'
 import { paths, hopPatrol, dumplingPath, cubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
@@ -202,7 +202,7 @@ test('Grumpy Cube rocks on alternating planted feet, turns high and lands flat',
   }
 })
 
-test('Grumpy Cube sounds once on contact, never during the waddle or a pose seek',async () => {
+test('Grumpy Cube slams once on contact, never during the waddle or a pose seek',async () => {
   for (const fps of [15,30,60,120]) {
     const { actor, leg, pose, update } = cubePatrol(await loadRig(cubePath.name),surfaces)
     const target = new Vector3(6,1.3,7)
@@ -238,5 +238,56 @@ test('Cube impact has a short, finite waveform and silent endpoints',() => {
     assert(data.every(x => Number.isFinite(x) && Math.abs(x)<=1))
     assert(data.some(x => Math.abs(x)>.9))
     assert(data[0]===0 && data.at(-1)===0)
+  }
+})
+
+test('Cube wobble alternates on six leans per leg and stays silent through the jump',async () => {
+  for (const fps of [10,15,30,60,120]) {
+    const { actor, leg, pose, update } = cubePatrol(await loadRig(cubePath.name),surfaces)
+    const { steps, beat } = actor.userData
+    const target = new Vector3(6,1.3,7)
+    const leans = []
+    let frame
+    const audio = { wobble(left,distance) {
+      const step = leans.length%steps
+      const elapsed = frame/fps%leg-(step+.25)*beat
+      assert(elapsed >= -1e-6 && elapsed <= 1/fps+1e-6)
+      assert.equal(distance,actor.position.distanceTo(target))
+      assert.equal(left,actor.getObjectByName('Body').rotation.z>0)
+      leans.push(left)
+    } }
+    pose(beat/2)
+    update(.001,target,audio)
+    assert.equal(leans.length,0)
+    pose(0)
+    for (frame=1; frame<=4*leg*fps; frame++) update(1/fps,target,audio)
+    assert.deepEqual(leans,Array(4).fill([true,false,true,false,true,false]).flat())
+  }
+})
+
+test('Wobbles are softer and more local than the slam',() => {
+  for (const sampleRate of [44100,48000,96000]) {
+    const hits = []
+    const audio = cubeEffects({ sampleRate, createBuffer(_,length) {
+      const data = new Float32Array(length)
+      return { getChannelData: () => data }
+    } }, (buffer,gain) => hits.push({ data:buffer.getChannelData(0), gain }))
+    audio.wobble(true,0)
+    audio.wobble(false,0)
+    audio.wobble(true,3)
+    audio.wobble(true,4.5)
+    audio.slam(0)
+    assert.equal(hits.length,4)
+    const [left,right,far,slam] = hits
+    assert(left.gain < slam.gain*.2 && far.gain < left.gain)
+    assert.equal(left.gain,right.gain)
+    assert.notDeepEqual(left.data,right.data)
+    assert.equal(left.data,far.data)
+    for (const { data } of [left,right]) {
+      assert(data.length < .2*sampleRate)
+      assert(data.every(x => Number.isFinite(x) && Math.abs(x)<=1))
+      assert(data.some(x => Math.abs(x)>.9))
+      assert(data[0]===0 && data.at(-1)===0)
+    }
   }
 })

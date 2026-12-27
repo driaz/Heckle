@@ -1012,3 +1012,28 @@ The default scene remains at 1,209,829 triangles and 131 calls, including
 `shots/b-1798349779631-ca395bce.jpg` (close poses).
 The owner approved `open 'http://localhost:5173/world-63.html?review=cube'`
 twice. No command refusals, sandbox or firewall denials.
+
+## December 27 — Quiet wobble for Grumpy Cube
+
+Added two short Web Audio pitch bends with filtered noise in
+`src/world63/effects.js`. Each 178 ms squeak starts a quarter of the way
+into a step and swells toward the lean. The bends alternate direction.
+`src/world63/hoppers.js` uses the clip's beat and step count, leaving
+the crouch, flight, slam and settling poses clear. No animation changes.
+The gain in `src/world63/tuning.js` is .036 near the cube and falls to
+zero at 4.5 units. The slam stays at .21 with an eight-unit range.
+The wobble clips measured 12–13 dB below the slam by RMS at 48 kHz.
+
+The opt-in button in `src/world63/hop-review.js` now auditions both
+sounds at their near-field balance. The untracked local audition
+`assets/audio/sfx/preview-grumpy-cube-wobble.wav` uses one complete
+leg driven by the game at 120 Hz, with a common gain for preview.
+No external audio, generated artwork or new runtime files.
+
+All 45 tests passed. `tests/hoppers.test.js` checks four legs at 10,
+15, 30, 60 and 120 fps and the two buffers at 44.1, 48 and 96 kHz.
+Verified alternating cues, distance falloff, relative gain, finite
+samples and silent ends. Changed-file lint and whitespace checks passed.
+Verified sound data and timing in code. Speaker output was not measured.
+The scene remains at 1,209,829 triangles and 131 calls with the default
+Dumpling. No manual approvals, refusals, sandbox or firewall denials.
