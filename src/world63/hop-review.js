@@ -4,7 +4,7 @@ import { Vector3 } from 'three'
 import { save } from './review.js'
 import { dumplingPath, loadHopper } from './hoppers.js'
 
-export async function hopReview({ renderer, scene, view, output, patrols }) {
+export async function hopReview({ renderer, scene, view, output, patrols, cubeOnly }) {
   const { camera } = view
   const { hoppers } = patrols
   function resize(w,h,fov) {
@@ -118,6 +118,70 @@ export async function hopReview({ renderer, scene, view, output, patrols }) {
   await snap()
   for (const obj of culled) obj.frustumCulled = true
 
+  if (cubeOnly) {
+    const { actor, pose, yaw, leg, path } = hoppers.find(h => h.path.name === 'grumpy_cube')
+    pose(0)
+    const center = actor.position.clone()
+    center.y += .32
+    resize(780,720,23)
+    aim(center,yaw,2.32,.18)
+    await snap()
+    resize(1280,720,52)
+    aim(center,yaw,4.32,2.1)
+    await snap()
+    async function poses(frames, w, h, distance, up, height, angle, fixed, startTime = 0) {
+      const sheet = document.createElement('canvas')
+      sheet.width = w*3
+      sheet.height = (h+34)*Math.ceil(frames.length/3)
+      const ctx = sheet.getContext('2d')
+      ctx.fillStyle = '#132b42'
+      ctx.fillRect(0,0,sheet.width,sheet.height)
+      ctx.fillStyle = '#fff7df'
+      ctx.font = 'bold 17px system-ui'
+      resize(w,h,28)
+      for (const [i,[frame,title]] of frames.entries()) {
+        pose(startTime+frame/60)
+        const focus = actor.position.clone()
+        focus.y += height + (fixed ? 0 : actor.getObjectByName('Root').position.y*actor.scale.y)
+        aim(focus,fixed ? yaw+angle : actor.rotation.y+angle,distance,up)
+        output.draw()
+        const x = i%3*w, y = Math.floor(i/3)*(h+34)
+        ctx.drawImage(renderer.domElement,x,y)
+        ctx.fillText(title,x+12,y+h+23)
+      }
+      await save(renderer,sheet)
+    }
+    await poses([9,27,45,63,81,99].map((f,i) => [f,(i+1)+(i%2 ? '   Right':'   Left')]),
+      390,350,2.25,.31,.35,0,true)
+    const jump = [[119,'Crouch'],[132,'Launch'],[149,'Apex'],[165,'Drop'],[175,'Slam'],[193,'Settle']]
+    await poses(jump,310,510,5.24,.61,1.14,.35,true,leg)
+    await poses([[9,'Left'],[27,'Right'],[119,'Crouch'],[149,'Apex'],[175,'Slam'],[193,'Settle']],
+      400,350,2.36,.52,.34,-.12,false)
+    // A fixed lens keeps the height of the slam visible across both legs.
+    resize(1672,941,33)
+    center.set((path.a[0]+path.b[0])/2,actor.position.y+1.03,(path.a[1]+path.b[1])/2)
+    aim(center,yaw+.74,4.73,1.06)
+    pose(leg+149/60)
+    await snap()
+    pose(0)
+    await snap()
+    document.title = 'Grumpy Cube · World 63'
+    const play = document.createElement('a')
+    play.className = 'music-prompt'
+    play.style.left = '14px'
+    play.href = location.pathname
+    play.style.pointerEvents = 'auto'
+    play.textContent = 'Play World 63'
+    document.body.append(play)
+    let start
+    renderer.setAnimationLoop(time => {
+      start ??= time
+      pose((time-start)/1000)
+      output.draw()
+    })
+    return
+  }
+
   // Compare the original and groomed coat with the same pose and cameras.
   const raw = await new GLTFLoader().loadAsync('/ref/meshy/angry_dumpling.glb')
   const source = raw.scene
@@ -140,6 +204,7 @@ export async function hopReview({ renderer, scene, view, output, patrols }) {
   }
   scene.remove(source)
   for (const hopper of hoppers) {
+    if (hopper.path.name === 'grumpy_cube') continue
     await strips(hopper)
     for (const fps of [30,60]) await turns(hopper,fps)
   }

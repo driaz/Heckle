@@ -13,9 +13,10 @@ Run these from the repository root on the silo box.
 ./tools/blender.sh angry_dumpling
 ./tools/blender.sh angry_dumpling_sa
 ./tools/blender.sh puffball
+./tools/blender.sh grumpy_cube
 ```
 
-The last three commands build one model each in `assets/character/`. A clean
+The last four commands build one model each in `assets/character/`. A clean
 output folder works. The input mapping in `characters/hoppers.py` is
 intentional. In the December 26 drop, `ref/meshy/puffball.glb` contains
 Dumpling and `ref/meshy/angry_dumpling.glb` contains Puffball. Check a
@@ -143,3 +144,27 @@ each new route. The frame rates are fixed simulation samples, not a GPU
 benchmark. Look for sole drift through the pause, face stretch, detached
 arms, exposed bald spots and occlusion on the return. Keep the captures
 local. Check the repo's asset tracking rules before staging new models.
+
+## Grumpy Cube — move from the planted foot
+
+The case-sensitive source is `ref/meshy/Grumpy_Cube.glb`. Both mitts and
+the negative-X foot are separate pieces. The positive-X foot shares a
+join with the body. See `ankle_weights()` in `characters/grumpy_cube.py`
+for its bind-space mask. Keep the sole fully on FootL and fade into
+Squash above the ankle. Paint the face rigidly before deforming the body.
+
+The clip `WaddleSlam` has six 18-frame steps. Rotate Body about the
+supporting sole while the opposite foot lifts. Move the planted foot
+back in local Z by the same distance the actor advances. Start and end
+with half steps, bringing both feet together for the jump. The exported
+step count, beat and stride let `cubePatrol()` derive travel directly
+from that ankle track along the line in `cubePath`. Undo the previous
+terrain and stride corrections before sampling the next pose.
+
+Launch at frame 124, reach the apex at 149, hold through 158, touch down
+at 172 and compress most at 175. Finish at 201. The runtime turns during
+ascent and the hold. Keep the descent vertical. The bounding sphere has
+to include the full jump even when the ground is outside the camera.
+
+Use `/world-63.html?review=cube` on the local dev server for the capture
+sheets and looping preview. The play link returns to the ordinary level.

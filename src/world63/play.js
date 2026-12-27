@@ -41,9 +41,9 @@ export async function play(renderer, query) {
     await dumplingReview({ renderer, scene, view, output, patrols, surfaces })
     return
   }
-  if (reviewing && query.get('review') === 'hops') {
+  if (reviewing && ['hops','cube'].includes(query.get('review'))) {
     const { hopReview } = await import('./hop-review.js')
-    await hopReview({ renderer, scene, view, output, patrols })
+    await hopReview({ renderer, scene, view, output, patrols, cubeOnly: query.get('review') === 'cube' })
     return
   }
   if (reviewing && query.get('review') === 'npc') {

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, dumplingPath } from '../src/world63/hoppers.js'
+import { paths, hopPatrol, dumplingPath, cubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
 const variants = [...paths, dumplingPath('short')]
@@ -71,10 +71,11 @@ for (const path of variants) {
   })
 }
 
-for (const path of variants) {
+for (const path of [...variants,cubePath]) {
   test(path.name+' has a rigid face, a closed hop and normalized skin weights', async () => {
     const model = await loadRig(path.name)
-    const { actor, pose, cycle } = hopPatrol(model,surfaces,path)
+    const patrol = path === cubePath ? cubePatrol : hopPatrol
+    const { actor, pose, cycle } = patrol(model,surfaces,path)
     const face = actor.getObjectByName('Face')
     const squash = actor.getObjectByName('Squash')
     const scale = new Vector3()
@@ -128,5 +129,73 @@ test('only Dumpling squishes once per landing, including the softer pivots',asyn
       const expected = Array.from({length:16},(_,i) => i%4===3)
       assert.deepEqual(hits,path.name === 'puffball' ? [] : expected)
     }
+  }
+})
+
+test('Grumpy Cube rocks on alternating planted feet, turns high and lands flat',async () => {
+  const lawn = surfaces.find(s => s.island === cubePath.island)
+  const obstacles = surfaces.filter(s => s.center.y > lawn.center.y+.01)
+  for (const fps of [30,60,120]) {
+    const model = await loadRig(cubePath.name)
+    const feet = ['FootR','FootL'].map(name => model.scene.getObjectByName(name))
+    const ankle = feet[0].position.y
+    const { actor, update, pose, leg, yaw } = cubePatrol(model,surfaces)
+    const { launch, drop, land, steps, beat } = actor.userData
+    const root = actor.getObjectByName('Root')
+    const body = actor.getObjectByName('Body')
+    const squash = actor.getObjectByName('Squash')
+    assert.equal(steps,6)
+    let previous, previousStep, peak = 0, impacts = 0, airborne = false
+    for (let frame=0;frame<Math.ceil(2*leg*fps);frame++) {
+      if (frame) update(1/fps)
+      const time = frame/fps
+      const lap = Math.floor(time/leg)
+      const t = time-lap*leg
+      const step = Math.min(steps-1,Math.floor((t+1e-7)/beat))
+      const pos = actor.position
+      assert(inset(lawn,pos) > .7)
+      for (const s of obstacles) assert(inset(s,pos) < -.6)
+      for (const { placements } of coins) {
+        for (const [p] of placements) assert(p.distanceTo(pos) > 1)
+      }
+      const lift = root.position.y*actor.scale.y
+      peak = Math.max(peak,lift)
+      if (t >= steps*beat) {
+        const [x,z] = lap ? cubePath.a : cubePath.b
+        assert(Math.hypot(pos.x-x,pos.z-z) < 1e-5)
+      }
+      if (t > launch+1e-6 && t < land-1e-6) {
+        assert(lift > 0)
+        airborne = true
+        previousStep = null
+        continue
+      }
+      if (airborne) impacts++
+      airborne = false
+      assert(Math.abs(lift)<1e-5)
+      assert(Math.abs(Math.cos(actor.rotation.y-yaw-Math.PI*(lap+Number(t>=land-1e-6)))-1)<1e-6)
+      for (const [i,foot] of feet.entries()) {
+        if (i !== step%2 && t < steps*beat) continue
+        const point = foot.getWorldPosition(new Vector3())
+        assert(Math.abs(point.y-ankle*actor.scale.y-lawn.grassHeight(point)) < 1e-5)
+        if (i !== step%2) continue
+        if (previousStep === step) assert(point.distanceTo(previous)<1e-5, `foot drift at ${fps} fps, frame ${frame}, step ${step} = ${point.distanceTo(previous)}`)
+        previousStep = step
+        previous = point
+      }
+    }
+    assert.equal(impacts,2)
+    assert(peak > 2.4*cubePath.height)
+    assert(land-drop < .25)
+    for (let i=0;i<steps;i++) {
+      pose((i+.5)*beat)
+      assert(body.rotation.z*(i%2 ? -1 : 1) > .2)
+      assert(feet[1-i%2].position.y-feet[i%2].position.y > .06)
+    }
+    pose(land+.05)
+    assert(squash.scale.y<.75)
+    assert(Math.abs(body.rotation.z)<1e-6)
+    pose(2*leg)
+    assert(Math.hypot(actor.position.x-cubePath.a[0],actor.position.z-cubePath.a[1])<1e-6)
   }
 })

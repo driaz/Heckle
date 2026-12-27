@@ -932,3 +932,48 @@ The temporary comparison initially failed to load with a missing import
 and missing terrain data. Fixed the comparison, captured both versions,
 removed the temporary setup and confirmed all 15 standard review frames
 saved. No rule refusals, sandbox or firewall denials.
+
+## December 27 — Grumpy Cube on the plaza
+
+Pulled the owner's artwork and mesh at `37b69ee`. The front reference
+shows a rounded blue cube with short arms, two feet and a scowl. The
+unrigged `ref/meshy/Grumpy_Cube.glb` faces +Z with a centred origin,
+1.000 × .902 × .868 dimensions, 12,099 vertex records and 20,990 triangles.
+Its two arms, one foot and eye/brow inserts are separate. The positive-X
+foot is fused to the body. The Blender wrapper's new named build is its
+own commit, `0d57319`.
+
+Added `characters/grumpy_cube.py`, extended `characters/hoppers.py`
+and tracked `assets/character/grumpy_cube.glb` via `.gitignore`. The
+eight-bone skin uses rigid eyes and surrounding facial skin, swinging
+mitts and a blended ankle. The 60 Hz WaddleSlam clip has 13 tracks,
+six alternating steps, a crouch, a leap of 1.597 world units, a short
+hold, a 14-frame drop and a landing squash. It can lean, lift the arms
+and slam. There are no elbows, fingers or facial expression controls.
+Two builds matched byte for byte. After grounding, the maximum position
+difference from the original was below 0.00000003. Indices, normals,
+UVs and all three source maps matched exactly. The mouth has slightly
+square, uneven ends up close. Kept the source finish and shape.
+
+In `src/world63/hoppers.js`, derive travel from the planted ankle and
+turn in midair before dropping straight down. The cube patrols island 51
+from (5.67, 6.12) to (5.98, 7.12), just above the plaza stairs beside
+the red spring. Height .64. No damage, chase, new sound or player
+collision. All four NPC types remain available together for selection.
+
+Added a development review in `src/world63/play.js` and
+`src/world63/hop-review.js` and documented it in `docs/npc-recipe.md`.
+The owner approved `open 'http://localhost:5173/world-63.html?review=cube'`.
+The page writes captures and loops a fixed view. Local frames in
+`shots/` include gameplay `b-1798349429469-1feb1380.jpg`, the six steps
+`b-1798349429486-865a6428.jpg`, the fixed-height jump
+`b-1798349429506-319961f2.jpg` and the close poses
+`b-1798349429523-71c10721.jpg`. No generated artwork or sounds, no
+command refusals, sandbox or firewall denials.
+
+The default full scene went from 1,188,839 triangles and 130 calls to
+1,209,829 and 131. The cube adds 20,990 triangles and one draw. Added
+coverage in `tests/hoppers.test.js` for both directions at 30, 60 and
+120 fps, including sole contact, alternating roll, route clearance,
+jump height, heading and landing. All 41 tests, controller, obstacle,
+shortcut, lint and whitespace checks passed.

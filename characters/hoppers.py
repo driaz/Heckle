@@ -13,6 +13,7 @@ import numpy as np
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).parent))
 import dumpling_back
+import grumpy_cube
 import puff_coat
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 # The December 26 Meshy drop has the filenames swapped.
 SOURCES = {'angry_dumpling': 'puffball', 'puffball': 'angry_dumpling',
-           'angry_dumpling_sa': 'angry_dumpling_sa'}
+           'angry_dumpling_sa': 'angry_dumpling_sa', 'grumpy_cube': 'Grumpy_Cube'}
 
 
 def read(name):
@@ -100,7 +101,7 @@ def ramp(x):
     return t*t*(3-2*t)
 
 
-def parts_of(pos, faces):
+def parts_of(pos, faces, character):
     body, *pieces = connected(pos, faces)
     masks = {'Squash': body, 'Face': np.zeros(len(pos), bool)}
     for g in pieces:
@@ -112,6 +113,10 @@ def parts_of(pos, faces):
             masks['Arm'+side] = g
         else:
             masks['Face'] |= g
+    if character == 'grumpy_cube':
+        # The left foot is continuous with the original shell.
+        assert 'FootL' not in masks
+        masks['FootL'] = np.zeros(len(pos), bool)
     assert len(masks) == 6
     return masks
 
@@ -119,7 +124,9 @@ def parts_of(pos, faces):
 def weights(pos, masks, names, character):
     x, y, z = pos.T
     # The eye inserts and surrounding skin must undergo the same rigid motion.
-    if character == 'angry_dumpling_sa':
+    if character == 'grumpy_cube':
+        face = ramp((.377-abs(x))/.096)*ramp((.28-abs(y-.045))/.106)*ramp((z-.20)/.12)
+    elif character == 'angry_dumpling_sa':
         face = ramp((.332-abs(x))/.118)*ramp((.21-abs(y+.037))/.093)*ramp((z-.155)/.092)
     elif character == 'puffball':
         face = ramp((.405-abs(x))/.112)*ramp((.25-abs(y-.012))/.094)*ramp((z-.14)/.12)
@@ -131,6 +138,10 @@ def weights(pos, masks, names, character):
     torso = masks['Squash']
     paint[torso, names.index('Face')] = face[torso]
     paint[torso, names.index('Squash')] -= face[torso]
+    if character == 'grumpy_cube':
+        ankle = grumpy_cube.ankle_weights(pos, torso)
+        paint[:, names.index('FootL')] = ankle
+        paint[:, names.index('Squash')] -= ankle
     if character == 'angry_dumpling':
         # Only the projecting front branches of the shell are arms.
         arm = ramp((abs(x)-.302)/.084)*ramp((z-.078)/.079)*ramp((.009-y)/.084)
@@ -148,6 +159,7 @@ def skeleton(character, h):
     shoulder, foot = {
         'angry_dumpling': ((.313, h-.056, .183), (.231, .061, .035)),
         'angry_dumpling_sa': ((.342, h-.121, .277), (.267, .056, .129)),
+        'grumpy_cube': ((.378, h-.045, .266), (.222, .061, .05)),
         'puffball': ((.338, h-.034, .25), (.186, .071, .021)),
     }[character]
     joints = {'Root': (None, (0, 0, 0)), 'Body': ('Root', (0, h, 0)),
@@ -283,7 +295,10 @@ def export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat):
     launch, land, end = timing
     doc['scenes'] = [dict(nodes=[0,1], extras=dict(launch=launch/60, land=land/60,
                                                    height=float(np.max(attrs['POSITION'][:,1]))))]
-    clip = dict(name='Hop', samplers=[], channels=[])
+    if name == 'grumpy_cube':
+        doc['scenes'][0]['extras'].update(steps=grumpy_cube.STEPS, beat=grumpy_cube.BEAT/60,
+                                         stride=grumpy_cube.STRIDE, drop=grumpy_cube.DROP/60)
+    clip = dict(name=rig.animation_data.action.name, samplers=[], channels=[])
     doc['animations'] = [clip]
     times = store(np.arange(end+1)[:,None]/60, 'SCALAR', bounds=True)
     tracks = {}
@@ -321,7 +336,7 @@ def build(name):
     doc, parts, attrs, faces = read(name)
     puff = name == 'puffball'
     pos = attrs['POSITION']
-    masks = parts_of(pos, faces)
+    masks = parts_of(pos, faces, name)
     coat = None
     if name == 'angry_dumpling_sa':
         faces = dumpling_back.patch(attrs, faces, masks)
@@ -341,7 +356,8 @@ def build(name):
         coat = (locks, triangles, image)
     pos[:,1] += h
     rig = armature(joints, pos, faces, paint)
-    timing = animate(rig, joints, name, h)
+    timing = (grumpy_cube.animate(rig, joints, h) if name == 'grumpy_cube'
+              else animate(rig, joints, name, h))
     export(name, doc, parts, attrs, faces, joints, paint, rig, timing, coat)
 
 

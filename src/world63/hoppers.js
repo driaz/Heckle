@@ -6,8 +6,38 @@ export const paths = [
   { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
 ]
 
+export const cubePath = {
+  name: 'grumpy_cube', height: .64, island: 51, a: [5.67,6.12], b: [5.98,7.12], pause: .43,
+}
+
 export function dumplingPath(variant) {
   return variant === 'short' ? { ...paths[0], name: 'angry_dumpling_sa' } : paths[0]
+}
+
+// Re-sample after posing so the moving foot follows the terrain too.
+function groundedPose(actor, lawn, action, mixer, place) {
+  const feet = ['FootL','FootR'].map(name => ({
+    bone: actor.getObjectByName(name), offset: 0, sample: new Vector3(),
+  }))
+  return function ground(local) {
+    // Undo the last terrain correction even when the mixer skips a repeat key.
+    for (const foot of feet) foot.bone.position.y -= foot.offset
+    action.time = local
+    mixer.update(0)
+    if (place) place()
+    // The small ripples on a lawn can put the soles at different heights.
+    // Sample under each ankle, then carry the body at their mean elevation.
+    for (const { bone, sample } of feet) {
+      sample.copy(bone.position).multiplyScalar(actor.scale.y)
+        .applyQuaternion(actor.quaternion).add(actor.position)
+      sample.y = lawn.grassHeight(sample)
+    }
+    actor.position.y = (feet[0].sample.y + feet[1].sample.y)/2
+    for (const foot of feet) {
+      foot.offset = (foot.sample.y-actor.position.y)/actor.scale.y
+      foot.bone.position.y += foot.offset
+    }
+  }
 }
 
 // As with Tiny, sample a whole number of cycles along a fixed lawn chord.
@@ -26,9 +56,7 @@ export function hopPatrol(model, surfaces, path) {
   const cycle = clip.duration
   const leg = (path.hops+1)*cycle + path.pause
   const root = actor.getObjectByName('Root')
-  const feet = ['FootL','FootR'].map(name => ({
-    bone: actor.getObjectByName(name), offset: 0, sample: new Vector3(),
-  }))
+  const ground = groundedPose(actor,lawn,action,mixer)
   let clock = 0
 
   function pose(time) {
@@ -42,22 +70,7 @@ export function hopPatrol(model, surfaces, path) {
     actor.position.lerpVectors(a,b,lap%2 ? 1-fraction : fraction)
     const pivot = turn ? MathUtils.smoothstep(air,0,1) : Number(step > path.hops)
     actor.rotation.y = yaw + Math.PI*(lap%2 + pivot)
-    // Undo the last terrain correction even when the mixer skips a repeat key.
-    for (const foot of feet) foot.bone.position.y -= foot.offset
-    action.time = local
-    mixer.update(0)
-    // The small ripples on a lawn can put the soles at different heights.
-    // Sample under each ankle, then carry the body at their mean elevation.
-    for (const { bone, sample } of feet) {
-      sample.copy(bone.position).multiplyScalar(actor.scale.y)
-        .applyQuaternion(actor.quaternion).add(actor.position)
-      sample.y = lawn.grassHeight(sample)
-    }
-    actor.position.y = (feet[0].sample.y + feet[1].sample.y)/2
-    for (const foot of feet) {
-      foot.offset = (foot.sample.y-actor.position.y)/actor.scale.y
-      foot.bone.position.y += foot.offset
-    }
+    ground(local)
     if (turn) actor.position.y -= .58*root.position.y*actor.scale.y
   }
 
@@ -78,8 +91,57 @@ export function hopPatrol(model, surfaces, path) {
   return { actor, pose, update, cycle, leg, yaw, path }
 }
 
+// Drive travel from the supporting foot in the Blender clip. The first
+// and last steps are half length. The entire jump stays over the endpoint.
+export function cubePatrol(model, surfaces, path = cubePath) {
+  const actor = model.scene
+  const { height, launch, drop, steps, beat, stride } = actor.userData
+  actor.scale.setScalar(path.height/height)
+  const lawn = surfaces.find(s => s.island === path.island)
+  const a = new Vector3(path.a[0],0,path.a[1])
+  const b = new Vector3(path.b[0],0,path.b[1])
+  const yaw = Math.atan2(b.x-a.x,b.z-a.z)
+  const mixer = new AnimationMixer(actor)
+  const clip = AnimationClip.findByName(model.animations,'WaddleSlam')
+  const action = mixer.clipAction(clip).play()
+  const cycle = clip.duration
+  const leg = cycle + path.pause
+  const feet = ['FootR','FootL'].map(name => actor.getObjectByName(name))
+  const rest = feet.map(foot => foot.position.z)
+  const strideScale = a.distanceTo(b)/((steps-1)*stride*actor.scale.z)
+  let clock = 0
+  const correction = [0,0]
+  function place() {
+    const lap = Math.floor(clock/leg)
+    const local = clock-lap*leg
+    const step = Math.min(steps-1,Math.floor(local/beat))
+    const pivot = MathUtils.smoothstep(local,launch,drop)
+    actor.rotation.y = yaw + Math.PI*(lap%2 + pivot)
+    const i = step%2
+    const offset = feet[i].position.z-rest[i]
+    const fraction = MathUtils.clamp((step-offset/stride)/(steps-1),0,1)
+    actor.position.lerpVectors(a,b,lap%2 ? 1-fraction : fraction)
+    for (let j=0;j<2;j++) {
+      correction[j] = (feet[j].position.z-rest[j])*(strideScale-1)
+      feet[j].position.z += correction[j]
+    }
+  }
+  const ground = groundedPose(actor,lawn,action,mixer,place)
+  function pose(time) {
+    clock = time%(2*leg)
+    const local = clock%leg
+    for (let j=0;j<2;j++) feet[j].position.z -= correction[j]
+    ground(local >= cycle ? 0 : local)
+  }
+  pose(0)
+  function update(dt) {
+    pose(clock+dt)
+  }
+  return { actor, pose, update, cycle, leg, yaw, path }
+}
+
 export async function loadHopper(group, surfaces, path) {
-  const urls = import.meta.glob('../../assets/character/{angry_dumpling,angry_dumpling_sa,puffball}.glb', {
+  const urls = import.meta.glob('../../assets/character/{angry_dumpling,angry_dumpling_sa,puffball,grumpy_cube}.glb', {
     eager: true, query: '?url', import: 'default',
   })
   const loader = new GLTFLoader()
@@ -89,7 +151,9 @@ export async function loadHopper(group, surfaces, path) {
     part.receiveShadow = true
     // Cover the full jump, independent of which pose first enters the view.
     const h = model.scene.userData.height
-    part.boundingSphere = new Sphere(new Vector3(0,.85*h,0),1.24*h)
+    part.boundingSphere = path.name === 'grumpy_cube'
+      ? new Sphere(new Vector3(0,1.75*h,0),2.05*h)
+      : new Sphere(new Vector3(0,.85*h,0),1.24*h)
     if (path.name === 'puffball' && part.material.name !== 'Lilac locks') {
       part.material.emissiveMap = part.material.map
       part.material.emissive.setRGB(.26,.23,.26)
@@ -115,9 +179,9 @@ export async function loadHopper(group, surfaces, path) {
     }
   })
   group.add(model.scene)
-  return hopPatrol(model,surfaces,path)
+  return path.name === 'grumpy_cube' ? cubePatrol(model,surfaces,path) : hopPatrol(model,surfaces,path)
 }
 
 export function addHoppers(group, surfaces, variant) {
-  return Promise.all([dumplingPath(variant), ...paths.slice(1)].map(path => loadHopper(group,surfaces,path)))
+  return Promise.all([dumplingPath(variant), ...paths.slice(1), cubePath].map(path => loadHopper(group,surfaces,path)))
 }
