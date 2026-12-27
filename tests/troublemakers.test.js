@@ -71,12 +71,24 @@ test('Tiny commits to one short dive, skids to a stop and returns after a dodge'
       const pos = walker.actor.position
       const direction = i ? new Vector3(1,0,0) : new Vector3(0,0,1)
       const target = pos.clone().addScaledVector(direction,i ? 1.04 : 1.23)
+      const dust = walker.actor.parent.getObjectByName('Slide dust')
+      let anchor
       let begin, from, previous = 0, lastSpeed = Infinity
       const states = new Set()
       for (let frame=0; frame<5*fps; frame++) {
         walker.update(1/fps,target)
         states.add(walker.state)
         assert(inset(lawn,pos) >= troublemakers.edgeMargin)
+        const age = walker.diveTime-troublemakers.dive.land
+        if (age<0 || age>.83) assert(!dust.visible)
+        if (age>=0 && age<.6) {
+          assert(dust.visible)
+          anchor ??= dust.position.clone()
+          assert(dust.position.equals(anchor))
+          const origins = dust.geometry.getAttribute('origin')
+          assert(Math.abs(origins.getZ(0)+.065)<1e-6)
+          if (age>.48) assert(origins.getZ(origins.count-1)>.15)
+        }
         if (walker.state !== 'dive') continue
         if (begin === undefined) {
           begin = frame

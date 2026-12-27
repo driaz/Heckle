@@ -389,7 +389,7 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
   const focus = player.position.clone().add(new Vector3(0,.30,-.40))
   camera.position.copy(focus).add(new Vector3(2.5,.62,.63))
   camera.lookAt(focus)
-  const labels = new Map([[0,'Caught up'],[10,'Crouch'],[21,'Dive'],[30,'Contact'],[58,'Skid'],[82,'Up again']])
+  const labels = new Map([[21,'Dive'],[30,'Contact'],[37,'Slide'],[46,'Skid'],[58,'Stop'],[78,'Up again']])
   begin = undefined
   count = 0
   for (let i=0; i<180; i++) {
@@ -412,6 +412,16 @@ export async function rollReview({ renderer, scene, view, output, patrols, playe
     ctx.drawImage(renderer.domElement,x,y)
     ctx.fillStyle = '#fff7df'
     ctx.fillText(labels.get(frame)+'    '+(frame/60).toFixed(2)+' s',x+12,y+h+22)
+    if (frame === 46) {
+      // Check the trail at normal play distance as well as from the side.
+      resize(1280,720,52)
+      view.update(player.position,0,true)
+      output.draw()
+      await save(renderer,renderer.domElement)
+      resize(w,h,26)
+      camera.position.copy(focus).add(new Vector3(2.5,.62,.63))
+      camera.lookAt(focus)
+    }
     count++
     if (count === labels.size) break
   }
@@ -460,30 +470,36 @@ export async function contactReview({ renderer, view, output, patrols, player, r
 
   const cube = patrols.hoppers.find(h => h.path.name === 'grumpy_cube')
   const { drop } = cube.actor.userData
-  cube.pose(drop)
-  const under = createPlayer(surfaces,cube.actor.position)
-  const slam = npcContacts({ walkers:[], hoppers:[cube] },surfaces)
-  focus.copy(under.position).add(new Vector3(-.87,1.23,-.87))
-  camera.position.copy(focus).add(new Vector3(-4.1,1.22,4.1))
-  camera.lookAt(focus)
-  const frames = [0,18,21,25,32,72]
-  i = 0
-  for (let frame=0; frame<=frames.at(-1); frame++) {
-    cube.pose(drop+frame*tick)
-    under.step({})
-    slam(under,tick)
-    if (frame !== frames[i]) continue
-    rusty.pose(under,0)
-    output.draw()
-    const x = i%3*w, y = Math.floor(i/3)*(h+32)
-    ctx.fillStyle = '#132b42'
-    ctx.fillRect(x,y,w,h+32)
-    ctx.drawImage(renderer.domElement,x,y)
-    ctx.fillStyle = '#fff7df'
-    ctx.fillText(['Overhead','Descent','Contact','Push','Landing','Clear'][i]+'    '+(frame*tick).toFixed(2)+' s',x+12,y+h+22)
-    i++
+  // Compare a direct hit with a player standing inside the ring, clear of the body.
+  for (const offset of [0,.63]) {
+    cube.pose(drop)
+    const start = cube.actor.position.clone().add(new Vector3(-offset,0,-offset))
+    const under = createPlayer(surfaces,start)
+    const slam = npcContacts({ walkers:[], hoppers:[cube] },surfaces)
+    focus.copy(cube.actor.position).add(new Vector3(-.87-offset/2,1.1,-.87-offset/2))
+    camera.position.copy(focus).add(new Vector3(-4.6,2.6,4.6))
+    camera.lookAt(focus)
+    const frames = offset ? [0,26,29,35,44,88] : [0,18,21,25,32,72]
+    const labels = offset ? ['Beside','Descent','Impact','Dust ring','Push','Clear'] :
+      ['Overhead','Descent','Contact','Push','Landing','Clear']
+    i = 0
+    for (let frame=0; frame<=frames.at(-1); frame++) {
+      if (frame) cube.update(tick)
+      under.step({})
+      slam(under,tick)
+      if (frame !== frames[i]) continue
+      rusty.pose(under,0)
+      output.draw()
+      const x = i%3*w, y = Math.floor(i/3)*(h+32)
+      ctx.fillStyle = '#132b42'
+      ctx.fillRect(x,y,w,h+32)
+      ctx.drawImage(renderer.domElement,x,y)
+      ctx.fillStyle = '#fff7df'
+      ctx.fillText(labels[i]+'    '+(frame*tick).toFixed(2)+' s',x+12,y+h+22)
+      i++
+    }
+    await save(renderer,canvas)
   }
-  await save(renderer,canvas)
   output.dispose()
   location.replace(location.pathname+location.search.replace(/review=contacts&?/,''))
 }

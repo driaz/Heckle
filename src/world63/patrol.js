@@ -4,6 +4,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { troublemakers as tune } from './tuning.js'
 import { inset } from './collision.js'
 import { addHoppers } from './hoppers.js'
+import { slideDust } from './dust.js'
 import { chase } from './chase.js'
 
 // Backward travel of each planted foot is about .27 model units per step.
@@ -51,11 +52,13 @@ export function patrol(group, surfaces, model, path) {
   const offset = path.offset * duration
   pose(offset)
   const pursuit = chase(actor,lawn,surfaces)
+  const dust = slideDust(group,actor,tune.dive.slide-tune.dive.land)
   let clock = offset
   function update(dt, target, audio) {
     const previous = pursuit.diveTime
     const step = target ? pursuit.update(dt,target,audio?.alert) : null
     const t = pursuit.diveTime
+    dust(t-tune.dive.land)
     if (previous < tune.dive.land-1e-8 && t >= tune.dive.land-1e-8) {
       audio?.slide?.(actor.position.distanceTo(target))
     }

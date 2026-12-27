@@ -1,7 +1,7 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { slamDust } from './slam-dust.js'
+import { slamDust } from './dust.js'
 import { rollAttack } from './roll-attack.js'
 
 export const paths = [
@@ -146,7 +146,9 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   const strideScale = a.distanceTo(b)/((steps-1)*stride*actor.scale.z)
   let clock = 0
   // The full width including the mitts is one model unit.
-  const dust = slamDust(actor,1)
+  const radius = 1.5
+  const dust = slamDust(actor,1,radius)
+  let landed = false
   const correction = [0,0]
   function place() {
     const lap = Math.floor(clock/leg)
@@ -165,6 +167,7 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   }
   const ground = groundedPose(actor,lawn,action,mixer,place)
   function pose(time) {
+    landed = false
     clock = time%(2*leg)
     const local = clock%leg
     for (let j=0;j<2;j++) feet[j].position.z -= correction[j]
@@ -175,19 +178,21 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   function update(dt, target, audio) {
     const before = clock%leg
     pose(clock+dt)
-    if (!target || !audio) return
     const after = clock%leg
     const start = after < before ? before-leg : before
+    landed = start < land && after >= land
+    if (!target || !audio) return
     // Let the soft onset swell into the peak tilt midway through the step.
     const step = Math.floor(after/beat)
     const cue = (step+.25)*beat
     if (step < steps && start < cue && after >= cue) {
       audio.wobble?.(step%2 === 0,actor.position.distanceTo(target))
     }
-    if (start < land && after >= land) audio.slam?.(actor.position.distanceTo(target))
+    if (landed) audio.slam?.(actor.position.distanceTo(target))
   }
   return {
     actor, pose, update, cycle, leg, yaw, path,
+    get slamRadius() { return landed ? radius*actor.scale.x : 0 },
     get state() {
       const local = clock%leg
       return local >= drop && local <= land ? 'slam' : 'waddle'

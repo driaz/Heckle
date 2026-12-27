@@ -389,10 +389,10 @@ test('a roll recoils on contact once, while a jump or dodge lets it pass',async 
   }
 })
 
-test('Cube only gives the strongest push under the descending footprint, once per slam',async () => {
+test('a direct cube hit gives one strong push without doubling up at landing',async () => {
   const cube = cubePatrol(await loadRig(cubePath.name),surfaces)
   const { drop, land } = cube.actor.userData
-  for (const offset of [0,.18,.67]) {
+  for (const offset of [0,.18]) {
     cube.pose(drop)
     const player = createPlayer(surfaces,cube.actor.position.clone().add(new Vector3(offset,0,0)))
     const origin = player.position.clone()
@@ -400,21 +400,47 @@ test('Cube only gives the strongest push under the descending footprint, once pe
     let first
     for (let frame=0; frame<120; frame++) {
       const time = drop+frame*tick
-      cube.pose(time)
+      if (frame) cube.update(tick)
       player.step({})
       resolve(player,tick)
       assert(player.grounded)
       if (player.position.distanceTo(origin)>.001) first ??= time
     }
     const travel = player.position.distanceTo(origin)
-    if (offset === .67) {
-      assert.equal(first,undefined)
-      assert.equal(travel,0)
-    } else {
-      assert(first>drop+.14 && first<land)
-      // The centered hit has a clear diagonal. The offset hit meets the rim.
-      if (!offset) assert(Math.abs(travel-2.325)<.01)
-      else assert(travel>1.25 && travel<1.65)
+    assert(first>drop+.14 && first<land)
+    // The centered hit has a clear diagonal. The offset hit meets the rim.
+    if (!offset) assert(Math.abs(travel-2.325)<.01)
+    else assert(travel>1.25 && travel<1.65)
+  }
+})
+
+test('both cubes push outward inside the dust circle only on touchdown',async () => {
+  for (const path of [cubePath,farCubePath]) {
+    const cube = cubePatrol(await loadRig(path.name),surfaces,path)
+    const { land } = cube.actor.userData
+    const dust = cube.actor.getObjectByName('Slam dust')
+    const radius = dust.material.uniforms.outerRadius.value*cube.actor.scale.x
+    const dir = new Vector3(-1,0,path === cubePath ? -1 : 1).normalize()
+    for (const mode of ['inside','rim','outside','jump','late']) {
+      cube.pose(land-4.5*tick)
+      const offset = mode === 'rim' ? radius-.001 : mode === 'outside' || mode === 'late' ? radius+.001 : .72
+      const player = createPlayer(surfaces,cube.actor.position.clone().addScaledVector(dir,offset))
+      const resolve = npcContacts({ walkers:[], hoppers:[cube] },surfaces)
+      let origin = player.position.clone()
+      for (let i=0;i<70;i++) {
+        cube.update(tick)
+        player.step({ pressed:mode === 'jump' && i===0, held:true })
+        if (mode === 'late' && i===5) {
+          player.position.addScaledVector(dir,-.15)
+          origin = player.position.clone()
+        }
+        assert.equal(cube.slamRadius,i===4 ? radius : 0)
+        resolve(player,tick)
+        const delta = player.position.clone().sub(origin).setY(0)
+        if (i<=4 || !['inside','rim'].includes(mode)) assert.equal(delta.length(),0)
+        else if (i===5) assert(delta.dot(dir)>.1)
+        if (i===69 && mode==='inside' && path===cubePath) assert(Math.abs(delta.length()-2.325)<.03)
+      }
     }
   }
 })

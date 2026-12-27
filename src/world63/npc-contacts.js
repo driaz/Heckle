@@ -41,10 +41,19 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
     const { position:p, velocity:v } = player
     for (const body of bodies) {
       const { npc, root } = body
-      const { actor, state, path } = npc
+      const { actor, state, path, slamRadius = 0 } = npc
       const t = npc.diveTime
-      if (state !== 'dive' && state !== 'slam') body.nudged = false
+      if (state !== 'dive' && state !== 'slam' && !slamRadius) body.nudged = false
       const a = actor.position
+      // Only the instant of ground contact counts. A direct hit on the
+      // way down already delivered the impulse, even if still in the ring.
+      if (slamRadius && !body.nudged && player.grounded && player.island === path.island &&
+          Math.abs(p.y-a.y)<.1 && Math.hypot(p.x-a.x,p.z-a.z)<=slamRadius) {
+        impulse.set(p.x-a.x,0,p.z-a.z)
+        if (impulse.lengthSq()<.025**2) impulse.set(-1,0,-1)
+        impulse.setLength(knockback.slam)
+        body.nudged = true
+      }
       if (Math.abs(p.x-a.x)>1 || Math.abs(p.z-a.z)>1) continue
       const roll = state === 'roll' || state === 'recoil'
       // Follow vertical jump keys, ignoring the rotating pivot in a roll.
@@ -62,7 +71,7 @@ export function npcContacts({ walkers, hoppers }, surfaces) {
       const dx = p.x-a.x-.16*lean*Math.sin(yaw), dz = p.z-a.z-.16*lean*Math.cos(yaw)
       const distance = Math.hypot(dx,dz)
       // The cube has a flat underside. Use its oriented square plus Rusty's
-      // round footprint so a corner can connect without an area shockwave.
+      // round footprint for direct contact, independently of the dust ring.
       let radius = path ? height*.5 : .165
       if (path?.name === 'grumpy_cube' && distance > 0) {
         const x = Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))

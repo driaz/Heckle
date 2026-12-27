@@ -1232,3 +1232,34 @@ Idle full scene remains 1,249,148/133 short or 1,249,890/133 long,
 plus 132 triangles and one call per visible ring. All 63 tests, changed-file
 lint and whitespace passed. No generated image or sound assets, command
 refusals, firewall blocks or sandbox denials.
+
+## December 27 — Tiny's skid trail and the cube's impact circle
+
+Tiny leaves a short, low trail from belly contact through the end of the
+slide. The puffs stay behind him and fade before he stands. The first
+pass was faint on sand. Increased reach, lifetime and contrast. The
+trail is still subtle from the follow camera, especially behind Rusty's
+tail. The side strip shows it clearly. All three patrols share the
+effect code with the cube rings in `src/world63/dust.js`.
+
+Both cubes use the dust ring's full radius of 1.5 cube widths for a
+single outward shove at touchdown. Rusty's feet must be in the circle
+and grounded on the same lawn. A direct hit during descent counts once.
+Jumping clear or walking into fading dust is safe. Existing ledge and
+spring protection still limits travel. No health or damage rules added.
+
+The owner approved `open 'http://localhost:5173/world-63.html?review=roll&dumpling=short'`
+three times and `open 'http://localhost:5173/world-63.html?review=contacts&dumpling=short'`
+once. Compared the first trail in `shots/b-1798352600813-5aed2b49.jpg`
+with `shots/b-1798352770807-ce61ccf1.jpg` and the follow view in
+`shots/b-1798352770796-62bf88bf.jpg`. Checked the direct and nearby
+hits in `shots/b-1798352861523-d5fdbf94.jpg` and
+`shots/b-1798352861541-8ec43235.jpg`.
+
+The follow view during the skid used 1,022,014 triangles and 87 calls.
+Each active trail adds 48 triangles and one call. The cube comparison
+ended at 776,809 triangles and 78 calls. Idle full scene stays within the
+session budget at 1,249,148 triangles and 133 calls with
+short arms or 1,249,890 and 133 with long arms. All 64 tests, changed-file
+lint and whitespace checks passed. No generated image or sound assets,
+command refusals, firewall blocks or sandbox denials for this work.
