@@ -136,7 +136,7 @@ export async function hopReview({ renderer, scene, view, output, patrols, review
     const focus = cube.actor.position.clone()
     focus.y += .28
     resize(420,308,29)
-    aim(focus,cube.yaw+.40,2.42,.86)
+    aim(focus,cube.yaw+.40,3.32,1.18)
     const sheet = document.createElement('canvas')
     sheet.width = 1260
     sheet.height = 680
@@ -154,7 +154,7 @@ export async function hopReview({ renderer, scene, view, output, patrols, review
     }
     await save(renderer,sheet)
     resize(860,680,30)
-    aim(focus,cube.yaw,1.15,3.35)
+    aim(focus,cube.yaw,1.39,4.05)
     cube.pose(cube.leg+land+.16)
     await snap()
     output.dispose()

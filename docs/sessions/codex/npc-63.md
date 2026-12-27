@@ -1213,3 +1213,22 @@ with one burst is 1,249,236/134 short or 1,249,978/134 long.
 All 63 tests, changed-file lint and whitespace checks passed. Verified
 four landings on each cube at 30, 60 and 120 fps, including muted playback.
 No command refusals, firewall blocks or sandbox denials.
+
+## December 27 — wider slam dust
+
+Increased the outer radius in `src/world63/slam-dust.js` by 50% to
+1.5 cube widths. The ring is now about three widths across. Kept the
+launch height and .52 s fade and increased the number of sprites to 66
+to preserve coverage. Widened the close cameras in `src/world63/hop-review.js`.
+The dust can reach the spring base. The physical impact is unchanged.
+
+The owner approved `open 'http://localhost:5173/world-63.html?review=cubes&dumpling=short'`.
+Checked both landings in `shots/b-1798352487351-f7117e93.jpg` and
+`shots/b-1798352487366-7584ce33.jpg`, the fade in
+`shots/b-1798352487388-92f934a0.jpg` and the diameter in
+`shots/b-1798352487400-4f55b462.jpg`. Plaza view cost went from
+776,675 triangles and 76 calls to 776,807 and 77 during the effect.
+Idle full scene remains 1,249,148/133 short or 1,249,890/133 long,
+plus 132 triangles and one call per visible ring. All 63 tests, changed-file
+lint and whitespace passed. No generated image or sound assets, command
+refusals, firewall blocks or sandbox denials.
