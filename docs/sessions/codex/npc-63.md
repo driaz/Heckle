@@ -1187,3 +1187,29 @@ for the alternating jumps. Short-arm scene measured 1,249,148 triangles
 and 133 calls, up 20,990 triangles and one call from 1,228,158 and 132.
 Long-arm equivalent is 1,249,890 and 133. No new generated media,
 command refusals, firewall blocks or sandbox denials.
+
+## December 27 — Grumpy Cube landing dust
+
+Added `src/world63/slam-dust.js`. Each cube has a single instanced batch
+of 28 soft, warm dust puffs and 16 small grains. They spread to a diameter
+of about two cube widths, lift off the ground and disappear within .52 s.
+The clock in `src/world63/hoppers.js` uses the existing ground-contact key
+even when muted or previewing a single pose. The visual effect does not
+change collision, pushback, timing or sound. No new generated image or
+audio assets. The sprites use a procedural shader.
+
+Updated `src/world63/hop-review.js` and `tests/hoppers.test.js`. The owner
+approved `open 'http://localhost:5173/world-63.html?review=cubes&dumpling=short'`.
+Reviewed `shots/b-1798352409423-f73399d8.jpg` and
+`shots/b-1798352409437-f251e42a.jpg` for both placements,
+`shots/b-1798352409455-bab0b5cb.jpg` for the timing and
+`shots/b-1798352409467-f11832c0.jpg` for the ring diameter. The effect
+stays low and leaves the frown readable. The full short-arm scene remains
+at 1,249,148 triangles and 133 calls when idle. The two staggered bursts
+do not overlap. Either adds 88 triangles and one call while visible
+(measured plaza view 776,675/76 to 776,763/77). Full-scene equivalent
+with one burst is 1,249,236/134 short or 1,249,978/134 long.
+
+All 63 tests, changed-file lint and whitespace checks passed. Verified
+four landings on each cube at 30, 60 and 120 fps, including muted playback.
+No command refusals, firewall blocks or sandbox denials.

@@ -126,10 +126,37 @@ export async function hopReview({ renderer, scene, view, output, patrols, review
     const center = new Vector3(6.35,2.10,4.72)
     resize(1220,760,36)
     aim(center,-1.17,7.4,3.6)
-    for (const time of [0,.58,2.47]) {
+    for (const time of [0,.58,2.47,1.12,3.01]) {
       for (const cube of cubes) cube.pose(time+(cube.path.phase ?? 0)*cube.leg)
       await snap()
     }
+    const cube = cubes[0]
+    const { land } = cube.actor.userData
+    cube.pose(cube.leg+land)
+    const focus = cube.actor.position.clone()
+    focus.y += .28
+    resize(420,308,29)
+    aim(focus,cube.yaw+.40,2.42,.86)
+    const sheet = document.createElement('canvas')
+    sheet.width = 1260
+    sheet.height = 680
+    const ctx = sheet.getContext('2d')
+    ctx.fillStyle = '#132b42'
+    ctx.fillRect(0,0,sheet.width,sheet.height)
+    ctx.fillStyle = '#fff7df'
+    ctx.font = 'bold 16px system-ui'
+    for (const [i,age] of [0,.06,.14,.24,.36,.52].entries()) {
+      cube.pose(cube.leg+land+age)
+      output.draw()
+      const x = i%3*420, y = Math.floor(i/3)*340
+      ctx.drawImage(renderer.domElement,x,y)
+      ctx.fillText(age ? '+'+Math.round(age*1000)+' ms' : 'Contact',x+12,y+330)
+    }
+    await save(renderer,sheet)
+    resize(860,680,30)
+    aim(focus,cube.yaw,1.15,3.35)
+    cube.pose(cube.leg+land+.16)
+    await snap()
     output.dispose()
     location.replace(location.pathname+(location.search.includes('dumpling=short') ? '?dumpling=short' : ''))
     return

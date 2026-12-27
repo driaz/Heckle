@@ -652,3 +652,33 @@ test('the two plaza cubes stay across the spring and alternate slams',async () =
     }
   }
 })
+
+test('both cubes kick up dust at each landing and clear it before walking, even muted',async () => {
+  for (const path of [cubePath,farCubePath]) {
+    const cube = cubePatrol(await loadRig(path.name),surfaces,path)
+    const dust = cube.actor.getObjectByName('Slam dust')
+    const { land } = cube.actor.userData
+    assert.equal(dust.visible,false)
+    assert.equal(dust.material.depthWrite,false)
+    for (const fps of [30,60,120]) {
+      cube.pose((path.phase ?? 0)*cube.leg)
+      let bursts = 0, start
+      for (let frame=1;frame<=Math.ceil(4*cube.leg*fps);frame++) {
+        const visible = dust.visible
+        cube.update(1/fps)
+        if (dust.visible && !visible) {
+          bursts++
+          start = frame
+          const local = (frame/fps+(path.phase ?? 0)*cube.leg)%cube.leg
+          assert(Math.abs(local-land)<=1/fps+1e-6)
+        }
+        if (dust.visible) {
+          const age = dust.material.uniforms.age.value
+          assert(age>=0 && age<1)
+          assert.equal(cube.state,'waddle')
+        } else if (visible) assert(Math.abs((frame-start)/fps-.52)<=1/fps+1e-6)
+      }
+      assert.equal(bursts,4)
+    }
+  }
+})

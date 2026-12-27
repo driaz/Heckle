@@ -1,6 +1,7 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { slamDust } from './slam-dust.js'
 import { rollAttack } from './roll-attack.js'
 
 export const paths = [
@@ -144,6 +145,8 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   const rest = feet.map(foot => foot.position.z)
   const strideScale = a.distanceTo(b)/((steps-1)*stride*actor.scale.z)
   let clock = 0
+  // The full width including the mitts is one model unit.
+  const dust = slamDust(actor,1)
   const correction = [0,0]
   function place() {
     const lap = Math.floor(clock/leg)
@@ -166,6 +169,7 @@ export function cubePatrol(model, surfaces, path = cubePath) {
     const local = clock%leg
     for (let j=0;j<2;j++) feet[j].position.z -= correction[j]
     ground(local >= cycle ? 0 : local)
+    dust(local-land)
   }
   pose((path.phase ?? 0)*leg)
   function update(dt, target, audio) {
