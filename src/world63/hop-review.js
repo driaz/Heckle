@@ -206,6 +206,9 @@ export async function dumplingReview({ renderer, scene, view, output, patrols, s
     }
     await save(renderer,sheet)
   }
+  // Check the rear pleats from two angles, including a compressed pose.
+  await compare(510,440,22,2.09,.58,[0,22,33],Math.PI)
+  await compare(510,440,22,2.09,.78,[0,22,33],-2.36)
   await compare(620,510,22,2.02,.13,[0])
   await compare(800,540,52,4.32,2.1,[0])
   await compare(335,310,23,2.4,.18,[0,10,14,22,33,48])

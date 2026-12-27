@@ -105,3 +105,28 @@ for (const path of variants) {
     }
   })
 }
+
+test('only Dumpling squishes once per landing, including the softer pivots',async () => {
+  for (const path of variants) {
+    for (const fps of [15,30,60,120]) {
+      const { update, pose, actor, leg, cycle } = hopPatrol(await loadRig(path.name),surfaces,path)
+      const target = new Vector3(-9,2,14)
+      const hits = []
+      const audio = { squish(turn, distance) {
+        assert.equal(distance,actor.position.distanceTo(target))
+        hits.push(turn)
+      } }
+      pose(actor.userData.land)
+      for (let frame=1;frame<=Math.ceil(4*leg*fps);frame++) {
+        const count = hits.length
+        update(1/fps,target,audio)
+        if (hits.length !== count) {
+          const t = frame/fps%leg
+          assert(Math.abs(t%cycle-actor.userData.land) <= 1/fps+1e-6)
+        }
+      }
+      const expected = Array.from({length:16},(_,i) => i%4===3)
+      assert.deepEqual(hits,path.name === 'puffball' ? [] : expected)
+    }
+  }
+})

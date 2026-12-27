@@ -809,3 +809,36 @@ Owner approved `open 'http://localhost:5173/world-63.html?review=dumpling'`.
 No other manual approvals, command refusals, sandbox or firewall denials.
 No new generated artwork or sound. The existing untracked files are
 untouched.
+
+## December 27 — Landing squish and rear fold inspection
+
+Added a 190 ms Web Audio effect in `src/world63/effects.js` for both
+Dumplings. A soft impact, filtered air and falling then rising squeak
+follow the landing. Playback speed varies slightly. Pivots play at 58%
+gain and 10% faster. Gain starts at .14 in `tuning.js` and fades to zero
+by seven world units. The existing master mute and hidden-page gate apply.
+`patrol.js` passes the listener and effects to `hoppers.js`. The contact
+test uses the clip's landing time and skips the idle. Puffball remains
+silent. No change to music or the Troublemakers.
+
+`tests/hoppers.test.js` verifies one sound per landing through four legs
+at 15, 30, 60 and 120 fps. All 11 hopper and Troublemaker tests passed.
+Checked finite audio with zero endpoints at 44.1, 48 and 96 kHz. The
+local, untracked code-rendered audition is
+`assets/audio/sfx/preview-dumpling-squish.wav` (three hops and a pivot).
+No generated artwork, remote audio, or new runtime media files.
+
+Added rear views to `src/world63/hop-review.js`. The short-arm model has
+a small oval at the end of one fold and a groove terminating in a dent
+next to it. These are present at rest in the Meshy source. All 11,203
+positions match the rigged bind mesh to within 0.00000004 after grounding.
+Indices, UVs, normals and all source maps are byte-identical. No geometry
+change made. The exact cause during model generation is unknown.
+
+The owner approved another
+`open 'http://localhost:5173/world-63.html?review=dumpling'`.
+See `shots/b-1798347738865-d10b3b76.jpg` and
+`shots/b-1798347738884-373e5d83.jpg` for both backs through the hop.
+The full scene remains at 1,188,546 triangles and 130 calls with short
+arms, 1,188,917 and 130 with long arms. No other manual approvals,
+rule refusals, firewall or sandbox denials.

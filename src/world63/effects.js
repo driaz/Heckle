@@ -78,6 +78,27 @@ function paw(context, seed, hz) {
   })
 }
 
+// A padded impact, air squeezed out of the dough, then a little release
+// as the body recovers. Render once and vary the speed on each landing.
+export function dumplingSquish(context) {
+  const random = randomStream(6317)
+  let thump = 0, squeak = 0, soft = 0, air = 0, wobble = 0
+  return sample(context,.19,(t,dt) => {
+    const noise = random(-1,1)
+    soft += (noise-soft)*(1-Math.exp(-tau*390*dt))
+    air += (noise-air)*(1-Math.exp(-tau*1450*dt))
+    wobble += (noise-wobble)*(1-Math.exp(-tau*67*dt))
+    thump += tau*(91+156*Math.exp(-61*t))*dt
+    const squeeze = Math.exp(-(((t-.052)/.038)**2))
+    const release = Math.exp(-(((t-.112)/.025)**2))
+    squeak += tau*(365-197*squeeze+153*release+140*wobble)*dt
+    const body = (.82*Math.sin(thump)+.55*soft)*Math.exp(-36*t)
+    const rubber = Math.sin(squeak)+.22*Math.sin(2*squeak)
+    const puff = (.32*rubber + .95*(air-soft))*(.86*squeeze+.42*release)
+    return (body+puff)*(1-Math.exp(-360*t))
+  })
+}
+
 function bounce(context) {
   // A quick compression into one curved upward squeak. The brighter
   // harmonics fall away early, leaving a soft, rounded tip to the glide.
@@ -189,6 +210,8 @@ async function loadCoin(context) {
 export function gameEffects(context, output) {
   const jumpSound = bounce(context)
   const springSound = boing(context)
+  const squishSound = dumplingSquish(context)
+  const squishRate = randomStream(6391)
   const alertSound = growl(context)
   const left = paw(context, 6361, 223)
   const right = paw(context, 6316, 195)
@@ -244,5 +267,10 @@ export function gameEffects(context, output) {
     const near = 1/(1+.11*distance*distance)
     play(isLeft ? left : right, effects.patter*near, 1)
   }
-  return { jump, step, coin, spring, alert, patter }
+  function squish(turn, distance) {
+    if (distance >= 7) return
+    const near = (1-(distance/7)**2)**2
+    play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
+  }
+  return { jump, step, coin, spring, alert, patter, squish }
 }

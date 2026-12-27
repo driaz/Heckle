@@ -2,7 +2,7 @@ import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 export const paths = [
-  { name: 'angry_dumpling', height: .57, island: 9, a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5 },
+  { name: 'angry_dumpling', height: .57, island: 9, a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
   { name: 'puffball', height: .49, island: 57, a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62 },
 ]
 
@@ -62,9 +62,18 @@ export function hopPatrol(model, surfaces, path) {
   }
 
   pose(0)
-  function update(dt) {
+  function update(dt, target, audio) {
+    const before = clock%leg
     clock = (clock+dt)%(2*leg)
     pose(clock)
+    // Only the live clock emits contacts. Include the pivot and skip the
+    // idle interval even if a frame spans the exact landing key.
+    const after = clock%leg
+    const step = Math.floor(after/cycle)
+    const contact = step*cycle + land
+    if (target && path.landing && step <= path.hops && before < contact && after >= contact) {
+      audio?.[path.landing]?.(step === path.hops, actor.position.distanceTo(target))
+    }
   }
   return { actor, pose, update, cycle, leg, yaw, path }
 }

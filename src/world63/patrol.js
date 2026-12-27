@@ -126,7 +126,7 @@ export async function addPatrols(scene, surfaces, variant, dumpling) {
   scene.add(group)
   const walkers = tune.patrols.map(path => patrol(group, surfaces, model, path))
   function update(dt, target, audio) {
-    for (const hopper of hoppers) hopper.update(dt)
+    for (const hopper of hoppers) hopper.update(dt,target,audio)
     for (const walker of walkers) walker.update(dt,target,audio)
   }
   return { group, walkers, hoppers, update }
