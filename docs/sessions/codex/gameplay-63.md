@@ -162,3 +162,19 @@ found all 25 coins and the original double-jump route.
 Individual approval covered
 `open 'http://localhost:5173/world-63.html?review=gate'`.
 No refused commands, sandbox denials or firewall blocks.
+
+## A clearer invitation at the gate
+
+Daniel wanted the route to read before contact. Both doors now rest
+about 29 degrees inward on approach and replay. A single strip of warm
+light runs down the gap and onto the flagstones. It fades over the
+first .16 seconds of opening, revealing the actual star. The original
+collision trigger, dust, sound and full swing remain.
+
+The [updated sequence](../../../shots/gameplay-gate.jpg) shows the
+approach and the reveal. Local frame `shots/b-1798437574173-2717b8d8.jpg`
+shows the gap at 1280 × 720. During opening, the unculled review drew
+1,347,924 triangles in 147 calls, four triangles and one draw above
+the preceding gate review. All 115 tests and scoped lint passed.
+The existing review tab saved fresh frames. No additional approvals,
+refused commands, sandbox denials, firewall blocks or generated assets.

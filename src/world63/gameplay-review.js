@@ -94,6 +94,12 @@ export async function gameplayReview(game,review) {
 
   if (review==='gate') {
     const gate = game.surfaces.find(s=>s.gate).gate
+    run.reset()
+    resize(1280,720,44)
+    p.copy(gate.origin).add(new Vector3(-.82,.09,1.63))
+    aim(gate.origin.clone().add(new Vector3(0,1.05,0)),.06,4.55,1.09)
+    draw(0)
+    await save(renderer,renderer.domElement)
     const poses = sheet(544,330,2,4,52)
     run.reset()
     p.copy(gate.origin).add(new Vector3(0,.12,1.58))

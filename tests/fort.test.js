@@ -57,7 +57,7 @@ test('star freezes patrols, awards once, and replay restores the full run',()=>{
 })
 
 for (const fps of [15,30,60,120]) {
-  test('the double gate opens once, lets Rusty walk to the star and closes on replay at '+fps+' fps',()=>{
+  test('the double gate opens once, lets Rusty walk to the star and rests ajar on replay at '+fps+' fps',()=>{
     const gate = surfaces.find(s=>s.gate).gate
     const player = createPlayer(surfaces,start,()=>{})
     const sounds = []
@@ -73,6 +73,7 @@ for (const fps of [15,30,60,120]) {
     assert.equal(run.phase,'won')
     assert(gate.passable && player.reachedFort && player.grounded)
     assert.deepEqual(sounds,['gate-open'])
+    assert(!scene.getObjectByName('Light through the gate').visible)
     for (const name of ['West gate leaf','East gate leaf']) {
       const leaf = scene.getObjectByName(name)
       const tip = new Vector3(-leaf.position.x,0,0).applyQuaternion(leaf.quaternion)
@@ -81,8 +82,10 @@ for (const fps of [15,30,60,120]) {
     for(let i=0;i<fps*2;i++) advance(1/fps,{})
     advance(1/fps,{replay:true})
     assert(!gate.passable && run.phase==='playing')
-    assert.equal(scene.getObjectByName('West gate leaf').rotation.y,0)
-    assert.equal(scene.getObjectByName('East gate leaf').rotation.y,0)
+    const west = scene.getObjectByName('West gate leaf').rotation.y
+    const east = scene.getObjectByName('East gate leaf').rotation.y
+    assert(west>0 && west<Math.PI/4 && east===-west)
+    assert(scene.getObjectByName('Light through the gate').visible)
   })
 }
 
