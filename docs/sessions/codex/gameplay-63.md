@@ -133,3 +133,32 @@ One more individual approval covered
 `open 'http://localhost:5173/world-63.html?review=victory'`.
 No generated asset images or sounds, refusals, sandbox denials or
 firewall blocks.
+
+## Fort gate
+
+Daniel asked for a pass-through under the flag. Removed the backing
+board and the bottom of the keep across the arch. The side walls,
+towers, flag and upper route remain. Rusty can now run into either
+wooden leaf, keep moving through the passage and reach the original
+star without jumping. A contact opens both leaves inward in roughly
+.3 seconds. The central blocker releases after .13 seconds. The doors
+stay open until the run resets. The camera lowers to look through the
+arch. The original jump over the wall still works.
+
+Small dust puffs rise beside the two hinges. A single .52-second
+Web Audio effect combines a latch, two short creaks and staggered
+wooden stops. No new generated image or sound assets. The muted
+review cannot confirm the listening balance. The [gate sequence](../../../shots/gameplay-gate.jpg)
+shows the walk to the star. The local close view
+`shots/b-1798437435508-7f35478d.jpg` measured 1,347,920 triangles
+and 146 draws with both leaves moving, dust visible and culling off.
+
+All 115 tests passed, including a continuous run through the doors at
+15, 30, 60 and 120 fps, one opening cue, the solid jambs, head clearance,
+star collection and replay. Both audio sample rates passed. Scoped lint,
+controller, obstacle and shortcut checks passed. The controller still
+found all 25 coins and the original double-jump route.
+
+Individual approval covered
+`open 'http://localhost:5173/world-63.html?review=gate'`.
+No refused commands, sandbox denials or firewall blocks.

@@ -47,6 +47,12 @@ for (const sampleRate of [44100,48000]) {
     }
     assert(tiny[2]>cube[2] && ready[1]<swish[1] && swish[1]<cube[1])
     assert.equal(pop[3],context.currentTime+tail.popTime)
+    cue('gate-open')
+    const gate = played.at(-1)[0].data
+    assert(gate.length>=.5*sampleRate)
+    for (const t of [0,.14,.27,.31]) {
+      assert(gate.subarray(t*sampleRate,(t+.03)*sampleRate).some(v=>Math.abs(v)>.1))
+    }
     for(const [{data}] of played) {
       assert(data.every(value=>Number.isFinite(value) && Math.abs(value)<=1))
       assert(data.some(value=>Math.abs(value)>.6))

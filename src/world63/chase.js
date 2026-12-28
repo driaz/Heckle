@@ -6,6 +6,7 @@ import { troublemakers as tune } from './tuning.js'
 // clearance for movement keeps the coat off the sides of trees and pads.
 export function blocked(obstacles, a, b, clearance) {
   for (const obstacle of obstacles) {
+    if (obstacle.gate?.passable) continue
     let enter = 0, exit = 1
     for (const edge of obstacle.edges) {
       const from = edge.x*a.x + edge.z*a.z - edge.offset + clearance

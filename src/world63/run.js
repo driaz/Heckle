@@ -61,6 +61,8 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     cue(attack,body)
   }
 
+  function openGate() { audio?.cue?.('gate-open') }
+
   function step(input) {
     if (run.phase!=='playing') {
       run.phaseTime += tick
@@ -83,7 +85,7 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     if (knocked && !run.stun && player.grounded) knocked = false
     contacts.begin(player,tick)
     queuedJump ||= input.pressed
-    const respawn = player.step(run.stun ? {} : { ...input, pressed:queuedJump },audio?.jump,audio?.spring)
+    const respawn = player.step(run.stun ? {} : { ...input, pressed:queuedJump },audio?.jump,audio?.spring,openGate)
     if (!run.stun) queuedJump = false
     if (respawn || run.stun || player.springCompression!=null) swing.cancel()
     else swing.update(tick,input.attack,player,cue)

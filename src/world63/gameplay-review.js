@@ -11,7 +11,7 @@ export async function gameplayReview(game,review) {
   const { camera } = view
   const { player } = run
   const p = player.position
-  if (!boxes && review!=='victory') throw Error('Use hitboxes=1 for the gameplay review')
+  if (!boxes && !['victory','gate'].includes(review)) throw Error('Use hitboxes=1 for the gameplay review')
   if (boxes) boxes.group.visible = false
 
   function resize(w,h,fov) {
@@ -90,6 +90,35 @@ export async function gameplayReview(game,review) {
     ctx.drawImage(renderer.domElement,0,0)
     ctx.drawImage(display.canvas,0,0)
     await save(renderer,frame)
+  }
+
+  if (review==='gate') {
+    const gate = game.surfaces.find(s=>s.gate).gate
+    const poses = sheet(544,330,2,4,52)
+    run.reset()
+    p.copy(gate.origin).add(new Vector3(0,.12,1.58))
+    player.velocity.y = -1
+    view.resetOrbit()
+    const labels = new Map([[1,'Approach'],[31,'Contact'],[39,'Both leaves opening'],
+      [50,'Threshold'],[63,'Under the arch'],[78,'Open passage'],[90,'Back lawn'],[100,'Star collected']])
+    for (let i=1;i<=100;i++) {
+      run.step({z:-1})
+      view.update(p,tick,i===1)
+      if (i%2===0 || labels.has(i)) draw(tick)
+      if (labels.has(i)) poses.snap(labels.get(i))
+    }
+    if (!gate.passable || run.phase!=='won') throw Error('Expected to walk through the gate to the star')
+    await poses.save()
+    run.reset()
+    p.copy(gate.origin).add(new Vector3(.25,.12,.48))
+    player.velocity.y = -1
+    resize(1280,720,40)
+    aim(gate.origin.clone().add(new Vector3(0,.8,0)),-.29,3.48,.57)
+    game.scene.traverse(o=>{o.frustumCulled=false})
+    for(let i=0;i<21;i++) run.step({z:-1})
+    draw(21*tick)
+    await save(renderer,renderer.domElement)
+    return
   }
 
   if (review==='victory') {

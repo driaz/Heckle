@@ -25,6 +25,28 @@ function shimmer(context,sample) {
   })
 }
 
+// A wooden latch, two short overlapping hinge creaks and the offset
+// thuds of the leaves meeting their stops. One buffer per audio context.
+function gateSound(context,sample) {
+  const random = randomStream(63086)
+  let grain = 0, left = 0, right = 0
+  function knock(t,hz) {
+    if (t<0) return 0
+    return (.7*Math.sin(tau*hz*t)+.32*Math.sin(tau*hz*2.71*t))*Math.exp(-32*t)
+      +grain*1.8*Math.exp(-120*t)
+  }
+  return sample(context,.52,(t,dt)=>{
+    grain += (random(-1,1)-grain)*(1-Math.exp(-9600*dt))
+    const u = Math.min(1,t/.315)
+    const sweep = Math.sin(Math.PI*u)
+    left += tau*dt*(178+69*sweep+6*Math.sin(119*t))
+    right += tau*dt*(152+57*sweep+8*Math.sin(146*t))
+    const wood = Math.sin(left)+.6*Math.sin(2.01*left)+Math.sin(right)+.4*Math.sin(3*right)
+    return .62*knock(t,335)+sweep*(.12*wood*(.75+.25*Math.sin(99*t))+.29*grain)
+      +.74*knock(t-.264,108)+.62*knock(t-.303,133)
+  })
+}
+
 export function feedbackPlayer(context,play,squish,sample,sounds) {
   const star = shimmer(context,sample)
   // Brief dry cues keep health and defeat audible before optional WAVs arrive.
@@ -61,6 +83,7 @@ export function feedbackPlayer(context,play,squish,sample,sounds) {
   })
   const ready = pop(.058,940,680,.16)
   const fallback = new Map([
+    ['gate-open',gateSound(context,sample)],
     ['rusty-hurt',pop(.32,83,266,1.2)], ['enemy-beaten',pop(.22,165,490,.85)],
     ['heart-restored',pop(.41,1120,-620,.04)], ['out-of-hearts',pop(1.03,58,362,.16)],
   ])

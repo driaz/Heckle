@@ -1,3 +1,5 @@
+import { batchStatic } from './batch.js'
+import { fortGate } from './fort-gate.js'
 import { disc, rectangle } from './collision.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -16,7 +18,6 @@ const scarlet = new T.MeshStandardMaterial({
   color:0xf92d1e,emissive:0x970f04,side:T.DoubleSide,roughness:.83,
 })
 const flame = new T.MeshBasicMaterial({color:new T.Color(5.8,2.54,.61)})
-const lining = new T.MeshBasicMaterial({color:new T.Color(2.75,.853,.119)})
 
 function lantern(parent,x,y,z,size) {
   const g = group(parent,V(x,y,z))
@@ -204,14 +205,20 @@ function gate(g,rng) {
   face.closePath()
   mesh(g,new T.ExtrudeGeometry(face,{depth:1.092,bevelEnabled:false}),masonry[3],V(0,0,-1.104))
   arch(g,V(0,.927,.037),.601,.275,.348,11,rng)
-  brick(g,0,.708,-.945,1.356,1.596,.1,0x583614)
-  brick(g,0,.338,-.702,.098,.746,.019,lining)
+  // Continue the opening through to the back lawn. The jambs carry
+  // the small keep and its pennant above the open passage.
+  for (const side of [-1,1]) {
+    for (let j=0;j<4;j++) {
+      brick(g,side*.712,.206+j*.41,-.89,.174,.405,1.34,masonry[6+j%3])
+    }
+  }
+  brick(g,0,1.668,-1.34,1.598,.17,.44,masonry[7])
+  const leaves = []
   const light = new T.PointLight(0xffb23c,1.021,1.42,1.68)
   light.position.set(0,.336,-.329)
   g.add(light)
   for (const side of [-1,1]) {
-    const door = group(g,V(.65*side,0,-.113))
-    door.rotation.y = -side*.391
+    const door = new T.Group()
     for (let i=0;i<4;i++) {
       const u=(i+.5)*.163
       const h=.966+Math.sqrt(Math.max(0,.645**2-(.65-u)**2))
@@ -222,6 +229,16 @@ function gate(g,rng) {
       for (const x of [.121,.263,.414]) rod(door,V(-side*x,y,.072),V(-side*x,y,.106),.018,.014,0xcd9c53,8)
     }
     rod(door,V(-.582*side,.617,.028),V(-.582*side,.617,.13),.036,.042,0xe3a442,9)
+    // Bake the boards and fittings per leaf before placing the hinges.
+    batchStatic(door,true)
+    for (const part of door.children) {
+      part.userData.dynamic = true
+      part.castShadow = false
+    }
+    door.position.set(.65*side,0,-.113)
+    door.name = side<0 ? 'West gate leaf' : 'East gate leaf'
+    g.add(door)
+    leaves.push(door)
   }
   for (const side of [-1,1]) {
     lantern(g,side*.98,.821,.24,.956)
@@ -235,9 +252,10 @@ function gate(g,rng) {
     brick(g,(j-3.5)*.574,2.087,.025,.265,.237,.235,masonry[2+j%3])
   }
   // The small keep rises behind the curtain wall and carries the pennant.
-  brick(g,.303,1.312,-1.171,1.137,2.633,.789,masonry[3])
+  brick(g,.303,2.119,-1.171,1.137,1.019,.789,masonry[3])
   for (let i=0;i<3;i++) brick(g,.303+(i-1)*.432,2.68,-1.17,.428,.247,.921,masonry[6+i])
   flag(g,V(.342,2.749,-1.17),1.002)
+  return leaves
 }
 
 function forecourt(g,rng) {
@@ -261,11 +279,22 @@ export function castle(scene,court) {
   const rng = randomStream(207)
   const g = group(scene,deck(1458,212,court+.029))
   const surfaces = scene.userData.surfaces
+  forecourt(g,rng)
+  const leaves = gate(g,rng)
   if (surfaces) {
     const at = (x,y,z) => g.position.clone().add(V(x,y,z))
     const solid = (p,w,d,height,yaw=0) => surfaces.push({ ...rectangle(p,w,d,yaw), depth: height })
-    solid(at(0,2.32,-.54),4.96,1.24,2.32)
-    solid(at(.303,2.804,-1.17),1.29,.92,2.804)
+    for (const side of [-1,1]) {
+      solid(at(side*1.52,2.32,-.54),1.92,1.24,2.32)
+      solid(at(side*.72,1.62,-1.37),.32,.42,1.62)
+    }
+    const headroom = 1.4
+    solid(at(0,2.32,-.54),1.12,1.24,2.32-headroom)
+    solid(at(.303,2.804,-1.17),1.29,.92,2.804-headroom)
+    const passage = rectangle(at(0,1.55,-.113),1.12,.10)
+    passage.depth = 1.55
+    passage.gate = fortGate(g,leaves,headroom)
+    surfaces.push(passage)
     surfaces.push(disc(at(.342,4.893,-1.17),.07,2.144,'flagpole'))
     solid(at(.342,3.043,-1.17),.75,.63,.294,-.38)
     for (const x of [-2.699,2.842]) {
@@ -285,8 +314,6 @@ export function castle(scene,court) {
         .084+j*.001,.19+j*.385),2.2,.385))
     }
   }
-  forecourt(g,rng)
-  gate(g,rng)
   tower(g,-2.699,rng)
   tower(g,2.842,rng)
 }

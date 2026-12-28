@@ -67,7 +67,7 @@ export async function play(renderer, query) {
     await npcReview({ renderer, scene, view, player, rusty, output, patrols })
     return
   }
-  if (reviewing && !['gameplay','tail','victory'].includes(query.get('review'))) {
+  if (reviewing && !['gameplay','tail','victory','gate'].includes(query.get('review'))) {
     const { review } = await import('./review.js')
     await review({ renderer, scene, surfaces, view, rusty, output })
     return
