@@ -267,7 +267,7 @@ export async function addRusty(scene, surfaces) {
     shadow.visible = !!floor
     if (floor) {
       shadow.position.copy(position).setY(floor.height(position) + .021)
-      shadow.scale.setScalar(1 / (1 + .22 * Math.max(0,position.y - shadow.position.y)))
+      shadow.scale.setScalar(grounded ? 1 : 1.2)
     }
   }
   return { actor, pose }

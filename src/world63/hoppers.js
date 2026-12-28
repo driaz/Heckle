@@ -1,6 +1,7 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { combat } from './tuning.js'
 import { slamDust } from './dust.js'
 import { hopperAttack } from './hopper-attack.js'
 import { puffSwirl } from './puff-swirl.js'
@@ -124,7 +125,14 @@ export function hopPatrol(model, surfaces, path) {
     const step = Math.floor(after/cycle)
     if (step <= path.hops) hopSound(before,after,step,step === path.hops,target,audio)
   }
-  return { actor, pose, update, cycle, leg, yaw, path, impact: attack.impact, get state() { return attack.state } }
+  function reset() {
+    attack.reset()
+    swirl?.(1,'patrol')
+    clock = 0
+    pose(0)
+  }
+  return { actor, pose, update, cycle, leg, yaw, path, reset, cancel: attack.cancel,
+    impact: attack.impact, get dangerous() { return attack.dangerous }, get state() { return attack.state } }
 }
 
 // Drive travel from the supporting foot in the Blender clip. The first
@@ -147,7 +155,7 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   const strideScale = a.distanceTo(b)/((steps-1)*stride*actor.scale.z)
   let clock = 0
   // The full width including the mitts is one model unit.
-  const radius = 1.5
+  const radius = combat.ringRadius
   const dust = slamDust(actor,1,radius)
   let landed = false
   const correction = [0,0]
@@ -193,6 +201,12 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   }
   return {
     actor, pose, update, cycle, leg, yaw, path,
+    reset() { pose((path.phase ?? 0)*leg) },
+    cancel() {
+      const local = clock%leg
+      if (local >= steps*beat && local < land) pose(clock-local+land)
+      dust(-1)
+    },
     get slamRadius() { return landed ? radius*actor.scale.x : 0 },
     get state() {
       const local = clock%leg

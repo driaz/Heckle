@@ -11,17 +11,18 @@ function stick(pad, axis) {
 
 export function controls(canvas, reportPads, onPadInput) {
   const keys = new Set()
-  let pressed = false, button = false, dx = 0, dy = 0
+  let enter = false, pressed = false, button = false, dx = 0, dy = 0
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target?.matches?.('input, textarea, button')) return
     if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
     if (!e.repeat && e.code === 'Space') pressed = true
+    if (!e.repeat && e.code === 'Enter') enter = true
     keys.add(e.code)
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
   window.addEventListener('blur', () => {
     keys.clear()
-    pressed = button = false
+    enter = pressed = button = false
     dx = dy = 0
   })
   canvas.addEventListener('pointerdown', e => canvas.setPointerCapture(e.pointerId))
@@ -61,10 +62,11 @@ export function controls(canvas, reportPads, onPadInput) {
     const jump = !!pad?.buttons?.[0]?.pressed
     const input = {
       x: (x*c + y*s)*scale, z: (x*s - y*c)*scale,
+      replay:enter || (jump && !button), pad,
       map: keys.has('Tab') || !!pad?.buttons?.[3]?.pressed,
       pressed: pressed || (jump && !button), held: jump || keys.has('Space'),
     }
-    pressed = false
+    enter = pressed = false
     button = jump
     return input
   }

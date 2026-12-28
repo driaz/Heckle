@@ -4,8 +4,8 @@ import { movement as tune } from './tuning.js'
 
 export const tick = 1 / 120
 
-function worldEvent(name, position) {
-  console.log('[World 63]', name, position.toArray())
+export function worldEvent(name, position) {
+  console.log('[World 63]', name, position.toArray?.() ?? position)
 }
 
 export function createPlayer(surfaces, start, emit = worldEvent) {
@@ -149,8 +149,30 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
+  function reset() {
+    spring?.setSpringOffset(0)
+    spring = springCompression = null
+    support = floorBelow(surfaces, start, start.y + tune.stepHeight)
+    checkpoint.copy(start).setY(support.height(start))
+    position.copy(checkpoint)
+    velocity.set(0,0,0)
+    island = support.island
+    grace = buffer = flip = springTicks = 0
+    finished = usedDouble = launched = false
+  }
+
+  function bounce(height, top) {
+    support = null
+    grace = buffer = flip = 0
+    usedDouble = false
+    launched = true
+    position.y = Math.max(position.y, top)
+    velocity.y = Math.sqrt(2*tune.gravity*height)
+  }
+
   return {
-    position, velocity, step,
+    position, velocity, step, reset, bounce,
+    get reachedFort() { return finished },
     get grounded() { return !!support },
     get springCompression() { return springCompression },
     get island() { return island },

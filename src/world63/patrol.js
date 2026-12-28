@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { troublemakers as tune } from './tuning.js'
+import { combat, troublemakers as tune } from './tuning.js'
 import { inset } from './collision.js'
 import { addHoppers } from './hoppers.js'
 import { slideDust } from './dust.js'
@@ -93,7 +93,15 @@ export function patrol(group, surfaces, model, path) {
     actor.position.y += .12*tune.scale*run.weight
     mixer.update(0)
   }
-  return { actor, pose, update, offset, cycle, duration, yaw, get diveTime() { return pursuit.diveTime }, get state() { return pursuit.state } }
+  function reset() {
+    pursuit.reset()
+    dust(-1)
+    run.time = dive.time = run.weight = dive.weight = 0
+    walk.weight = 1
+    clock = offset
+    pose(clock)
+  }
+  return { actor, pose, update, reset, cancel: () => dust(-1), island: lawn.island, offset, cycle, duration, yaw, get diveTime() { return pursuit.diveTime }, get state() { return pursuit.state } }
 }
 
 // Soft grazing light on the coat. Evaluate the face mask before skinning
@@ -138,9 +146,12 @@ export async function addPatrols(scene, surfaces, variant) {
   })
   scene.add(group)
   const walkers = tune.patrols.map(path => patrol(group, surfaces, model, path))
+  const all = [...hoppers,...walkers]
   function update(dt, target, audio) {
-    for (const hopper of hoppers) hopper.update(dt,target,audio)
-    for (const walker of walkers) walker.update(dt,target,audio)
+    for (const npc of all) {
+      if (npc.defeated || npc.stunned > 0) continue
+      npc.update(npc.angry ? dt*combat.angrySpeed : dt,target,audio)
+    }
   }
   return { group, walkers, hoppers, update }
 }

@@ -6,6 +6,7 @@ import { movement } from './tuning.js'
 // indices in sync by moving the last live coin into the vacated slot.
 export function coinCounter(groups, onPickup) {
   const total = groups.reduce((sum, group) => sum + group.placements.length, 0)
+  const original = groups.map(group => group.placements.slice())
   const matrix = new Matrix4()
   const scale = new Vector3()
   let count = 0, angle = 0
@@ -57,5 +58,16 @@ export function coinCounter(groups, onPickup) {
     }
     return count !== before
   }
-  return { collect, update, total, get count() { return count } }
+  function reset() {
+    count = angle = 0
+    groups.forEach(({ placements, batches }, i) => {
+      placements.splice(0, placements.length, ...original[i])
+      for (const mesh of batches) {
+        mesh.count = placements.length
+        mesh.visible = mesh.count > 0
+      }
+    })
+    update(0)
+  }
+  return { collect, update, reset, total, get count() { return count } }
 }

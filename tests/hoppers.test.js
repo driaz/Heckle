@@ -810,3 +810,46 @@ test('both cubes kick up dust at each landing and clear it before walking, even 
     }
   }
 })
+
+test('a stomp interrupts each shipped attack and reset restores its original pose',async()=>{
+  const { createRun } = await import('../src/world63/run.js')
+  const { sampleBody } = await import('../src/world63/npc-contacts.js')
+  const { gameClock } = await import('../src/world63/game-clock.js')
+  for (const path of [startDumplingPath,paths[1],cubePath]) {
+    const build = path===cubePath ? cubePatrol : hopPatrol
+    const npc = build(await loadRig(path.name),surfaces,path)
+    const origin = npc.actor.position.clone()
+    const player = createPlayer(surfaces,start,()=>{})
+    const patrols = {walkers:[],hoppers:[npc],update(dt,p) {
+      if (!npc.defeated && !npc.stunned) npc.update(dt,p)
+    }}
+    let releases = 0
+    const audio = {whirl(){},stopWhirl(){releases++}}
+    const counter = {count:0,collect(){},reset(){}}
+    const run = createRun({player,patrols,surfaces,counter,emit(){}})
+    for (const fps of [15,30,60,120]) {
+      run.reset()
+      run.time = 6
+      const advance = gameClock(run)
+      const body = run.bodies[0]
+      const target = path===paths[1] ? new Vector3(11.25,3.915,-2.11) : player.position
+      for(let i=0;i<600;i++) {
+        npc.update(tick,target,audio)
+        if (sampleBody(body,body.now).attack) break
+      }
+      assert(body.now.attack,path.name)
+      player.position.set(body.now.x,body.now.top+.015,body.now.z)
+      player.velocity.y = -20
+      advance(1/fps,{held:true})
+      assert.equal(run.hearts,5)
+      assert(npc.stunned>0,path.name)
+      assert(player.velocity.y>0)
+      assert.equal(npc.hp,path===paths[1]?0:1)
+      run.reset()
+      assert(npc.actor.position.distanceTo(origin)<1e-6)
+      assert(!sampleBody(body,body.now).attack)
+      assert(!npc.defeated && !npc.angry && !npc.stunned)
+    }
+    assert.equal(releases,path===paths[1]?4:0)
+  }
+})

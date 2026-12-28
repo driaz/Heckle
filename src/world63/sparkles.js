@@ -72,5 +72,9 @@ export function coinSparkles(scene, camera, coinCount) {
     mesh.visible = mesh.count > 0
     mesh.instanceMatrix.needsUpdate = true
   }
-  return { burst, update }
+  function reset() {
+    live.length = mesh.count = 0
+    mesh.visible = false
+  }
+  return { burst, update, reset }
 }

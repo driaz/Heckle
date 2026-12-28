@@ -78,3 +78,26 @@ export const effects = {
   jump: .17, jumpSemitones: -2, step: .14, coin: .16, spring: .18,
   alert: .14, patter: .072, slide: .13, squish: .14, whirl: .15, puffHop: .098, slam: .21, wobble: .036,
 }
+
+export const combat = {
+  hearts: 5, coinsPerHeart: 10, calm: 3.5, stun: .25, safety: 1.5,
+  defeatTime: 1.65, fadeTime: .42, stompCooldown: .6, angrySpeed: 1.32,
+  bounceHeight: 1.36, heldBounceHeight: 2.12, stompMargin: .32,
+  stompTolerance: .12, assistHeight: 1, assistRange: .32, assistSpeed: 1.45,
+  bodyHeight: 1.04, bodyRadius: movement.bodyRadius, cubeHalfWidth: .30,
+  tinyRadius: .165, tinyHeight: .51, ringRadius: 1.5,
+  hitPause: .07, stompPause: .045,
+  stomps: { tiny: 1, puffball: 1, angry_dumpling_sa: 2, grumpy_cube: 2 },
+}
+
+export const goal = {
+  x:16.2, z:-10.63, height:1, reach:.81, playerHeight:combat.bodyHeight,
+  size:.79, beamHeight:19, spin:.92, bob:.105, celebration:1.85,
+  openingYaw:.375, openingPitch:.145,
+}
+
+export const feedback = {
+  flash:.13, rim:.55, kick:.13, kickTime:.25, burstTime:.46, popTime:.19,
+  stompLevel:.28, tinyStompLevel:.4, tinyStompRate:.73, starLevel:.32,
+  rumbleMs:105, soundLevel:.32, heartPop:.48, refillTime:.68,
+}
