@@ -178,3 +178,19 @@ shows the gap at 1280 × 720. During opening, the unculled review drew
 the preceding gate review. All 115 tests and scoped lint passed.
 The existing review tab saved fresh frames. No additional approvals,
 refused commands, sandbox denials, firewall blocks or generated assets.
+
+## Airborne shadow
+
+Daniel requested 25% more contrast to judge long jumps. The soft
+shadow now peaks at .60 opacity in the air and .48 on the ground.
+Its radius, feathering, jump physics and placement remain unchanged.
+It shows the floor directly under Rusty, so it disappears over a void
+and returns over the next platform. It does not predict future motion.
+
+A double-jump test drives the shipped rig from takeoff over a gap
+to touchdown and checks the shader strength and floor position.
+All 116 tests, scoped lint and the controller check passed. No new
+geometry or draws. The last unculled gate measurement was 1,347,924
+triangles and 147 calls. No new game capture was taken
+for the shader value test. No generated assets, individual approval
+requests, refused commands, sandbox denials or firewall blocks.

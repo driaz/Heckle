@@ -22,6 +22,8 @@ export const movement = {
   stickDeadZone: .16,
   turnRate: 23,
   animationBlend: .075,
+  shadowOpacity: .48,
+  airShadowBoost: 1.25,
 }
 
 export const camera = {

@@ -214,15 +214,17 @@ export async function addRusty(scene, surfaces) {
   }
 
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
+    uniforms: { strength: { value: tune.shadowOpacity } },
     transparent: true, depthWrite: false,
     vertexShader: `varying vec2 point;
       void main() {
         point = uv - .5;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
-    fragmentShader: `varying vec2 point;
+    fragmentShader: `uniform float strength;
+      varying vec2 point;
       void main() {
-        gl_FragColor = vec4(.035,.022,.015,.48 * (1. - smoothstep(.07,.49,length(point))));
+        gl_FragColor = vec4(.035,.022,.015,strength * (1. - smoothstep(.07,.49,length(point))));
       }`,
   }))
   shadow.rotation.x = -Math.PI/2
@@ -276,6 +278,7 @@ export async function addRusty(scene, surfaces) {
     if (floor) {
       shadow.position.copy(position).setY(floor.height(position) + .021)
       shadow.scale.setScalar(grounded ? 1 : 1.2)
+      shadow.material.uniforms.strength.value = tune.shadowOpacity * (grounded ? 1 : tune.airShadowBoost)
     }
   }
   return { actor, pose, celebrate:victory.apply }
