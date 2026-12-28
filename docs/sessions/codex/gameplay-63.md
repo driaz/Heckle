@@ -78,3 +78,15 @@ triangles and 144 draws before the new roll trail. This is a geometry
 estimate, not a new frame measurement. The game stayed available for
 Daniel's listening and placement check. No extra approval requests,
 refusals, sandbox denials or firewall blocks.
+
+## Listening adjustment
+
+Daniel liked the higher whir but heard an animal-like squeak. The new
+swing removes the vibrato and bright overtone, narrows the central pitch
+to 535–680 Hz and adds a soft octave underneath. Smoothed air broadens
+the sound around that pitch. The envelope now carries most of the motion.
+Only the in-memory Web Audio swing changed. No generated files, image or
+rendering changes. Triangle and draw counts are unchanged from the fort
+follow-up estimate. All 108 tests and scoped lint passed. Checked the
+waveform at 44.1, 48 and 96 kHz. The listening judgment is Daniel's.
+No extra approvals, refusals or sandbox or firewall denials.

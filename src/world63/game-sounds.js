@@ -38,15 +38,20 @@ export function feedbackPlayer(context,play,squish,sample,sounds) {
       return (Math.sin(phase)+.25*Math.sin(2.15*phase)+air*noise)*(1-u)**2
     })
   }
-  // One continuous, rounded pitch swoop. A fluttering overtone gives
-  // the turn a little wobble without the scratch of broadband noise.
-  let whir = 0, phase = 0
+  // Let the volume carry the spin. Two softly filtered air components
+  // widen the tone around its centre without adding a hiss or vibrato.
+  const breeze = randomStream(63122)
+  const smoothing = 1-Math.exp(-tau*95/context.sampleRate)
+  let x = 0, y = 0, softX = 0, softY = 0, whir = 0, phase = 0
   const swish = sample(context,tail.sweep,(t,dt)=>{
-    const u = t/tail.sweep
-    const arc = Math.sin(Math.PI*u)
-    const flutter = Math.sin(tau*(3*u+1.3*u*u))
-    whir += tau*dt*(410+410*arc+105*u+29*flutter)
-    return arc**1.4*(.88+.12*flutter)*(Math.sin(whir)+.19*Math.sin(2*whir+.7*flutter))
+    const arc = Math.sin(Math.PI*t/tail.sweep)
+    whir += tau*dt*(535+145*arc)
+    x += (breeze(-1,1)-x)*smoothing
+    y += (breeze(-1,1)-y)*smoothing
+    softX += (x-softX)*smoothing
+    softY += (y-softY)*smoothing
+    const air = softX*Math.sin(whir)+softY*Math.cos(whir)
+    return arc**2*(.68*Math.sin(whir)+.32*Math.sin(whir*.5)+12*air)
   })
   // Keep the percussive thwack distinct from the swing.
   const smack = sample(context,.18,(t,dt)=>{

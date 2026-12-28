@@ -41,8 +41,10 @@ for (const sampleRate of [44100,48000]) {
       return cycles/.05
     }
     const peak = pitch(.1)
-    assert(peak>780 && peak<940)
-    assert(peak>pitch(.01)+120 && peak>pitch(.19)+120)
+    assert(peak>=620 && peak<=740)
+    for (const edge of [pitch(.01),pitch(.19)]) {
+      assert(edge>=480 && peak-edge>=20 && peak-edge<=180)
+    }
     assert(tiny[2]>cube[2] && ready[1]<swish[1] && swish[1]<cube[1])
     assert.equal(pop[3],context.currentTime+tail.popTime)
     for(const [{data}] of played) {
