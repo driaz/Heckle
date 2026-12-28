@@ -52,8 +52,8 @@ export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, ho
   function acquire(target) {
     const p = actor.position
     const height = target.y-lawn.center.y
-    if (height < (spin ? -1.65 : -.4) || height > 1.35) return false
-    if (!spin && !lawns.some(s => inset(s,target)>=-.12)) return false
+    if (height < (spin && !path.localOnly ? -1.65 : -.4) || height > 1.35) return false
+    if ((!spin || path.localOnly) && !lawns.some(s => inset(s,target)>=-.12)) return false
     dir.subVectors(target,p).setY(0)
     const range = dir.length()
     if (range < .08 || range > tune.range) return false
@@ -70,7 +70,7 @@ export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, ho
     }
     for (const obstacle of obstacles) {
       const sight = interval(obstacle,p,dir,0,tune.maxTravel)
-      if (sight && sight.enter < range && (!spin || obstacle.barrier)) return false
+      if (sight && sight.enter < range && (!spin || path.localOnly || obstacle.barrier)) return false
       const wall = interval(obstacle,p,dir,-tune.margin,tune.maxTravel)
       if (wall) distance = Math.min(distance,wall.enter)
     }
@@ -273,5 +273,30 @@ export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, ho
     }
     return true
   }
-  return { update, impact, get state() { return state } }
+  function reset() {
+    endWhirl()
+    for (const clip of [spin,roll,bounds]) if (clip) clip.enabled = false
+    hop.weight = 1
+    hop.enabled = true
+    state = 'patrol'
+    cooldown = elapsed = 0
+  }
+
+  function cancel() {
+    endWhirl()
+    if (!bounds || state === 'patrol') return
+    // The attack interrupted the patrol at home. Return along the same
+    // checked line from the stomp point, without finishing another arc.
+    distance = Math.max(0,(actor.position.x-home.x)*dir.x+(actor.position.z-home.z)*dir.z)
+    hops = Math.ceil(distance/.73)
+    stop()
+    place(distance,aim,0)
+  }
+
+  return { update, impact, reset, cancel,
+    get dangerous() {
+      return state === 'roll' || (state === 'bound' &&
+        arcs.some(([up,down]) => elapsed >= up && elapsed <= down))
+    },
+    get state() { return state } }
 }

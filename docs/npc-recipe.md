@@ -218,3 +218,42 @@ attribute on export and verify the shading at rest and on impact.
 sphere and both fixed review cameras if the height changes again.
 `cubePatrol.update()` triggers a single `cubeSlam()` at the land marker.
 Seeking a pose stays silent. The review offers an opt-in impact preview.
+
+## 6. Give a patrol stomp and tail reactions, a live attack and an exit
+
+Use the path name as the key in `combat.stomps` in `src/world63/tuning.js`.
+The walkers use `tiny`. Each stomp or tail strike costs one hit point.
+For a two-hit enemy, choose a visible change that lasts from the first
+hit until reset. Keep the patrol object and its original scale alive.
+Set the same key in `tail.mass` to tune recoil and impact pitch. The
+default is 1. A heavier character travels less and sounds lower.
+
+1. Extend `sampleBody` in `src/world63/npc-contacts.js` with the base,
+   height, footprint and top radius. Use the authored lift and remove any
+   roll pivot. The same sample drives the swept test and the debug view.
+   Set `dangerous` only across the dangerous clip keys. If several parts
+   belong to one strike, keep the contact latch through the last part.
+   Specify the lawn or connected banks so a different floor is safe.
+2. Give the patrol a `cancel()` that stops looped effects and skips the
+   remaining attack, and a `reset()` that restores the authored starting
+   pose, clock, mixer weights and effects. The shared patrol update skips
+   defeated and stunned actors. Keep the return path clear from any point
+   where a stomp or tail strike can interrupt the clip.
+3. Check `/world-63.html?hitboxes=1` in the development game. Cyan is
+   Rusty, mint is a valid top, red is live damage and slate is inactive.
+   The gold capsule shows the tail during the sweep. Check both sides
+   and confirm that a wall blocks strikes and recoil.
+   Compare wind-up, contact, recovery and the highest and lowest poses.
+   Test both jump heights, one-hit accounting and reset at 15/30/60/120 fps.
+4. Add a palette under the same key in `src/world63/impact.js`. In
+   `particlePool.burst`, choose a silhouette, spread and gravity for the
+   character. A falling square chip reads differently from a rising tuft.
+   The shared pool emits once when the compressed skin disappears. Leave
+   the skin in the scene so a restart only restores its visibility.
+   If the actor uses custom shading, keep its material hook when adding
+   the flash. Check a second placement in the same frame, including fur.
+5. Add the new actor to `gameplay-review.js` and exercise the real keys.
+   Open `/world-63.html?review=gameplay&hitboxes=1` on the local server
+   with approval. The four review sheets and the final measurement use
+   fresh names in `shots/`. The last frame includes two aligned cube
+   impacts, the hit effect and counts before and after ten resets.

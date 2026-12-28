@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three'
 import { createWorld } from '../src/world63/world.js'
 import { gaps, start, route } from '../src/world63/route.js'
 import { rectangle, inset } from '../src/world63/collision.js'
-import { movement as tune } from '../src/world63/tuning.js'
+import { goal, movement as tune } from '../src/world63/tuning.js'
 import { createPlayer, tick } from '../src/world63/controller.js'
 import { followCamera } from '../src/world63/follow.js'
 import { coinCounter } from '../src/world63/coins.js'
@@ -191,3 +191,39 @@ for (const { placements, batches } of coins) {
 }
 assert.equal(counter.count,counter.total)
 console.log('Collected all', counter.total, 'coins once')
+
+// Continue from the forecourt across the wall. Include both early and
+// late second presses, and leave the original route/map landmarks intact.
+const star = new Vector3(goal.x,0,goal.z)
+const court = surfaces.find(s=>s.island===59)
+star.y = court.height(star)
+assert(inset(court,star)>1)
+for (const second of [30,36,42,48,54]) {
+  const [x,z] = route.at(-1)
+  const crossing = createPlayer(surfaces,new Vector3(x,star.y,z),()=>{})
+  for (let n=0;n<240;n++) {
+    const {position:p,velocity:v} = crossing
+    const dx = star.x-p.x, dz = star.z-p.z, d = Math.hypot(dx,dz)
+    const brake = (v.x*v.x+v.z*v.z)/(2*tune.airBraking)
+    const m = d<.05 || d<brake ? 0 : Math.min(1,d*5)/d
+    assert(!crossing.step({x:dx*m,z:dz*m,pressed:n===0 || n===second,held:true}))
+    if (crossing.grounded) break
+  }
+  assert(crossing.grounded && crossing.position.distanceTo(star)<.09)
+}
+console.log('Reached star behind fort with second press at 250–450 ms')
+counter.reset()
+assert.equal(counter.count,0)
+checkCoins(0)
+
+// Give each spring the most generous possible flight. Even if Rusty
+// could spend the entire flight at full speed and fall all the way to
+// the void, neither spring puts the star within reach.
+for (const spring of surfaces.filter(s=>s.setSpringOffset)) {
+  const height = spring.center.y+tune.springHeight+tune.doubleJumpHeight-tune.fallLimit
+  const seconds = Math.sqrt(2*tune.springHeight/tune.gravity) +
+    Math.sqrt(2*tune.doubleJumpHeight/tune.gravity) + Math.sqrt(2*height/tune.gravity)
+  const distance = Math.hypot(spring.center.x-star.x,spring.center.z-star.z)
+  assert(distance>seconds*tune.runSpeed+2)
+  console.log('Spring distance to star',distance.toFixed(2),'generous range', (seconds*tune.runSpeed).toFixed(2))
+}

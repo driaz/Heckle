@@ -3,6 +3,8 @@ import { camera as tune } from './tuning.js'
 import { inset } from './collision.js'
 
 export function followCamera(surfaces) {
+  const gate = surfaces.find(s=>s.gate)?.gate
+  const entry = new Vector3()
   const camera = new PerspectiveCamera(tune.fieldOfView, 1672/941, .035, 110)
   const focus = new Vector3(), back = new Vector3(), probe = new Vector3()
   let yaw = tune.initialYaw, pitch = tune.initialPitch, distance = tune.distance
@@ -32,6 +34,16 @@ export function followCamera(surfaces) {
     }
     distance = snap ? limit : Math.min(limit, MathUtils.damp(distance, limit, tune.zoomOutRate, dt))
     camera.position.copy(focus).addScaledVector(back, distance)
+    // Lower the sightline through the arch before the lintel can hide
+    // Rusty. Keep the normal orbit controls and tracking state intact.
+    if (gate) {
+      const p = gate.origin
+      const x = Math.abs(position.x-p.x), z = position.z-p.z
+      const align = (1-MathUtils.smoothstep(x,.48,1.22)) *
+        (1-MathUtils.smoothstep(z,.28,1.85))*MathUtils.smoothstep(z,-3.18,-2.05) *
+        (1-MathUtils.smoothstep(position.y-p.y,.28,.92))
+      if (align>0) camera.position.lerp(entry.set(p.x,p.y+1.02,p.z+2.64),align)
+    }
     camera.lookAt(focus)
   }
 

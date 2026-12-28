@@ -1,32 +1,18 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadRig } from './load-rig.js'
 import { cubeEffects, cubeSlam, puffEffects } from '../src/world63/effects.js'
 import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
 import { start } from '../src/world63/route.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, treeDumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
+import { paths, fortPuffPath, hopPatrol, treeDumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
-const variants = [...paths, startDumplingPath, treeDumplingPath]
+const variants = [...paths, fortPuffPath, startDumplingPath, treeDumplingPath]
 const surfaces = []
 const { coins } = createWorld(null,surfaces)
-
-// Keep the shipped skin and animation data. Skip browser-only image decoding.
-async function loadRig(name) {
-  const bytes = await readFile(new URL('../assets/character/'+name+'.glb',import.meta.url))
-  const size = bytes.readUInt32LE(12)
-  const doc = JSON.parse(bytes.toString('utf8',20,20+size))
-  delete doc.images
-  delete doc.textures
-  delete doc.materials
-  for (const prim of doc.meshes[0].primitives) delete prim.material
-  bytes.write(JSON.stringify(doc).padEnd(size),20,size)
-  return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
-}
 
 for (const path of variants) {
   test(path.name+' at '+path.a+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {
@@ -809,4 +795,97 @@ test('both cubes kick up dust at each landing and clear it before walking, even 
       assert.equal(bursts,4)
     }
   }
+})
+
+test('a stomp interrupts each shipped attack and reset restores its original pose',async()=>{
+  const { createRun } = await import('../src/world63/run.js')
+  const { sampleBody } = await import('../src/world63/npc-contacts.js')
+  const { gameClock } = await import('../src/world63/game-clock.js')
+  for (const path of [startDumplingPath,paths[1],cubePath]) {
+    const build = path===cubePath ? cubePatrol : hopPatrol
+    const npc = build(await loadRig(path.name),surfaces,path)
+    const origin = npc.actor.position.clone()
+    const player = createPlayer(surfaces,start,()=>{})
+    const patrols = {walkers:[],hoppers:[npc],update(dt,p) {
+      if (!npc.defeated && !npc.stunned) npc.update(dt,p)
+    }}
+    let releases = 0
+    const audio = {whirl(){},stopWhirl(){releases++}}
+    const counter = {count:0,collect(){},reset(){}}
+    const run = createRun({player,patrols,surfaces,counter,emit(){}})
+    for (const fps of [15,30,60,120]) {
+      run.reset()
+      run.time = 6
+      const advance = gameClock(run)
+      const body = run.bodies[0]
+      const target = path===paths[1] ? new Vector3(11.25,3.915,-2.11) : player.position
+      for(let i=0;i<600;i++) {
+        npc.update(tick,target,audio)
+        if (sampleBody(body,body.now).attack) break
+      }
+      assert(body.now.attack,path.name)
+      player.position.set(body.now.x,body.now.top+.015,body.now.z)
+      player.velocity.y = -20
+      advance(1/fps,{held:true})
+      assert.equal(run.hearts,5)
+      assert(npc.stunned>0,path.name)
+      assert(player.velocity.y>0)
+      assert.equal(npc.hp,path===paths[1]?0:1)
+      run.reset()
+      assert(npc.actor.position.distanceTo(origin)<1e-6)
+      assert(!sampleBody(body,body.now).attack)
+      assert(!npc.defeated && !npc.angry && !npc.stunned)
+    }
+    assert.equal(releases,path===paths[1]?4:0)
+  }
+})
+
+test('the tail hits shipped hopper rigs and survivors settle back onto their patrols',async()=>{
+  const { createRun } = await import('../src/world63/run.js')
+  for (const path of [startDumplingPath,paths[1],cubePath]) {
+    const build = path===cubePath ? cubePatrol : hopPatrol
+    const npc = build(await loadRig(path.name),surfaces,path)
+    const startPoint = npc.actor.position.clone()
+    const lawn = surfaces.find(s=>s.island===path.island)
+    const offset = lawn.center.clone().sub(startPoint).setY(0).setLength(.8)
+    const player = createPlayer(surfaces,startPoint.clone().add(offset),()=>{})
+    const patrols = {walkers:[],hoppers:[npc],update(dt,p) {
+      if (!npc.defeated && !npc.stunned) npc.update(dt,p)
+    }}
+    const run = createRun({player,patrols,surfaces,emit(){},counter:{count:0,collect(){},reset(){}}})
+    for(let i=0;i<62;i++) run.step({attack:i===0})
+    assert.equal(npc.hp,path===paths[1] ? 0 : 1,path.name)
+    assert(run.bodies[0].recoil,path.name)
+    for(let i=0;i<100;i++) run.step({})
+    assert(!npc.stunned && !run.bodies[0].recoil)
+    if (!npc.defeated) assert(inset(lawn,npc.actor.position)>0)
+    run.reset()
+    assert(npc.actor.position.distanceTo(startPoint)<1e-6,path.name)
+  }
+})
+
+test('the gate Puffball waits for the court, rolls across the entry and resets',async()=>{
+  const path = fortPuffPath
+  const fort = surfaces.find(s=>s.island===path.island)
+  const h = hopPatrol(await loadRig(path.name),surfaces,path)
+  const home = h.actor.position.clone()
+  for (const target of [new Vector3(14.81,3.92,-4.18),new Vector3(16.2,4.69,-10.63)]) {
+    for (let i=0;i<300;i++) {
+      h.update(tick,target)
+      assert.equal(h.state,'patrol')
+    }
+    h.reset()
+  }
+  const approach = new Vector3(16.44,4.77,-6.7)
+  let closest = Infinity
+  for (let i=0;i<400;i++) {
+    h.update(tick,approach)
+    assert(inset(fort,h.actor.position)>.29)
+    if (h.dangerous) closest = Math.min(closest,h.actor.position.distanceTo(approach))
+    if (h.state==='stop') break
+  }
+  assert(closest<.28)
+  h.reset()
+  assert.equal(h.state,'patrol')
+  assert(h.actor.position.distanceTo(home)<1e-6)
 })

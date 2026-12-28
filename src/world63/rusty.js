@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
+import { victoryPose } from './victory.js'
+import { tailPose } from './tail-pose.js'
 import { floorBelow } from './collision.js'
 
 // Local rotations relative to Rusty's original standing frame.
@@ -212,32 +214,39 @@ export async function addRusty(scene, surfaces) {
   }
 
   const shadow = new T.Mesh(new T.PlaneGeometry(.67,.67), new T.ShaderMaterial({
+    uniforms: { strength: { value: tune.shadowOpacity } },
     transparent: true, depthWrite: false,
     vertexShader: `varying vec2 point;
       void main() {
         point = uv - .5;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
-    fragmentShader: `varying vec2 point;
+    fragmentShader: `uniform float strength;
+      varying vec2 point;
       void main() {
-        gl_FragColor = vec4(.035,.022,.015,.48 * (1. - smoothstep(.07,.49,length(point))));
+        gl_FragColor = vec4(.035,.022,.015,strength * (1. - smoothstep(.07,.49,length(point))));
       }`,
   }))
   shadow.rotation.x = -Math.PI/2
   scene.add(actor, shadow)
 
-  function pose(player, dt, onStep) {
+  const attack = tailPose(rig,pivot)
+  const victory = victoryPose(rig,actor,shadow)
+  function pose(player, dt, onStep, swing, celebrating=false) {
+    victory.restore()
+    attack.restore()
     const { velocity, position, grounded } = player
     actor.position.copy(position)
     pivot.rotation.x = player.flip < 1 ? 2*Math.PI*T.MathUtils.smoothstep(player.flip,0,1) : 0
     const speed = Math.hypot(velocity.x, velocity.z)
-    if (speed > .05) {
+    if (swing) actor.rotation.y = swing.heading
+    else if (speed > .05) {
       const angle = Math.atan2(velocity.x, velocity.z) - actor.rotation.y
       actor.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-tune.turnRate*dt))
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    updateIdle(grounded && speed === 0, dt)
+    updateIdle(grounded && speed === 0 && !swing?.busy && !celebrating, dt)
     blend(rest, grounded ? 1-moving : 0, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)
@@ -250,6 +259,7 @@ export async function addRusty(scene, surfaces) {
     // The landing frames keep both boots down as the knees absorb the load.
     if (player.springCompression != null) jump.time = 1.1 + .22*player.springCompression
     mixer.update(dt)
+    attack.apply(swing)
 
     if (onStep && grounded && speed > .35) {
       // Boot contacts measured in the 30 Hz source clips. Check the interval
@@ -267,8 +277,9 @@ export async function addRusty(scene, surfaces) {
     shadow.visible = !!floor
     if (floor) {
       shadow.position.copy(position).setY(floor.height(position) + .021)
-      shadow.scale.setScalar(1 / (1 + .22 * Math.max(0,position.y - shadow.position.y)))
+      shadow.scale.setScalar(grounded ? 1 : 1.2)
+      shadow.material.uniforms.strength.value = tune.shadowOpacity * (grounded ? 1 : tune.airShadowBoost)
     }
   }
-  return { actor, pose }
+  return { actor, pose, celebrate:victory.apply }
 }

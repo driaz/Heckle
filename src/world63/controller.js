@@ -4,8 +4,8 @@ import { movement as tune } from './tuning.js'
 
 export const tick = 1 / 120
 
-function worldEvent(name, position) {
-  console.log('[World 63]', name, position.toArray())
+export function worldEvent(name, position) {
+  console.log('[World 63]', name, position.toArray?.() ?? position)
 }
 
 export function createPlayer(surfaces, start, emit = worldEvent) {
@@ -15,6 +15,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
   const checkpoint = start.clone()
   let support = floorBelow(surfaces, start, start.y + tune.stepHeight)
   position.y = checkpoint.y = support.height(start)
+  const gate = surfaces.find(s=>s.gate)?.gate
   const lawns = surfaces.filter(s => s.island !== null)
   let island = support.island
   let grace = 0, buffer = 0, finished = false
@@ -67,6 +68,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
 
     const climb = grounded ? tune.stepHeight : 0
     slide(surfaces, previous, pos, speed, climb, tune.footRadius)
+    gate?.limitJump(previous,pos,speed)
     const floor = speed.y <= 0 && floorBelow(surfaces, pos, previous.y + climb, tune.footRadius, previous.y)
     return floor && floor.height(pos) >= pos.y - climb ? floor : null
   }
@@ -82,7 +84,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
-  function step({ x = 0, z = 0, pressed = false, held = false }, onJump, onSpring) {
+  function step({ x = 0, z = 0, pressed = false, held = false }, onJump, onSpring, onGate) {
     if (spring) {
       // At 120 Hz, load the coil for 10 ticks and return through neutral
       // in 6. Carry the incoming horizontal speed through the brief contact.
@@ -124,6 +126,7 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     if (!held && !usedDouble && !launched) velocity.y = Math.min(velocity.y, tune.releaseSpeed)
     if (usedDouble) flip = Math.min(1, flip + tick/flipDuration)
     support = advance(position, velocity, x, z, !!support)
+    if (gate?.update(position,tick)) onGate?.()
     if (support) {
       usedDouble = launched = false
       flip = 0
@@ -149,8 +152,31 @@ export function createPlayer(surfaces, start, emit = worldEvent) {
     return false
   }
 
+  function reset() {
+    gate?.reset()
+    spring?.setSpringOffset(0)
+    spring = springCompression = null
+    support = floorBelow(surfaces, start, start.y + tune.stepHeight)
+    checkpoint.copy(start).setY(support.height(start))
+    position.copy(checkpoint)
+    velocity.set(0,0,0)
+    island = support.island
+    grace = buffer = flip = springTicks = 0
+    finished = usedDouble = launched = false
+  }
+
+  function bounce(height, top) {
+    support = null
+    grace = buffer = flip = 0
+    usedDouble = false
+    launched = true
+    position.y = Math.max(position.y, top)
+    velocity.y = Math.sqrt(2*tune.gravity*height)
+  }
+
   return {
-    position, velocity, step,
+    position, velocity, step, reset, bounce,
+    get reachedFort() { return finished },
     get grounded() { return !!support },
     get springCompression() { return springCompression },
     get island() { return island },

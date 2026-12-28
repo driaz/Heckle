@@ -24,6 +24,7 @@ export function footprint(corners, y, island = null) {
 }
 
 export function inset(surface, p) {
+  if (surface.gate?.passable) return -Infinity
   let distance = Infinity
   for (const edge of surface.edges) {
     distance = Math.min(distance, p.x * edge.x + p.z * edge.z - edge.offset)

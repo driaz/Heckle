@@ -4,8 +4,9 @@ import { troublemakers as tune } from './tuning.js'
 
 // Clip a line segment against an obstacle's convex footprint. A little
 // clearance for movement keeps the coat off the sides of trees and pads.
-function blocked(obstacles, a, b, clearance) {
+export function blocked(obstacles, a, b, clearance) {
   for (const obstacle of obstacles) {
+    if (obstacle.gate?.passable) continue
     let enter = 0, exit = 1
     for (const edge of obstacle.edges) {
       const from = edge.x*a.x + edge.z*a.z - edge.offset + clearance
@@ -123,5 +124,10 @@ export function chase(actor, lawn, surfaces) {
     pos.y = lawn.grassHeight(pos) + hop
     return step
   }
-  return { update, get state() { return state }, get diveTime() { return state === 'dive' ? elapsed : 0 } }
+  function reset() {
+    state = 'patrol'
+    elapsed = cooldown = ready = lost = 0
+    lastTarget = null
+  }
+  return { update, reset, get state() { return state }, get diveTime() { return state === 'dive' ? elapsed : 0 } }
 }

@@ -1,4 +1,5 @@
 import { music } from './tuning.js'
+import { startAmbience } from './ambience.js'
 import { gameEffects } from './effects.js'
 
 // Overlap the quiet lead-in with the tail in memory. The first pass plays
@@ -58,6 +59,9 @@ export function startAudio(track) {
   const pending = setTimeout(() => {
     if (context.state !== 'running') document.body.append(prompt)
   }, 300)
+  startAmbience(context,master).catch(error => {
+    console.warn('World 63 ambience could not load',error)
+  })
   loopTrack(context, gain, track).catch(error => {
     clearTimeout(pending)
     prompt.remove()

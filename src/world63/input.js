@@ -11,17 +11,21 @@ function stick(pad, axis) {
 
 export function controls(canvas, reportPads, onPadInput) {
   const keys = new Set()
-  let pressed = false, button = false, dx = 0, dy = 0
+  let attack = false, squareDown = false
+  let enter = false, pressed = false, button = false, dx = 0, dy = 0
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target?.matches?.('input, textarea, button')) return
     if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault()
     if (!e.repeat && e.code === 'Space') pressed = true
+    if (!e.repeat && e.code === 'KeyF') attack = true
+    if (!e.repeat && e.code === 'Enter') enter = true
     keys.add(e.code)
   })
   window.addEventListener('keyup', e => keys.delete(e.code))
   window.addEventListener('blur', () => {
     keys.clear()
-    pressed = button = false
+    attack = squareDown = false
+    enter = pressed = button = false
     dx = dy = 0
   })
   canvas.addEventListener('pointerdown', e => canvas.setPointerCapture(e.pointerId))
@@ -59,13 +63,19 @@ export function controls(canvas, reportPads, onPadInput) {
       / Math.max(1, Math.hypot(x,y))
     const c = Math.cos(view.yaw), s = Math.sin(view.yaw)
     const jump = !!pad?.buttons?.[0]?.pressed
+    // Standard west face button, Square on DualShock and X on Xbox.
+    const square = !!pad?.buttons?.[2]?.pressed
     const input = {
+      attack:attack || (square && !squareDown),
       x: (x*c + y*s)*scale, z: (x*s - y*c)*scale,
+      replay:enter || (jump && !button), pad,
       map: keys.has('Tab') || !!pad?.buttons?.[3]?.pressed,
       pressed: pressed || (jump && !button), held: jump || keys.has('Space'),
     }
-    pressed = false
+    enter = pressed = false
     button = jump
+    squareDown = square
+    attack = false
     return input
   }
 }

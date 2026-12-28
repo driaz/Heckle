@@ -1,6 +1,7 @@
 import { AnimationClip, AnimationMixer, MathUtils, Sphere, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { combat } from './tuning.js'
 import { slamDust } from './dust.js'
 import { hopperAttack } from './hopper-attack.js'
 import { puffSwirl } from './puff-swirl.js'
@@ -9,6 +10,12 @@ export const paths = [
   { name: 'angry_dumpling_sa', height: .57, island: 9, banks: [9,8], a: [-8.57,13.49], b: [-8.42,14.34], hops: 3, pause: .5, landing: 'squish' },
   { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62, takeoff: 'puffHop' },
 ]
+
+// On the gate's right lawn, clear of the landing and the flagstones.
+export const fortPuffPath = {
+  ...paths[1], island:59, banks:[59], a:[18.72,-7.09], b:[17.99,-6.02],
+  localOnly:true, pause:.76,
+}
 
 export const cubePath = {
   name: 'grumpy_cube', height: .64, island: 51, a: [5.67,6.12], b: [5.98,7.12], pause: .43,
@@ -124,7 +131,14 @@ export function hopPatrol(model, surfaces, path) {
     const step = Math.floor(after/cycle)
     if (step <= path.hops) hopSound(before,after,step,step === path.hops,target,audio)
   }
-  return { actor, pose, update, cycle, leg, yaw, path, impact: attack.impact, get state() { return attack.state } }
+  function reset() {
+    attack.reset()
+    swirl?.(1,'patrol')
+    clock = 0
+    pose(0)
+  }
+  return { actor, pose, update, cycle, leg, yaw, path, reset, cancel: attack.cancel,
+    impact: attack.impact, get dangerous() { return attack.dangerous }, get state() { return attack.state } }
 }
 
 // Drive travel from the supporting foot in the Blender clip. The first
@@ -147,7 +161,7 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   const strideScale = a.distanceTo(b)/((steps-1)*stride*actor.scale.z)
   let clock = 0
   // The full width including the mitts is one model unit.
-  const radius = 1.5
+  const radius = combat.ringRadius
   const dust = slamDust(actor,1,radius)
   let landed = false
   const correction = [0,0]
@@ -193,6 +207,12 @@ export function cubePatrol(model, surfaces, path = cubePath) {
   }
   return {
     actor, pose, update, cycle, leg, yaw, path,
+    reset() { pose((path.phase ?? 0)*leg) },
+    cancel() {
+      const local = clock%leg
+      if (local >= steps*beat && local < land) pose(clock-local+land)
+      dust(-1)
+    },
     get slamRadius() { return landed ? radius*actor.scale.x : 0 },
     get state() {
       const local = clock%leg
@@ -251,10 +271,10 @@ async function loadHopper(group, surfaces, path, ...copies) {
 }
 
 export async function addHoppers(group, surfaces) {
-  const [[terrace, starter, tree], [puff], [cube,farCube]] = await Promise.all([
+  const [[terrace, starter, tree], [puff,fortPuff], [cube,farCube]] = await Promise.all([
     loadHopper(group,surfaces,paths[0],startDumplingPath,treeDumplingPath),
-    loadHopper(group,surfaces,paths[1]),
+    loadHopper(group,surfaces,paths[1],fortPuffPath),
     loadHopper(group,surfaces,cubePath,farCubePath),
   ])
-  return [terrace,puff,cube,starter,farCube,tree]
+  return [terrace,puff,cube,starter,farCube,tree,fortPuff]
 }

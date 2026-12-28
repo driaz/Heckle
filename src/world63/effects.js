@@ -1,8 +1,9 @@
+import { gameSounds } from './game-sounds.js'
 import { randomStream, tau } from './model.js'
 import { effects, movement, troublemakers } from './tuning.js'
 
 // Render each synthesized effect once at the playback sample rate.
-function sample(context, seconds, render) {
+export function sample(context, seconds, render) {
   const rate = context.sampleRate
   const buffer = context.createBuffer(1, Math.ceil(rate*seconds), rate)
   const data = buffer.getChannelData(0)
@@ -425,5 +426,5 @@ export function gameEffects(context, output) {
     const near = (1-(distance/7)**2)**2
     play(squishSound, effects.squish*near*(turn ? .58 : 1), squishRate(.94,1.05)*(turn ? 1.1 : 1))
   }
-  return { jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,output,play), ...cubeEffects(context,play) }
+  return { cue:gameSounds(context,play,squishSound,sample), jump, step, coin, spring, alert, patter, slide, squish, ...puffEffects(context,output,play), ...cubeEffects(context,play) }
 }
