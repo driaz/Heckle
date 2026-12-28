@@ -41,6 +41,14 @@ test('Rusty leads with the right glove, raises both, and restores the rig for re
     else {
       assert(right.y>head.y && left.y>head.y)
       assert(right.x<head.x-.25 && left.x>head.x+.25)
+      // Both palms face the viewer. The index side is toward the face
+      // on each raised glove, including when Rusty turns with the camera.
+      for (const [side,wrist,sign] of [['Right',right,1],['Left',left,-1]]) {
+        const index = at(side+'HandIndex1').sub(wrist)
+        const pinky = at(side+'HandPinky1').sub(wrist)
+        assert((index.x-pinky.x)*sign>0)
+        assert(index.cross(pinky).normalize().z*sign>.98)
+      }
     }
     if (t===goal.takeoff+goal.flight/2) {
       assert(at('LeftLeg').y>at('RightLeg').y+.12)

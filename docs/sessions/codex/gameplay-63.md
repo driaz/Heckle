@@ -117,3 +117,19 @@ The individual approval was for
 `open 'http://localhost:5173/world-63.html?review=victory'`.
 No refused commands, sandbox denials or firewall blocks. The review
 used fixed simulation times, so live timing is still a playtest judgment.
+
+## Victory wrist correction
+
+Daniel spotted both hands turning outward. The upper arms and forearms
+now share the roll, then the wrists align the plane of each glove with
+Rusty's forward direction. The jump, lead arm, camera and timing stay
+the same. The updated nine-frame capture and the local results frame
+`shots/b-1798436964164-2ccf4bda.jpg` show the open palms and inward
+thumbs. The unculled frame still drew 1,346,420 triangles in 136 calls.
+All 110 tests and scoped lint passed. The shipped rig check now covers
+both palm normals and thumb-side orientation through the held cheer.
+
+One more individual approval covered
+`open 'http://localhost:5173/world-63.html?review=victory'`.
+No generated asset images or sounds, refusals, sandbox denials or
+firewall blocks.

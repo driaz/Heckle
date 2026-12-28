@@ -41,6 +41,22 @@ export function victoryPose(rig,actor,shadow) {
     turn.setFromUnitVectors(current,direction).slerp(identity,1-weight)
     bone.quaternion.premultiply(turn)
   }
+  // The two gloves are mirrored. Measure each palm across its knuckles,
+  // then turn it about the hand axis toward Rusty's forward direction.
+  function palmNormal(hand,sign) {
+    const knuckle = finger=>hand.getObjectByName(hand.name+finger+'1').position
+    return new Vector3().crossVectors(knuckle('Index'),knuckle('Pinky')).normalize().multiplyScalar(sign)
+  }
+  const rightNormal = palmNormal(glove,1), leftNormal = palmNormal(palm,-1)
+  const axis = new Vector3(), cross = new Vector3()
+  function openPalm(hand,normal,weight) {
+    hand.getWorldQuaternion(turn)
+    axis.set(0,1,0).applyQuaternion(turn)
+    current.copy(normal).applyQuaternion(turn).projectOnPlane(axis)
+    direction.set(0,0,1).applyQuaternion(actor.quaternion).projectOnPlane(axis)
+    const angle = Math.atan2(axis.dot(cross.crossVectors(current,direction)),current.dot(direction))
+    hand.rotateY(angle*weight)
+  }
   function restore() {
     if (!applied) return
     for (const [bone,base] of joints) bone.quaternion.copy(base)
@@ -74,14 +90,22 @@ export function victoryPose(rig,actor,shadow) {
     for (const {bone,length} of reach) bone.position.y = length*(1+.17*air+.09*rise)
     aim(shoulder,-.85,.78*rise,0,proud)
     aim(arm,-.87,1.10*rise-.96*wind,0,punch)
+    // Share the roll along each arm before aligning the palm, so neither
+    // wrist has to twist through the full turn on its own.
+    arm.rotateY(.74*punch)
     aim(elbow,-.83+.30*air,1-.75*wind,.09+.85*wind,punch)
-    aim(glove,-.32,1,.14,punch)
+    elbow.rotateY(.85*punch)
+    aim(glove,-.48,1,.06,punch)
+    openPalm(glove,rightNormal,punch)
     // The second arm opens a beat later into a wide V.
     const cheer = ease(t,.03,.23)
     aim(leftShoulder,1,.73*rise,0,cheer)
     aim(left,1,.82*rise,0,cheer)
+    left.rotateY(-1.02*cheer)
     aim(forearm,.88,1,.13,cheer)
-    aim(palm,.38,1,.14,cheer)
+    forearm.rotateY(-1.21*cheer)
+    aim(palm,.56,1,.06,cheer)
+    openPalm(palm,leftNormal,cheer)
 
     // Compress on both feet, then pop the opposite knee up and flick
     // the trailing boot back. Unfold both legs before touching down.
