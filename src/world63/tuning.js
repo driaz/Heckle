@@ -75,7 +75,7 @@ export const puffRoll = {
 }
 
 // Quiet bed under the music, with a separate ceiling for bird calls.
-export const ambience = { rms:.0063, peak:.055, crossfade:.65 }
+export const ambience = { rms:.00112, peak:.00978, crossfade:.65 }
 
 export const music = { volume: .21525 }
 

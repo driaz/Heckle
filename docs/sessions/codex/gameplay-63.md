@@ -218,7 +218,7 @@ fixture for the seam, duration and gain. No rendering changes. The last
 unculled gate frame drew 1,347,924 triangles in 147 calls. No individual
 command approvals, refusals, firewall blocks or sandbox denials.
 
-### Meadow recording and final mix
+### Meadow recording and first mix
 
 Daniel saved the Sound export as `assets/audio/ambience/meadow.wav`.
 The tracked original is 60 seconds of stereo 48 kHz PCM16, 11,520,044
@@ -230,3 +230,16 @@ All 118 tests and scoped lint passed. The real WAV test checks both
 channels at the join, the repeat period and the output levels. No other
 audio or images were generated. Rendering counts remain unchanged.
 No new individual approvals, refusals, firewall blocks or sandbox denials.
+
+### Quieter meadow after the play check
+
+Daniel heard the breeze as a prominent waterfall. Lowered both the
+ambience target and peak ceiling by 15 dB. The loop now measures about
+−61.7 dBFS RMS, roughly 30 dB below the music. The original WAV,
+loop timing, music and effects are unchanged. The new balance still
+needs a listening check.
+
+All 118 tests and scoped lint passed, including the updated level check
+on the shipped WAV. No new assets, individual approvals, refusals or
+network or sandbox denials. Rendering is unchanged at the last measured
+1,347,924 triangles and 147 calls in the unculled gate view.

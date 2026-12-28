@@ -33,7 +33,7 @@ test('ambient audio joins both channels smoothly, keeps its duration and uses th
   }
 })
 
-test('the shipped meadow WAV stays audible under the music and below the peak limit',async()=>{
+test('the shipped meadow WAV stays near −62 dBFS RMS and below the peak limit',async()=>{
   const wav = await readFile(new URL('../assets/audio/ambience/meadow.wav',import.meta.url))
   assert.equal(wav.toString('ascii',0,4),'RIFF')
   assert.equal(wav.toString('ascii',36,40),'data')
@@ -70,6 +70,6 @@ test('the shipped meadow WAV stays audible under the music and below the peak li
     }
   }
   const rms = Math.sqrt(energy/(2*(length-start)))
-  assert(rms>.003 && rms<.007)
+  assert(Math.abs(20*Math.log10(rms) - (-62)) < 1)
   assert(peak<=ambience.peak+1e-7)
 })
