@@ -194,3 +194,26 @@ geometry or draws. The last unculled gate measurement was 1,347,924
 triangles and 147 calls. No new game capture was taken
 for the shader value test. No generated assets, individual approval
 requests, refused commands, sandbox denials or firewall blocks.
+
+## Meadow ambience
+
+Daniel requested a minute of light breeze and occasional distant birds
+under the existing music. Built-in OpenAI Sound returned one 60-second
+WAV, `music-60s-f4cddfec3807.wav` (11,520,044 bytes). No other
+recording, music or images were generated. Sound returned a remote file
+link. This app has no direct local download tool, and the project rules
+exclude network scripts. Daniel offered to save the WAV in
+`assets/audio/ambience/` as `meadow.wav` or under the export name.
+
+The audio path checks for the local clip at startup, decodes it once
+and feeds it into the existing master output. The volume fades up over
+1.2 seconds and follows mute and tab visibility. The last .65 seconds
+blend into the first .65 seconds at equal power. The playback rate
+compensates for the overlap to keep a 60-second repeat. The ambience
+targets about −44 dBFS RMS, capped at .055 peak and .25 gain. Audio
+startup and the music remain independent if the file is missing.
+
+All 117 tests and scoped lint passed, including a two-channel loop
+fixture for the seam, duration and gain. No rendering changes. The last
+unculled gate frame drew 1,347,924 triangles in 147 calls. No individual
+command approvals, refusals, firewall blocks or sandbox denials.

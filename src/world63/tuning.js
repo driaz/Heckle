@@ -74,6 +74,9 @@ export const puffRoll = {
   windup: .24, pullback: 1.25**2-1, startSpeed: 9, endSpeed: 21, pause: .45, cooldown: 1.8,
 }
 
+// Quiet bed under the music, with a separate ceiling for bird calls.
+export const ambience = { rms:.0063, peak:.055, crossfade:.65 }
+
 export const music = { volume: .21525 }
 
 export const effects = {
