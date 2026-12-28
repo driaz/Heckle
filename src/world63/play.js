@@ -67,7 +67,7 @@ export async function play(renderer, query) {
     await npcReview({ renderer, scene, view, player, rusty, output, patrols })
     return
   }
-  if (reviewing && !['gameplay','tail'].includes(query.get('review'))) {
+  if (reviewing && !['gameplay','tail','victory'].includes(query.get('review'))) {
     const { review } = await import('./review.js')
     await review({ renderer, scene, surfaces, view, rusty, output })
     return
@@ -131,16 +131,22 @@ export async function play(renderer, query) {
   }
 
   function draw(dt) {
-    rusty.pose(player,dt,run.phase==='playing' ? audio?.step : null,run.swing)
-    if (run.phase==='won' || run.phase==='results') {
+    const celebrating = run.phase==='won' || run.phase==='results'
+    rusty.pose(player,dt,run.phase==='playing' ? audio?.step : null,run.swing,celebrating)
+    if (celebrating) {
       const u = Math.min(1,run.phaseTime/goal.celebration)
       const t = u*u*(3-2*u)
       const a = winAngle+(Math.atan2(Math.sin(Math.PI-winAngle),Math.cos(Math.PI-winAngle)))*t
       const p = player.position
-      camera.position.set(p.x+Math.sin(a)*3.4,p.y+1.68+.55*(1-t),p.z+Math.cos(a)*3.4)
-      camera.lookAt(p.x+Math.min(.97,camera.aspect*.64)*t,p.y+.72,p.z)
-      rusty.actor.rotation.y = a+2*Math.PI*t
-      rusty.actor.position.y += .58*Math.abs(Math.sin(u*Math.PI*3))*(1-u)
+      const focus = Math.sin(Math.PI*t)
+      const distance = 3.4-.88*focus
+      camera.position.set(p.x+Math.sin(a)*distance,p.y+1.68+.55*(1-t)-.54*focus,p.z+Math.cos(a)*distance)
+      camera.lookAt(p.x+Math.min(.97,camera.aspect*.64)*t,p.y+.72+.22*focus,p.z)
+      const facing = run.swing.heading
+      const turn = Math.atan2(Math.sin(winAngle-facing),Math.cos(winAngle-facing))+(a-winAngle)
+      const faceCamera = Math.min(1,run.phaseTime/.32)
+      rusty.actor.rotation.y = facing+turn*faceCamera*faceCamera*(3-2*faceCamera)
+      if (player.grounded) rusty.celebrate(run.phaseTime)
     }
     if (run.phase==='lost') rusty.actor.rotation.z = Math.min(1,run.phaseTime*2.6)*1.39
     else rusty.actor.rotation.z = 0
@@ -158,7 +164,7 @@ export async function play(renderer, query) {
   if (reviewing) {
     const { gameplayReview } = await import('./gameplay-review.js')
     await gameplayReview({ renderer, scene, view, output, patrols, run, rusty, star,
-      boxes, display, surfaces, draw, opening }, query.get('review')==='tail')
+      boxes, display, surfaces, draw, opening }, query.get('review'))
     return
   }
   function resize() {

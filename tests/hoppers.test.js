@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadRig } from './load-rig.js'
 import { cubeEffects, cubeSlam, puffEffects } from '../src/world63/effects.js'
 import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
@@ -14,19 +13,6 @@ import { createWorld } from '../src/world63/world.js'
 const variants = [...paths, fortPuffPath, startDumplingPath, treeDumplingPath]
 const surfaces = []
 const { coins } = createWorld(null,surfaces)
-
-// Keep the shipped skin and animation data. Skip browser-only image decoding.
-async function loadRig(name) {
-  const bytes = await readFile(new URL('../assets/character/'+name+'.glb',import.meta.url))
-  const size = bytes.readUInt32LE(12)
-  const doc = JSON.parse(bytes.toString('utf8',20,20+size))
-  delete doc.images
-  delete doc.textures
-  delete doc.materials
-  for (const prim of doc.meshes[0].primitives) delete prim.material
-  bytes.write(JSON.stringify(doc).padEnd(size),20,size)
-  return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
-}
 
 for (const path of variants) {
   test(path.name+' at '+path.a+' plants both feet and turns twice without drifting at 30 and 60 fps',async () => {

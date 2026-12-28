@@ -93,6 +93,7 @@ export const combat = {
 export const goal = {
   x:16.2, z:-10.63, height:1, reach:.81, playerHeight:combat.bodyHeight,
   size:.79, beamHeight:19, spin:.92, bob:.105, celebration:1.85,
+  takeoff:.49, flight:.59, lift:.71,
   openingYaw:.375, openingPitch:.145,
 }
 

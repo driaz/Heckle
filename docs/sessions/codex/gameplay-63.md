@@ -90,3 +90,30 @@ rendering changes. Triangle and draw counts are unchanged from the fort
 follow-up estimate. All 108 tests and scoped lint passed. Checked the
 waveform at 44.1, 48 and 96 kHz. The listening judgment is Daniel's.
 No extra approvals, refusals or sandbox or firewall denials.
+
+## Star celebration
+
+Daniel wanted a happy jump after the star pickup. The first one-hand
+pose put a glove alongside Rusty's cheek. After trying both versions,
+the right hand now leads at takeoff and the left follows into a wide
+cheer. Rusty lifts the opposite knee, flicks his boot back, swings his
+tail and bends both knees on landing. He keeps both hands up beside
+the scorecard. The camera moves closer for the leap and pulls back for
+the results. The existing star sound, scoring and replay timing remain.
+
+The celebration starts its jump .49 seconds after pickup, rises .71
+world units and lands .59 seconds after takeoff. The rig moves above
+the grounded contact shadow. It adds no jump input or gameplay impulse.
+The [nine-frame review](../../../shots/gameplay-victory.jpg) and local
+results capture `shots/b-1798436794101-017ee4c2.jpg` show the final pose.
+With culling disabled the results frame submitted 1,346,420 triangles
+in 136 draws at 1280 × 720. These are in-game captures. No generated
+asset images or audio were added.
+
+All 110 tests and scoped lint passed. The new checks measure a single
+arc at 15, 30, 60 and 120 fps and use the shipped Rusty skeleton to
+verify the leading glove, clear face, raised knee and full restoration.
+The individual approval was for
+`open 'http://localhost:5173/world-63.html?review=victory'`.
+No refused commands, sandbox denials or firewall blocks. The review
+used fixed simulation times, so live timing is still a playtest judgment.

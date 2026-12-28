@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
+import { victoryPose } from './victory.js'
 import { tailPose } from './tail-pose.js'
 import { floorBelow } from './collision.js'
 
@@ -228,7 +229,9 @@ export async function addRusty(scene, surfaces) {
   scene.add(actor, shadow)
 
   const attack = tailPose(rig,pivot)
-  function pose(player, dt, onStep, swing) {
+  const victory = victoryPose(rig,actor,shadow)
+  function pose(player, dt, onStep, swing, celebrating=false) {
+    victory.restore()
     attack.restore()
     const { velocity, position, grounded } = player
     actor.position.copy(position)
@@ -241,7 +244,7 @@ export async function addRusty(scene, surfaces) {
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    updateIdle(grounded && speed === 0 && !swing?.busy, dt)
+    updateIdle(grounded && speed === 0 && !swing?.busy && !celebrating, dt)
     blend(rest, grounded ? 1-moving : 0, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)
@@ -275,5 +278,5 @@ export async function addRusty(scene, surfaces) {
       shadow.scale.setScalar(grounded ? 1 : 1.2)
     }
   }
-  return { actor, pose }
+  return { actor, pose, celebrate:victory.apply }
 }

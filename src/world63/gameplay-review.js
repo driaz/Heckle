@@ -6,13 +6,13 @@ import { sampleBody } from './npc-contacts.js'
 import { combat } from './tuning.js'
 import { gameClock } from './game-clock.js'
 
-export async function gameplayReview(game,tailOnly=false) {
+export async function gameplayReview(game,review) {
   const { renderer, view, output, run, boxes, display, draw, star, opening } = game
   const { camera } = view
   const { player } = run
   const p = player.position
-  if (!boxes) throw Error('Use hitboxes=1 for the gameplay review')
-  boxes.group.visible = false
+  if (!boxes && review!=='victory') throw Error('Use hitboxes=1 for the gameplay review')
+  if (boxes) boxes.group.visible = false
 
   function resize(w,h,fov) {
     renderer.setSize(w,h,false)
@@ -82,7 +82,40 @@ export async function gameplayReview(game,tailOnly=false) {
     return b
   }
 
-  if (tailOnly) {
+  async function saveHud() {
+    const frame = document.createElement('canvas')
+    frame.width = renderer.domElement.width
+    frame.height = renderer.domElement.height
+    const ctx = frame.getContext('2d')
+    ctx.drawImage(renderer.domElement,0,0)
+    ctx.drawImage(display.canvas,0,0)
+    await save(renderer,frame)
+  }
+
+  if (review==='victory') {
+    const poses = sheet(490,345,3,3,45)
+    start()
+    p.copy(star.center)
+    aim(p,2.61,4,1.6)
+    while (!player.reachedFort && run.time<6) run.step({})
+    if (run.phase!=='won') throw Error('Expected star pickup')
+    for (const [time,label] of [[.1,'Star collected'],[.39,'Gather'],[.57,'Takeoff'],
+      [.78,'Victory!'],[.94,'Kick'],[1.17,'Landing'],[1.38,'Cheer'],[1.7,'Settle'],[2,'Victory pose']]) {
+      while (run.phaseTime<time) {
+        for (let i=0;i<4;i++) run.step({})
+        draw(4*tick)
+      }
+      poses.snap(label)
+    }
+    await poses.save()
+    resize(1280,720,52)
+    game.scene.traverse(o=>{o.frustumCulled=false})
+    draw(0)
+    await saveHud()
+    return
+  }
+
+  if (review==='tail') {
     const poses = sheet(476,324,3,3,34)
     function setup() {
       run.reset()
@@ -114,13 +147,7 @@ export async function gameplayReview(game,tailOnly=false) {
     if (!run.beaten || !run.swing.live) throw Error('Expected tail hit on Tiny')
     game.scene.traverse(o=>{ o.frustumCulled = false })
     draw(0)
-    const frame = document.createElement('canvas')
-    frame.width = 1280
-    frame.height = 720
-    const ctx = frame.getContext('2d')
-    ctx.drawImage(renderer.domElement,0,0)
-    ctx.drawImage(display.canvas,0,0)
-    await save(renderer,frame)
+    await saveHud()
     boxes.group.visible = true
     draw(0)
     await save(renderer,renderer.domElement)
