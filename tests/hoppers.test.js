@@ -8,10 +8,10 @@ import { createPlayer, tick } from '../src/world63/controller.js'
 import { npcContacts } from '../src/world63/npc-contacts.js'
 import { start } from '../src/world63/route.js'
 import { inset } from '../src/world63/collision.js'
-import { paths, hopPatrol, treeDumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
+import { paths, fortPuffPath, hopPatrol, treeDumplingPath, startDumplingPath, cubePath, farCubePath, cubePatrol } from '../src/world63/hoppers.js'
 import { createWorld } from '../src/world63/world.js'
 
-const variants = [...paths, startDumplingPath, treeDumplingPath]
+const variants = [...paths, fortPuffPath, startDumplingPath, treeDumplingPath]
 const surfaces = []
 const { coins } = createWorld(null,surfaces)
 
@@ -876,4 +876,30 @@ test('the tail hits shipped hopper rigs and survivors settle back onto their pat
     run.reset()
     assert(npc.actor.position.distanceTo(startPoint)<1e-6,path.name)
   }
+})
+
+test('the gate Puffball waits for the court, rolls across the entry and resets',async()=>{
+  const path = fortPuffPath
+  const fort = surfaces.find(s=>s.island===path.island)
+  const h = hopPatrol(await loadRig(path.name),surfaces,path)
+  const home = h.actor.position.clone()
+  for (const target of [new Vector3(14.81,3.92,-4.18),new Vector3(16.2,4.69,-10.63)]) {
+    for (let i=0;i<300;i++) {
+      h.update(tick,target)
+      assert.equal(h.state,'patrol')
+    }
+    h.reset()
+  }
+  const approach = new Vector3(16.44,4.77,-6.7)
+  let closest = Infinity
+  for (let i=0;i<400;i++) {
+    h.update(tick,approach)
+    assert(inset(fort,h.actor.position)>.29)
+    if (h.dangerous) closest = Math.min(closest,h.actor.position.distanceTo(approach))
+    if (h.state==='stop') break
+  }
+  assert(closest<.28)
+  h.reset()
+  assert.equal(h.state,'patrol')
+  assert(h.actor.position.distanceTo(home)<1e-6)
 })

@@ -52,8 +52,8 @@ export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, ho
   function acquire(target) {
     const p = actor.position
     const height = target.y-lawn.center.y
-    if (height < (spin ? -1.65 : -.4) || height > 1.35) return false
-    if (!spin && !lawns.some(s => inset(s,target)>=-.12)) return false
+    if (height < (spin && !path.localOnly ? -1.65 : -.4) || height > 1.35) return false
+    if ((!spin || path.localOnly) && !lawns.some(s => inset(s,target)>=-.12)) return false
     dir.subVectors(target,p).setY(0)
     const range = dir.length()
     if (range < .08 || range > tune.range) return false
@@ -70,7 +70,7 @@ export function hopperAttack(actor, lawn, surfaces, ground, hop, cycle, path, ho
     }
     for (const obstacle of obstacles) {
       const sight = interval(obstacle,p,dir,0,tune.maxTravel)
-      if (sight && sight.enter < range && (!spin || obstacle.barrier)) return false
+      if (sight && sight.enter < range && (!spin || path.localOnly || obstacle.barrier)) return false
       const wall = interval(obstacle,p,dir,-tune.margin,tune.maxTravel)
       if (wall) distance = Math.min(distance,wall.enter)
     }

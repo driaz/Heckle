@@ -55,3 +55,26 @@ The only individual approval was for
 `open 'http://localhost:5173/world-63.html?review=tail&hitboxes=1'`.
 The review was silent. No refused commands, sandbox denials or firewall
 blocks. No package or server changes.
+
+## Play check follow-up · December 28
+
+Daniel described the air noise as scratchy and asked for a cuter whir.
+The swing now uses a continuous rising and falling tone with a fluttering
+overtone at .105 gain. Its quarter-second envelope follows the sweep.
+The contact thwack, ready tick and controls stay the same. This replaces
+one synthesized effect in memory. No generated image or audio files.
+
+One extra Puffball patrols the grass right of the gate on island 59.
+It shares the approach Puffball's mesh and textures with a separate rig.
+It waits until Rusty reaches the court and checks solid walls before
+charging. There are now ten enemies. Both the lower approach and the
+star behind the fort are outside the new Puffball's attack test.
+
+All 108 tests passed, including the real gate patrol, a roll across the
+entry, reset and the pitch contour at both sample rates. Scoped lint
+passed. The GLB adds 78,572 triangles in two mesh groups. Applied to
+the preceding unculled hit capture, that gives an estimated 1,346,996
+triangles and 144 draws before the new roll trail. This is a geometry
+estimate, not a new frame measurement. The game stayed available for
+Daniel's listening and placement check. No extra approval requests,
+refusals, sandbox denials or firewall blocks.

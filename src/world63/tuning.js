@@ -108,5 +108,5 @@ export const tail = {
   inner:.15, reach:.76, radius:.19, height:.39, windAngle:.47, lag:.23,
   shove:.69, lift:.31, flight:.32, stun:.45, popTime:.29,
   mass:{tiny:.78, puffball:.9, angry_dumpling_sa:1, grumpy_cube:1.52},
-  swishGain:.18, smackGain:.32, readyGain:.065, rumbleMs:62,
+  swishGain:.105, smackGain:.32, readyGain:.065, rumbleMs:62,
 }

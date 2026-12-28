@@ -30,6 +30,19 @@ for (const sampleRate of [44100,48000]) {
     cue('enemy-beaten','tail')
     const [swish,tiny,cube,ready,pop] = played.slice(9)
     assert.notEqual(swish[0],tiny[0])
+    // Count upward crossings in three windows to catch hiss or a flat tone.
+    const wave = swish[0].data
+    function pitch(start) {
+      const first = Math.round(start*sampleRate)
+      let cycles = 0
+      for (let i=first;i<first+.05*sampleRate;i++) {
+        if (wave[i]<=0 && wave[i+1]>0) cycles++
+      }
+      return cycles/.05
+    }
+    const peak = pitch(.1)
+    assert(peak>780 && peak<940)
+    assert(peak>pitch(.01)+120 && peak>pitch(.19)+120)
     assert(tiny[2]>cube[2] && ready[1]<swish[1] && swish[1]<cube[1])
     assert.equal(pop[3],context.currentTime+tail.popTime)
     for(const [{data}] of played) {

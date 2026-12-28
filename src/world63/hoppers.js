@@ -11,6 +11,12 @@ export const paths = [
   { name: 'puffball', height: .49, island: 57, banks: [57,56,58,71], a: [13.83,-3.94], b: [12.9,-3.1], hops: 3, pause: .62, takeoff: 'puffHop' },
 ]
 
+// On the gate's right lawn, clear of the landing and the flagstones.
+export const fortPuffPath = {
+  ...paths[1], island:59, banks:[59], a:[18.72,-7.09], b:[17.99,-6.02],
+  localOnly:true, pause:.76,
+}
+
 export const cubePath = {
   name: 'grumpy_cube', height: .64, island: 51, a: [5.67,6.12], b: [5.98,7.12], pause: .43,
 }
@@ -265,10 +271,10 @@ async function loadHopper(group, surfaces, path, ...copies) {
 }
 
 export async function addHoppers(group, surfaces) {
-  const [[terrace, starter, tree], [puff], [cube,farCube]] = await Promise.all([
+  const [[terrace, starter, tree], [puff,fortPuff], [cube,farCube]] = await Promise.all([
     loadHopper(group,surfaces,paths[0],startDumplingPath,treeDumplingPath),
-    loadHopper(group,surfaces,paths[1]),
+    loadHopper(group,surfaces,paths[1],fortPuffPath),
     loadHopper(group,surfaces,cubePath,farCubePath),
   ])
-  return [terrace,puff,cube,starter,farCube,tree]
+  return [terrace,puff,cube,starter,farCube,tree,fortPuff]
 }
