@@ -12,15 +12,18 @@ export function startMeadowLoop(context,output,buffer) {
       const angle = Math.PI*.5*i/(overlap-1)
       data[j] = data[j]*Math.cos(angle)+data[i]*Math.sin(angle)
     }
-    for (const value of data) {
+    for (let i=0;i<data.length;i++) {
+      const value = data[i]
       sum += value*value
       peak = Math.max(peak,Math.abs(value))
     }
   }
   const rms = Math.sqrt(sum/(buffer.length*buffer.numberOfChannels))
-  const volume = Math.min(.25,ambience.rms/(rms || 1),ambience.peak/(peak || 1))
+  // The supplied meadow WAV peaks below -44 dBFS. Permit positive
+  // gain for quiet recordings, but always limit the loudest bird call.
+  const volume = peak ? Math.min(ambience.rms/rms,ambience.peak/peak) : 0
   const level = context.createGain()
-  level.gain.value = 0
+  level.gain.setValueAtTime(0,context.currentTime)
   level.gain.linearRampToValueAtTime(volume,context.currentTime+1.2)
   level.connect(output)
   const source = context.createBufferSource()

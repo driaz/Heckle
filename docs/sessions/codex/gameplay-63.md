@@ -210,10 +210,23 @@ and feeds it into the existing master output. The volume fades up over
 1.2 seconds and follows mute and tab visibility. The last .65 seconds
 blend into the first .65 seconds at equal power. The playback rate
 compensates for the overlap to keep a 60-second repeat. The ambience
-targets about −44 dBFS RMS, capped at .055 peak and .25 gain. Audio
+targets about −44 dBFS RMS, capped at .055 peak. Audio
 startup and the music remain independent if the file is missing.
 
 All 117 tests and scoped lint passed, including a two-channel loop
 fixture for the seam, duration and gain. No rendering changes. The last
 unculled gate frame drew 1,347,924 triangles in 147 calls. No individual
 command approvals, refusals, firewall blocks or sandbox denials.
+
+### Meadow recording and final mix
+
+Daniel saved the Sound export as `assets/audio/ambience/meadow.wav`.
+The tracked original is 60 seconds of stereo 48 kHz PCM16, 11,520,044
+bytes. Its RMS level is −66.5 dBFS. Allowing positive gain up to the
+existing peak limit brings playback to −46.7 dBFS RMS, about 15 dB
+below the music. The mix still needs an in-game listening check.
+
+All 118 tests and scoped lint passed. The real WAV test checks both
+channels at the join, the repeat period and the output levels. No other
+audio or images were generated. Rendering counts remain unchanged.
+No new individual approvals, refusals, firewall blocks or sandbox denials.
