@@ -1,7 +1,8 @@
 import { MathUtils, Vector3 } from 'three'
-import { floorBelow, slide } from './collision.js'
+import { floorBelow, inset, slide } from './collision.js'
 import { blocked } from './chase.js'
-import { combat as tune, knockback, movement, troublemakers } from './tuning.js'
+import { sweepsBody } from './tail.js'
+import { combat as tune, knockback, movement, tail, troublemakers } from './tuning.js'
 
 const dive = troublemakers.dive
 const clamp = MathUtils.clamp
@@ -95,11 +96,63 @@ export function npcContacts({ walkers, hoppers }, surfaces, rules) {
     p.copy(next)
   }
 
+  // Recoil stays on a checked chord of the lawn. The enemy is out of
+  // play until it springs back to the interrupted patrol point or pops.
+  function launch(body,p) {
+    const { npc, kind, now:b } = body
+    const origin = npc.actor.position.clone()
+    const mass = tail.mass[kind] ?? 1
+    const dir = new Vector3(b.x-p.x,0,b.z-p.z).normalize()
+    if (!dir.lengthSq()) dir.set(Math.sin(b.yaw),0,Math.cos(b.yaw))
+    const offset = new Vector3()
+    const radius = b.radius
+    for (let i=1;i<=12;i++) {
+      next.copy(origin).addScaledVector(dir,tail.shove*i/(12*mass))
+      const floor = floorBelow(surfaces,next,origin.y+.09)
+      if (!floor || floor.setSpringOffset || inset(floor,next)<radius ||
+          Math.abs(floor.height(next)-origin.y)>.09 ||
+          walls.some(w=>w.center.y>origin.y+.09 && w.center.y-w.depth<origin.y+b.height &&
+            blocked([w],origin,next,radius))) break
+      offset.subVectors(next,origin)
+    }
+    body.recoil = { origin, offset, age:0, mass, rotation:npc.actor.quaternion.clone(),
+      axis:new Vector3(dir.z,0,-dir.x) }
+  }
+
+  function recoil(body,dt) {
+    const { npc, recoil:r } = body
+    const actor = npc.actor
+    r.age += dt
+    const t = Math.min(1,r.age/tail.flight)
+    const settle = MathUtils.smoothstep(r.age,tail.flight,tail.stun)
+    actor.position.copy(r.origin).addScaledVector(r.offset,(1-(1-t)**2)*(1-settle))
+    actor.position.y += tail.lift*4*t*(1-t)/r.mass
+    actor.quaternion.copy(r.rotation)
+    // Restore the full orientation, even on defeated actors. Patrol reset
+    // only animates yaw and would otherwise retain the roll on replay.
+    if (settle===1) body.recoil = null
+    else actor.rotateOnWorldAxis(r.axis,(npc.defeated ? t*2.35 : .55*Math.sin(t*Math.PI))/r.mass)
+  }
+
+  function strike(body,attack,p) {
+    const { npc, kind } = body
+    npc.cancel?.()
+    npc.stunned = attack==='tail' ? tail.stun : tune.stompCooldown
+    npc.defeated = --npc.hp === 0
+    npc.angry = !npc.defeated && kind==='angry_dumpling_sa'
+    if (attack==='tail') {
+      rules.swing.struck.add(body)
+      launch(body,p)
+    }
+    rules.strike(body,attack)
+  }
+
   function begin(player,dt) {
     from.copy(player.position)
     sampled = true
     for (const body of bodies) {
       const npc = body.npc
+      if (body.recoil) recoil(body,dt)
       npc.stunned = Math.max(0,npc.stunned-dt)
       sampleBody(body,body.before)
     }
@@ -145,15 +198,19 @@ export function npcContacts({ walkers, hoppers }, surfaces, rules) {
     }
     sampled = false
     if (stomp) {
-      const { npc, kind } = stomp
       impulse.set(0,0,0)
-      npc.cancel?.()
-      npc.stunned = tune.stompCooldown
-      npc.defeated = --npc.hp === 0
-      npc.angry = !npc.defeated && kind==='angry_dumpling_sa'
       player.bounce(held ? tune.heldBounceHeight : tune.bounceHeight,stomp.now.top)
-      rules.stomp(stomp)
+      strike(stomp,'stomp',p)
       return
+    }
+    if (rules?.swing.busy) {
+      for (const body of bodies) {
+        const { npc } = body
+        if (npc.defeated || npc.stunned>0) continue
+        if (sweepsBody(rules.swing,body,from,p,dt) && clear(body,player)) {
+          strike(body,'tail',p)
+        }
+      }
     }
     if (assist && closest>0) {
       const correction = Math.min(.25,tune.assistSpeed*dt/closest)
@@ -200,6 +257,11 @@ export function npcContacts({ walkers, hoppers }, surfaces, rules) {
     for (const body of bodies) {
       const { npc, kind, scale } = body
       body.nudged = false
+      if (body.recoil) {
+        npc.actor.position.copy(body.recoil.origin)
+        npc.actor.quaternion.copy(body.recoil.rotation)
+        body.recoil = null
+      }
       npc.hp = tune.stomps[kind]
       npc.stunned = 0
       npc.defeated = npc.angry = false

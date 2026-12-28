@@ -8,7 +8,7 @@ import { start, mapCamera } from './route.js'
 import { coinCounter } from './coins.js'
 import { coinSparkles } from './sparkles.js'
 import { createRun } from './run.js'
-import { camera as cameraTune, feedback, goal } from './tuning.js'
+import { camera as cameraTune, feedback, goal, tail } from './tuning.js'
 import { gameClock } from './game-clock.js'
 import { hud } from './hud.js'
 import { beacon } from './beacon.js'
@@ -67,7 +67,7 @@ export async function play(renderer, query) {
     await npcReview({ renderer, scene, view, player, rusty, output, patrols })
     return
   }
-  if (reviewing && query.get('review')!=='gameplay') {
+  if (reviewing && !['gameplay','tail'].includes(query.get('review'))) {
     const { review } = await import('./review.js')
     await review({ renderer, scene, surfaces, view, rusty, output })
     return
@@ -103,17 +103,13 @@ export async function play(renderer, query) {
       opening()
     } else if (name==='hit' || name==='fall') {
       audio?.cue('rusty-hurt')
-      const motor = pad?.vibrationActuator
-      if (motor?.playEffect) {
-        try {
-          motor.playEffect('dual-rumble',{duration:feedback.rumbleMs,
-            strongMagnitude:.42,weakMagnitude:.65})
-            .then(result=>reportRumble?.(result),()=>reportRumble?.('rejected'))
-        } catch { reportRumble?.('unsupported effect') }
-      } else if (pad) reportRumble?.('no vibration actuator')
-    } else if (name==='stomp') {
-      audio?.cue('stomp',body.kind)
-      if (body.npc.defeated) audio?.cue('enemy-beaten')
+      rumble(feedback.rumbleMs,.42,.65)
+    } else if (name==='stomp' || name==='tail') {
+      audio?.cue(name,body.kind)
+      if (name==='tail') rumble(tail.rumbleMs,.19,.43)
+      if (body.npc.defeated) audio?.cue('enemy-beaten',name)
+    } else if (name==='swish' || name==='tail-ready') {
+      audio?.cue(name)
     } else if (name==='restore') audio?.cue('heart-restored')
     else if (name==='lost') audio?.cue('out-of-hearts')
     else if (name==='star') {
@@ -124,8 +120,18 @@ export async function play(renderer, query) {
     }
   }
 
+  function rumble(duration,strongMagnitude,weakMagnitude) {
+    const motor = pad?.vibrationActuator
+    if (motor?.playEffect) {
+      try {
+        motor.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude})
+          .then(result=>reportRumble?.(result),()=>reportRumble?.('rejected'))
+      } catch { reportRumble?.('unsupported effect') }
+    } else if (pad) reportRumble?.('no vibration actuator')
+  }
+
   function draw(dt) {
-    rusty.pose(player,dt,run.phase==='playing' ? audio?.step : null)
+    rusty.pose(player,dt,run.phase==='playing' ? audio?.step : null,run.swing)
     if (run.phase==='won' || run.phase==='results') {
       const u = Math.min(1,run.phaseTime/goal.celebration)
       const t = u*u*(3-2*u)
@@ -152,7 +158,7 @@ export async function play(renderer, query) {
   if (reviewing) {
     const { gameplayReview } = await import('./gameplay-review.js')
     await gameplayReview({ renderer, scene, view, output, patrols, run, rusty, star,
-      boxes, display, surfaces, draw, opening })
+      boxes, display, surfaces, draw, opening }, query.get('review')==='tail')
     return
   }
   function resize() {
@@ -168,7 +174,7 @@ export async function play(renderer, query) {
   resize()
   const hint = document.createElement('div')
   hint.className = 'hint'
-  hint.textContent = 'Move  WASD / left stick   ·   Jump  Space / A   ·   Land on enemies to stomp   ·   Double jump over the fort   ·   Map  Tab / Y   ·   Mute  M'
+  hint.textContent = 'Move  WASD / left stick   ·   Jump twice  Space / Cross / A   ·   Stomp from above   ·   Tail spin  F / Square / X   ·   Map  Tab / Y   ·   Mute  M'
   document.body.append(hint)
   const map = document.querySelector('.map')
   const marker = map.querySelector('span')
@@ -197,7 +203,7 @@ export async function play(renderer, query) {
       return
     }
     if (!map.hidden) map.hidden = true
-    if (input.x || input.z || input.pressed) hint.classList.add('hide')
+    if (input.x || input.z || input.pressed || input.attack) hint.classList.add('hide')
     const { reset, seconds } = advance(dt,input)
     view.update(player.position, seconds, reset)
     draw(seconds)

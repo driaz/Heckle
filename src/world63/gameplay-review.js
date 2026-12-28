@@ -4,8 +4,9 @@ import { save } from './review.js'
 import { benchmark } from './gameplay-benchmark.js'
 import { sampleBody } from './npc-contacts.js'
 import { combat } from './tuning.js'
+import { gameClock } from './game-clock.js'
 
-export async function gameplayReview(game) {
+export async function gameplayReview(game,tailOnly=false) {
   const { renderer, view, output, run, boxes, display, draw, star, opening } = game
   const { camera } = view
   const { player } = run
@@ -79,6 +80,51 @@ export async function gameplayReview(game) {
     aim(target,kind==='tiny' ? -.24 : kind==='grumpy_cube' ? -.15 : npc.actor.rotation.y+1.05,kind==='grumpy_cube'?4.45:3.05,1.35)
     draw(0)
     return b
+  }
+
+  if (tailOnly) {
+    const poses = sheet(476,324,3,3,34)
+    function setup() {
+      run.reset()
+      p.copy(actors[0].npc.actor.position)
+      p.z += .8
+      p.y += .012
+      player.velocity.y = -3
+      return gameClock(run)
+    }
+    const advance = setup()
+    const target = p.clone().add(new Vector3(0,.56,-.56))
+    aim(target,-1.25,3.48,1.29)
+    const frames = new Map([[0,'Ready'],[10,'Wind-up'],[20,'Sweep'],[27,'Contact'],
+      [39,'Recoil'],[44,'Follow-through'],[51,'Lift'],[65,'Pop'],[81,'Ready again']])
+    let elapsed = 0
+    for (let i=0;i<=81;i++) {
+      const {seconds} = advance(tick,{attack:i===1})
+      elapsed += seconds
+      if (!frames.has(i)) continue
+      draw(elapsed)
+      elapsed = 0
+      poses.snap(frames.get(i))
+    }
+    await poses.save()
+    const repeat = setup()
+    resize(1280,720,37)
+    aim(target,-.98,4.2,1.5)
+    for (let i=0;i<40 && !run.beaten;i++) repeat(tick,{attack:i===1})
+    if (!run.beaten || !run.swing.live) throw Error('Expected tail hit on Tiny')
+    game.scene.traverse(o=>{ o.frustumCulled = false })
+    draw(0)
+    const frame = document.createElement('canvas')
+    frame.width = 1280
+    frame.height = 720
+    const ctx = frame.getContext('2d')
+    ctx.drawImage(renderer.domElement,0,0)
+    ctx.drawImage(display.canvas,0,0)
+    await save(renderer,frame)
+    boxes.group.visible = true
+    draw(0)
+    await save(renderer,renderer.domElement)
+    return
   }
 
   const debug = sheet(680,408,2,2,35)

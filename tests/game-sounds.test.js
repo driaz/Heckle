@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { tail } from '../src/world63/tuning.js'
 import { feedbackPlayer } from '../src/world63/game-sounds.js'
 import { dumplingSquish, sample } from '../src/world63/effects.js'
 
@@ -22,6 +23,15 @@ for (const sampleRate of [44100,48000]) {
     assert(played[4][0].data.length>sampleRate*1.5)
     for(const name of ['enemy-beaten','rusty-hurt','out-of-hearts','heart-restored']) cue(name)
     assert.equal(played.length,9)
+    cue('swish')
+    cue('tail','tiny')
+    cue('tail','grumpy_cube')
+    cue('tail-ready')
+    cue('enemy-beaten','tail')
+    const [swish,tiny,cube,ready,pop] = played.slice(9)
+    assert.notEqual(swish[0],tiny[0])
+    assert(tiny[2]>cube[2] && ready[1]<swish[1] && swish[1]<cube[1])
+    assert.equal(pop[3],context.currentTime+tail.popTime)
     for(const [{data}] of played) {
       assert(data.every(value=>Number.isFinite(value) && Math.abs(value)<=1))
       assert(data.some(value=>Math.abs(value)>.6))

@@ -1,0 +1,57 @@
+# World 63 tail spin
+
+Daniel requested the second attack after [session 10](../session-10.md).
+Tap Square on a standard DualShock 4, X on an Xbox pad or F on the
+keyboard. One press starts one spin. Rusty can steer and jump during
+the move. He keeps his double jump. The last 110 ms accept another tap.
+
+## Timing and contact
+
+The half-second animation uses 83 ms to wind up, 250 ms to sweep
+and 167 ms to recover. The hips turn, shoulders twist and all six tail
+bones extend, trail the turn and relax into the underlying animation.
+The same clock drives the gold ribbon and the contact shape. The sweep
+runs from .15 to .76 world units from Rusty at .39 height with a .19
+radius. Each swing tests moving targets and hits each enemy at most
+once. A landing still takes priority. A tail hit costs one stomp of health
+without a bounce. A wall blocks the strike. Damage interrupts the spin.
+
+Contact pauses play for 52 ms and pulses supported gamepads for 62 ms.
+The enemy flashes, tips and moves away along a path checked for floors,
+ledges, springs and walls. At mass 1 the shove is .69 units and lift is
+.31. Tiny flies farthest and Cube moves least. Defeated enemies burst
+after .29 s. Survivors land and settle back into their patrol by .45 s,
+so the earliest repeat swing can hit again. Reset clears the full tilt
+even after the enemy has disappeared.
+
+The Square ring fills during recovery. A hit lights the prompt and shows
+“Thwack!” The game synthesizes three new Web Audio effects in memory,
+a 250 ms swish, a 180 ms thwack pitched by mass and a quiet 58 ms ready
+tick after a successful swing. The existing defeat sound follows the
+later tail burst. No audio files, generated images or external services
+were used for this follow-up.
+
+## Verification
+
+The [nine-frame capture](../../../shots/gameplay-tail.jpg) shows the
+sweep, contact, recoil and recovery. The game also saved the HUD and
+diagnostics locally as `shots/b-1798435854207-16366619.jpg` and
+`shots/b-1798435854228-3ddce225.jpg`. With culling disabled the hit
+frame drew 1,268,424 triangles in 142 calls at 1280 × 720. The debug
+overlay brought that to 1,273,752 triangles in 182 calls. The original
+two-slam timing measurement remains in the session 10 note.
+
+All 106 Node tests passed. The new cases cover standard button 2 and
+keyboard edges, 15/30/60/120 fps, misses, walls, stun, double jump,
+buffered repeat hits, recoil, the shipped hopper rigs and restart.
+Audio buffers passed at 44.1 and 48 kHz. The World 63, test and check
+script lint run passed, as did the controller, obstacles and shortcuts
+checks. The controller check still collected all 25 coins and reached
+the star. Physical DualShock feel and the audible mix await a play
+check. The first thing to tune would be the 83 ms anticipation if
+players find it hard to interrupt a charge.
+
+The only individual approval was for
+`open 'http://localhost:5173/world-63.html?review=tail&hitboxes=1'`.
+The review was silent. No refused commands, sandbox denials or firewall
+blocks. No package or server changes.

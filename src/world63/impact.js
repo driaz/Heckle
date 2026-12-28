@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { combat, feedback } from './tuning.js'
+import { tailTrail } from './tail-pose.js'
+import { combat, feedback, tail } from './tuning.js'
 import { randomStream, tau } from './model.js'
 
 // Clone materials per rig, retaining Tiny's coat and Puffball's coverage
@@ -138,6 +139,7 @@ function particlePool(scene,camera) {
 export function impacts(scene,camera,rusty,run) {
   const pulse = flashRig(rusty.actor)
   const particles = particlePool(scene,camera)
+  const trail = tailTrail(scene)
   const kick = new T.Vector3(), point = new T.Vector3()
   let age = Infinity
   const states = new Map()
@@ -156,15 +158,17 @@ export function impacts(scene,camera,rusty,run) {
       point.copy(run.player.position).addScaledVector(kick,-.18)
       point.y += name==='fall' ? .15 : T.MathUtils.clamp(body.now.top-point.y,.22,.91)
       particles.burst('hit',point)
-    } else if (name==='stomp') {
+    } else if (name==='stomp' || name==='tail') {
       const state = states.get(body)
       state.age = 0
-      state.origin.set(body.now.x,body.now.top,body.now.z)
+      state.side = name==='tail'
+      state.origin.set(body.now.x,state.side ? body.now.base+body.now.height*.5 : body.now.top,body.now.z)
       particles.burst('stomp',state.origin)
     } else if (name==='star') particles.burst('star',body)
   }
 
   function update(dt) {
+    trail(run.swing,run.player.position)
     age += dt
     const flash = t=>1-T.MathUtils.smoothstep(t,.025,feedback.flash)
     const rim = 1-T.MathUtils.smoothstep(age,.08,feedback.rim)
@@ -178,17 +182,22 @@ export function impacts(scene,camera,rusty,run) {
       const before = state.age
       state.age += dt
       const t = state.age
-      const gone = npc.defeated && t>=feedback.popTime
-      if (gone && before<feedback.popTime) {
-        state.origin.y -= .16
+      const popTime = state.side ? tail.popTime : feedback.popTime
+      const gone = npc.defeated && t>=popTime
+      if (gone && before<popTime) {
+        if (state.side) {
+          state.origin.copy(npc.actor.position)
+          state.origin.y += body.now.height*.4
+        } else state.origin.y -= .16
         particles.burst(kind,state.origin)
       }
       npc.actor.visible = !gone
       const damaged = npc.hp===1 && combat.stomps[kind]===2
       state.light.set(flash(t),npc.angry ? .19 : 0,damaged?1:0)
-      const squash = 1-T.MathUtils.smoothstep(t,.14,combat.stompCooldown)
-      const spring = t<combat.stompCooldown ? Math.sin(t*17)*squash : 0
-      const y = 1-.71*squash-.115*spring
+      const cooldown = state.side ? tail.stun : combat.stompCooldown
+      const squash = 1-T.MathUtils.smoothstep(t,.14,cooldown)
+      const spring = t<cooldown ? Math.sin(t*17)*squash : 0
+      const y = state.side ? 1-.21*squash-.11*spring : 1-.71*squash-.115*spring
       npc.actor.scale.set(scale/Math.sqrt(y)**.6,scale*y,scale/Math.sqrt(y)**.6)
     }
     particles.update(dt)

@@ -69,11 +69,10 @@ The final mix has not had a listening check on the box.
 
 The hardest part to judge was whether a near miss at the edge of a
 moving top would feel fair. No further difficulty change was requested.
-I would tune the .32 stomp margin first if feet appear to slip off. To
-try a tail spin later, bind Square / X and a keyboard key to a short
-side sweep, with a per-swing hit set, wall clearance and a recovery
-window. Reuse stomp damage, cancellation, flash and exit without the
-vertical bounce. No tail spin was requested in the second check.
+I would tune the .32 stomp margin first if feet appear to slip off. After
+the second check Daniel asked for the [tail spin](codex/gameplay-63.md).
+The follow-up covers the controls, recoil, sounds, HUD, animation
+captures and additional tests.
 
 All 96 tests in `node --test tests/*.test.js` passed, along with the
 controller, obstacles and shortcuts scripts in `tools/`. Tests include 15, 30, 60 and 120 fps,

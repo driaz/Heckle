@@ -1,3 +1,4 @@
+import { duration } from './tail.js'
 import { combat, feedback } from './tuning.js'
 
 const ink = '#102e46', cream = '#fff5d8', gold = '#ffcb35'
@@ -38,6 +39,35 @@ function drawHeart(ctx,x,y,full,scale,broken) {
   ctx.restore()
 }
 
+function tailPrompt(ctx,swing,age,width) {
+  const flash = Math.max(0,1-age/.24)
+  ctx.save()
+  ctx.translate(14,width<520 ? 72 : 14)
+  pill(ctx,0,0,152,49,25,'#102940ef')
+  if (flash) {
+    ctx.globalAlpha = flash
+    pill(ctx,0,0,152,49,25,'#ab5013')
+    ctx.globalAlpha = 1
+  }
+  ctx.lineWidth = 3
+  ctx.strokeStyle = '#405973'
+  ctx.beginPath()
+  ctx.arc(25,24.5,17,0,2*Math.PI)
+  ctx.stroke()
+  ctx.strokeStyle = flash ? cream : gold
+  ctx.beginPath()
+  ctx.arc(25,24.5,17,-Math.PI/2,Math.PI*(2*swing.time/duration-.5))
+  ctx.stroke()
+  ctx.strokeStyle = '#ffabd6'
+  ctx.beginPath()
+  ctx.roundRect(18.5,18,13,13,1)
+  ctx.stroke()
+  text(ctx,flash ? 'Thwack!' : 'Tail spin',81,25,15+flash*1.5,flash ? gold : cream)
+  pill(ctx,119,13,22,23,5,cream)
+  text(ctx,'F',130,25,15,ink)
+  ctx.restore()
+}
+
 export function hud(run) {
   // The game and local review sheets draw the same overlay, at the same
   // logical scale. Static frames don't repaint the transparent canvas.
@@ -49,6 +79,7 @@ export function hud(run) {
   button.textContent = 'Play again'
   button.style.cssText = 'position:fixed;opacity:0;cursor:pointer'
   button.hidden = true
+  let tailAge = Infinity
   let replay = false, event = '', age = Infinity, last = ''
   button.onclick = ()=>{ replay = true }
   const status = document.createElement('output')
@@ -56,6 +87,8 @@ export function hud(run) {
   const panel = document.querySelector('.grumple')
   for (const element of [canvas,button,status]) document.body.insertBefore(element,panel)
   function cue(name) {
+    if (name==='tail') tailAge = 0
+    if (name==='reset' || name==='tail-start') tailAge = Infinity
     if (['hit','fall','reset','restore'].includes(name)) {
       event = name
       age = 0
@@ -63,9 +96,10 @@ export function hud(run) {
   }
   function update(dt,w,h,scale=1) {
     age += dt
+    tailAge += dt
     const {hearts,phase,phaseTime,time,counter,beaten} = run
     const results = phase==='results'
-    const key = [w,h,phase,hearts,counter.count,event].join('/')
+    const key = [w,h,phase,hearts,counter.count,event,run.swing.time,Math.min(.24,tailAge)].join('/')
     if (last===key && age>feedback.refillTime+dt && hearts!==1 && phase!=='lost' && !results) return
     last = key
     if (canvas.width!==w || canvas.height!==h) {
@@ -115,6 +149,7 @@ export function hud(run) {
     pill(ctx,x+205,23,28,27,14,gold)
     text(ctx,'?',x+219,37,23,'#9d560a',950)
     text(ctx,counter.count+' / '+counter.total,x+279,39,20)
+    if (phase==='playing') tailPrompt(ctx,run.swing,tailAge,width)
     button.hidden = !results
     if (phase==='lost') {
       const fade = Math.max(0,1-(combat.defeatTime-phaseTime)/combat.fadeTime)

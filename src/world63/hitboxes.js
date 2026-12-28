@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { combat } from './tuning.js'
+import { brushAngle } from './tail.js'
+import { combat, tail } from './tuning.js'
 import { sampleBody } from './npc-contacts.js'
 
 // The red attack volume and green landing disc are sampled from physics.
@@ -19,6 +20,8 @@ export function hitboxes(scene, run) {
     return mesh
   }
   const player = volume(cylinder,0x22eaff,.36)
+  const brush = volume(new T.CapsuleGeometry(tail.radius,tail.reach-tail.inner,4,16),0xffbb00,.66)
+  const up = new T.Vector3(0,1,0), direction = new T.Vector3()
   const views = run.bodies.map(body=>({
     body, shape:{},
     attack:volume(body.now.cube ? cube : cylinder,0xff3417,.5),
@@ -33,6 +36,14 @@ export function hitboxes(scene, run) {
   }
   function update() {
     const p = run.player.position
+    brush.visible = run.swing.live
+    if (brush.visible) {
+      const yaw = brushAngle(run.swing)
+      direction.set(Math.sin(yaw),0,Math.cos(yaw))
+      brush.position.copy(p).addScaledVector(direction,(tail.inner+tail.reach)/2)
+      brush.position.y += tail.height
+      brush.quaternion.setFromUnitVectors(up,direction)
+    }
     player.position.copy(p)
     player.position.y += combat.bodyHeight/2
     player.scale.set(combat.bodyRadius,combat.bodyHeight,combat.bodyRadius)

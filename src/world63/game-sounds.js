@@ -1,4 +1,4 @@
-import { feedback } from './tuning.js'
+import { feedback, tail } from './tuning.js'
 import { randomStream, tau } from './model.js'
 
 // A glassy impact with an airy tail and scattered, inharmonic specks.
@@ -38,13 +38,31 @@ export function feedbackPlayer(context,play,squish,sample,sounds) {
       return (Math.sin(phase)+.25*Math.sin(2.15*phase)+air*noise)*(1-u)**2
     })
   }
+  // An air rush that opens up as the brush accelerates, then a separate
+  // crack over a pitched-down drum skin, triggered only by contact.
+  let high = 0, low = 0, phase = 0
+  const swish = sample(context,tail.sweep,(t,dt)=>{
+    const swell = Math.sin(Math.PI*t/tail.sweep)**2
+    high += (random(-1,1)-high)*(1-Math.exp(-(2500+9800*swell)*dt))
+    low += (high-low)*(1-Math.exp(-1900*dt))
+    return (high-low)*swell
+  })
+  const smack = sample(context,.18,(t,dt)=>{
+    phase += tau*dt*(92+263*Math.exp(-59*t))
+    const crack = random(-1,1)*Math.exp(-98*t)
+    return 1.36*crack+(Math.sin(phase)+.42*Math.sin(2.63*phase))*Math.exp(-24*t)
+  })
+  const ready = pop(.058,940,680,.16)
   const fallback = new Map([
     ['rusty-hurt',pop(.32,83,266,1.2)], ['enemy-beaten',pop(.22,165,490,.85)],
     ['heart-restored',pop(.41,1120,-620,.04)], ['out-of-hearts',pop(1.03,58,362,.16)],
   ])
   return (name,kind)=>{
     const clip = sounds.get(name)
-    if (name==='stomp') {
+    if (name==='swish') play(swish,tail.swishGain,1)
+    else if (name==='tail') play(smack,tail.smackGain,1/Math.sqrt(tail.mass[kind] ?? 1))
+    else if (name==='tail-ready') play(ready,tail.readyGain,1)
+    else if (name==='stomp') {
       const tiny = kind==='tiny'
       play(squish,tiny ? feedback.tinyStompLevel : feedback.stompLevel,
         tiny ? feedback.tinyStompRate : 1)
@@ -55,7 +73,7 @@ export function feedbackPlayer(context,play,squish,sample,sounds) {
     } else {
       const buffer = clip ?? fallback.get(name)
       if (buffer) play(buffer,clip ? feedback.soundLevel : .19,1,
-        name==='enemy-beaten' ? context.currentTime+feedback.popTime : 0)
+        name==='enemy-beaten' ? context.currentTime+(kind==='tail' ? tail.popTime : feedback.popTime) : 0)
     }
   }
 }

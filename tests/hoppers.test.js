@@ -853,3 +853,27 @@ test('a stomp interrupts each shipped attack and reset restores its original pos
     assert.equal(releases,path===paths[1]?4:0)
   }
 })
+
+test('the tail hits shipped hopper rigs and survivors settle back onto their patrols',async()=>{
+  const { createRun } = await import('../src/world63/run.js')
+  for (const path of [startDumplingPath,paths[1],cubePath]) {
+    const build = path===cubePath ? cubePatrol : hopPatrol
+    const npc = build(await loadRig(path.name),surfaces,path)
+    const startPoint = npc.actor.position.clone()
+    const lawn = surfaces.find(s=>s.island===path.island)
+    const offset = lawn.center.clone().sub(startPoint).setY(0).setLength(.8)
+    const player = createPlayer(surfaces,startPoint.clone().add(offset),()=>{})
+    const patrols = {walkers:[],hoppers:[npc],update(dt,p) {
+      if (!npc.defeated && !npc.stunned) npc.update(dt,p)
+    }}
+    const run = createRun({player,patrols,surfaces,emit(){},counter:{count:0,collect(){},reset(){}}})
+    for(let i=0;i<62;i++) run.step({attack:i===0})
+    assert.equal(npc.hp,path===paths[1] ? 0 : 1,path.name)
+    assert(run.bodies[0].recoil,path.name)
+    for(let i=0;i<100;i++) run.step({})
+    assert(!npc.stunned && !run.bodies[0].recoil)
+    if (!npc.defeated) assert(inset(lawn,npc.actor.position)>0)
+    run.reset()
+    assert(npc.actor.position.distanceTo(startPoint)<1e-6,path.name)
+  }
+})

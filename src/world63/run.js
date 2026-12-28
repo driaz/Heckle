@@ -1,15 +1,19 @@
 import { tick, worldEvent } from './controller.js'
 import { npcContacts } from './npc-contacts.js'
 import { touchesStar } from './finish.js'
-import { combat as tune, goal } from './tuning.js'
+import { tailSwing } from './tail.js'
+import { combat as tune, goal, tail } from './tuning.js'
 
 // The page, rig, listeners, audio context and patrols live across runs.
 export function createRun({ player, patrols, surfaces, counter, audio, star, cue = () => {}, emit = worldEvent }) {
-  const run = { player, counter, step, reset }
-  const contacts = npcContacts(patrols,surfaces,{ hit, stomp })
+  const swing = tailSwing()
+  const run = { player, counter, step, reset, swing }
+  const contacts = npcContacts(patrols,surfaces,{ hit, strike, swing })
   run.bodies = contacts.bodies
   let knocked, queuedJump
   function fresh() {
+    swing.cancel()
+    swing.heading = Math.PI
     Object.assign(run,{ hearts:tune.hearts, time:0, safe:0, stun:0, beaten:0,
       phase:'playing', phaseTime:0, freeze:0 })
     knocked = queuedJump = false
@@ -38,6 +42,7 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
 
   function hit(body,nx,nz) {
     if (run.safe>0 || run.phase!=='playing' || run.time<tune.calm) return false
+    swing.cancel()
     knocked = true
     run.stun = tune.stun
     run.safe = tune.safety+tune.stun
@@ -47,13 +52,13 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     return true
   }
 
-  function stomp(body) {
-    run.freeze = tune.stompPause
+  function strike(body,attack) {
+    run.freeze = attack==='tail' ? tail.hitPause : tune.stompPause
     if (body.npc.defeated) {
       run.beaten++
       emit('enemy-beaten',{ enemy:body.kind })
     }
-    cue('stomp',body)
+    cue(attack,body)
   }
 
   function step(input) {
@@ -80,6 +85,8 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     queuedJump ||= input.pressed
     const respawn = player.step(run.stun ? {} : { ...input, pressed:queuedJump },audio?.jump,audio?.spring)
     if (!run.stun) queuedJump = false
+    if (respawn || run.stun || player.springCompression!=null) swing.cancel()
+    else swing.update(tick,input.attack,player,cue)
     patrols.update(tick,run.time<tune.calm ? null : player.position,audio)
     contacts(player,tick,respawn,input.held)
     if (respawn) {
@@ -99,6 +106,7 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
       cue('restore')
     }
     if (star && touchesStar(player,star,goal)) {
+      swing.cancel()
       run.phase = 'won'
       player.velocity.set(0,Math.min(0,player.velocity.y),0)
       audio?.stopWhirl()

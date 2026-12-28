@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { movement as tune } from './tuning.js'
+import { tailPose } from './tail-pose.js'
 import { floorBelow } from './collision.js'
 
 // Local rotations relative to Rusty's original standing frame.
@@ -226,18 +227,21 @@ export async function addRusty(scene, surfaces) {
   shadow.rotation.x = -Math.PI/2
   scene.add(actor, shadow)
 
-  function pose(player, dt, onStep) {
+  const attack = tailPose(rig,pivot)
+  function pose(player, dt, onStep, swing) {
+    attack.restore()
     const { velocity, position, grounded } = player
     actor.position.copy(position)
     pivot.rotation.x = player.flip < 1 ? 2*Math.PI*T.MathUtils.smoothstep(player.flip,0,1) : 0
     const speed = Math.hypot(velocity.x, velocity.z)
-    if (speed > .05) {
+    if (swing) actor.rotation.y = swing.heading
+    else if (speed > .05) {
       const angle = Math.atan2(velocity.x, velocity.z) - actor.rotation.y
       actor.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-tune.turnRate*dt))
     }
     const moving = T.MathUtils.smoothstep(speed, 0, tune.walkSpeed*.6)
     const running = T.MathUtils.smoothstep(speed, tune.walkSpeed, tune.runSpeed*.85)
-    updateIdle(grounded && speed === 0, dt)
+    updateIdle(grounded && speed === 0 && !swing?.busy, dt)
     blend(rest, grounded ? 1-moving : 0, dt)
     blend(walk, grounded ? moving-running : 0, dt)
     blend(run, grounded ? running : 0, dt)
@@ -250,6 +254,7 @@ export async function addRusty(scene, surfaces) {
     // The landing frames keep both boots down as the knees absorb the load.
     if (player.springCompression != null) jump.time = 1.1 + .22*player.springCompression
     mixer.update(dt)
+    attack.apply(swing)
 
     if (onStep && grounded && speed > .35) {
       // Boot contacts measured in the 30 Hz source clips. Check the interval

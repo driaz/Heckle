@@ -219,12 +219,14 @@ sphere and both fixed review cameras if the height changes again.
 `cubePatrol.update()` triggers a single `cubeSlam()` at the land marker.
 Seeking a pose stays silent. The review offers an opt-in impact preview.
 
-## 6. Give a patrol stomps, a live attack and an exit
+## 6. Give a patrol stomp and tail reactions, a live attack and an exit
 
 Use the path name as the key in `combat.stomps` in `src/world63/tuning.js`.
-The walkers use `tiny`. A one-hit enemy disappears on its first landing.
+The walkers use `tiny`. Each stomp or tail strike costs one hit point.
 For a two-hit enemy, choose a visible change that lasts from the first
-stomp until reset. Keep the patrol object and its original scale alive.
+hit until reset. Keep the patrol object and its original scale alive.
+Set the same key in `tail.mass` to tune recoil and impact pitch. The
+default is 1. A heavier character travels less and sounds lower.
 
 1. Extend `sampleBody` in `src/world63/npc-contacts.js` with the base,
    height, footprint and top radius. Use the authored lift and remove any
@@ -236,9 +238,11 @@ stomp until reset. Keep the patrol object and its original scale alive.
    remaining attack, and a `reset()` that restores the authored starting
    pose, clock, mixer weights and effects. The shared patrol update skips
    defeated and stunned actors. Keep the return path clear from any point
-   where a stomp can interrupt the clip.
+   where a stomp or tail strike can interrupt the clip.
 3. Check `/world-63.html?hitboxes=1` in the development game. Cyan is
    Rusty, mint is a valid top, red is live damage and slate is inactive.
+   The gold capsule shows the tail during the sweep. Check both sides
+   and confirm that a wall blocks strikes and recoil.
    Compare wind-up, contact, recovery and the highest and lowest poses.
    Test both jump heights, one-hit accounting and reset at 15/30/60/120 fps.
 4. Add a palette under the same key in `src/world63/impact.js`. In

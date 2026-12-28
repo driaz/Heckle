@@ -101,3 +101,12 @@ export const feedback = {
   stompLevel:.28, tinyStompLevel:.4, tinyStompRate:.73, starLevel:.32,
   rumbleMs:105, soundLevel:.32, heartPop:.48, refillTime:.68,
 }
+
+// The rig, collision sweep and trail all use the same swing clock.
+export const tail = {
+  windup:.083, sweep:.25, recovery:.167, buffer:.11, hitPause:.052,
+  inner:.15, reach:.76, radius:.19, height:.39, windAngle:.47, lag:.23,
+  shove:.69, lift:.31, flight:.32, stun:.45, popTime:.29,
+  mass:{tiny:.78, puffball:.9, angry_dumpling_sa:1, grumpy_cube:1.52},
+  swishGain:.18, smackGain:.32, readyGain:.065, rumbleMs:62,
+}
