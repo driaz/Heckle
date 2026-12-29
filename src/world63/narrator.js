@@ -11,28 +11,80 @@ function area(island) {
   return 'Coin islands'
 }
 
-function runEvents(send, now, dev) {
+const enemyNames = {
+  tiny: 'tiny troublemaker', angry_dumpling_sa: 'angry dumpling',
+  grumpy_cube: 'grumpy cube', puffball: 'puffball',
+}
+
+function totals(game) {
+  return { secs: Math.floor(game.time), coins: game.counter.count, beaten: game.beaten }
+}
+
+// Counts belong to the game even when Start is clicked partway through.
+// Run numbers and any unfinished sweep belong to the current session.
+function runEvents(send, dev) {
   const fallsByIsland = new Map()
-  let falls = 0, previous, reached = false
-  return (name, position, island) => {
-    // The controller overwrites this vector with the respawn point on the
-    // same tick. Keep the usual world diagnostic local to the game.
+  let falls = 0, lastHit, reached = false, ended = false
+  return (session, name, game, detail) => {
+    if (name === 'reset') {
+      fallsByIsland.clear()
+      falls = 0
+      lastHit = undefined
+      reached = ended = false
+      if (session) {
+        session.tail = null
+        send({ t: 'run', run: ++session.run })
+      }
+      return
+    }
+    if (ended) return
+    const run = session?.run
     if (name === 'death') {
-      const point = position.clone()
-      if (dev) console.log('[World 63]', name, point.toArray())
-      const time = now()
-      const here = (fallsByIsland.get(island) ?? 0) + 1
-      fallsByIsland.set(island, here)
-      const payload = { t: 'death', cause: 'fall', at: area(island), n: ++falls, here }
-      const gap = time - previous
-      if (gap < 5000) payload.gap = Math.floor(gap) / 1000
-      previous = time
-      send(payload)
+      // The controller has not yet resolved damage. Keep its diagnostic local.
+      if (dev) console.log('[World 63]', name, game.toArray())
     } else if (name === 'reached-the-fort' && !reached) {
       reached = true
-      send({ t: 'checkpoint', name: 'the fort' })
+      send({ t: 'checkpoint', name: 'fort' })
+    } else if (name === 'fall') {
+      const { island } = game.player
+      const at = area(island)
+      const here = (fallsByIsland.get(island) ?? 0) + 1
+      fallsByIsland.set(island, here)
+      falls++
+      if (!game.hearts) {
+        ended = true
+        send({ t: 'out_of_hearts', run, cause: 'fall', at, ...totals(game) })
+      } else {
+        const payload = { t: 'fall', run, at, lost: detail.lost, hearts: game.hearts, n: falls, here }
+        if (detail.knocked) payload.by = lastHit
+        send(payload)
+      }
+    } else if (name === 'hit') {
+      lastHit = enemyNames[detail]
+      if (!game.hearts) {
+        ended = true
+        send({ t: 'out_of_hearts', run, cause: 'hit', by: lastHit, ...totals(game) })
+      } else send({ t: 'hit', run, by: lastHit, hearts: game.hearts })
+    } else if (name === 'stomp' || name === 'tail') {
+      const strike = { t: name, run, on: enemyNames[detail.kind], beaten: detail.npc.defeated }
+      if (name === 'stomp') return send(strike)
+      // A later contact in this sweep may beat an enemy. Never save a
+      // contact that happened before the agent joined.
+      if (recipient(session) && (!session.tail || strike.beaten)) session.tail = strike
+    } else if (name === 'tail-end' && session?.tail) {
+      const strike = session.tail
+      session.tail = null
+      send(strike)
+    } else if (name === 'star') {
+      ended = true
+      send({ t: 'star', run, secs: Math.floor(game.time), hearts: game.hearts,
+        coins: game.counter.count, beaten: game.beaten })
     }
   }
+}
+
+function recipient(session) {
+  if (session?.connected) return [...session.room.remoteParticipants.values()].find(isAgent)
 }
 
 function isAgent(participant) {
@@ -192,7 +244,7 @@ export function createNarrator(query, audio, {
   async function start(click) {
     if (!click.isTrusted || click.detail > 1 || preview || disposed || current || page.hidden) return
     const session = current = {
-      abort: new AbortController(), tracks: new Map(), off: [], mic: 'off',
+      run: 1, abort: new AbortController(), tracks: new Map(), off: [], mic: 'off',
       connected: false, video: false, audible: false, speaking: false, blocked: false,
     }
     show(session, 'Loading client…')
@@ -323,14 +375,12 @@ export function createNarrator(query, audio, {
   }
 
   function send(payload) {
-    const room = current?.connected && current.room
-    if (!room) return
-    const agent = [...room.remoteParticipants.values()].find(isAgent)
+    const agent = recipient(current)
     if (!agent) return
     const bytes = new TextEncoder().encode(JSON.stringify(payload))
     if (bytes.length > 512) return
     log('Sending', payload.t, now())
-    room.localParticipant.publishData(bytes, {
+    current.room.localParticipant.publishData(bytes, {
       topic: 'heckle.event', reliable: true, destinationIdentities: [agent.identity],
     }).catch(() => log('Event send failed'))
   }
@@ -347,7 +397,13 @@ export function createNarrator(query, audio, {
     ui.remove()
   }
   import.meta.hot?.dispose(dispose)
-  return { event: runEvents(send, now, dev), dispose }
+  const report = runEvents(send, dev)
+  function event(name, game, detail) {
+    // SDK methods can throw synchronously as well as reject a send.
+    try { report(current, name, game, detail) }
+    catch { log('Event send failed') }
+  }
+  return { event, dispose }
 }
 
 // A static illustration keeps preview independent of the SDK and media hosts.

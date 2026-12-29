@@ -30,8 +30,7 @@ export async function play(renderer, query) {
   ])
   const narrator = query.has('grumple')
     ? (await import('./narrator.js')).createNarrator(query, audio) : null
-  const player = createPlayer(surfaces, start, narrator
-    ? (name, position) => narrator.event(name, position, player.island) : undefined)
+  const player = createPlayer(surfaces, start, narrator?.event)
   if (compareTest) {
     const { compare } = await import('./compare.js')
     await compare({ renderer, scene, player, camera, rusty })
@@ -79,7 +78,8 @@ export async function play(renderer, query) {
   })
   const sparkles = coinSparkles(scene,camera,counter.total)
   const star = beacon(scene,surfaces,camera)
-  const run = createRun({ player, patrols, surfaces, counter, audio, star:star.center, cue })
+  const run = createRun({ player, patrols, surfaces, counter, audio, star:star.center, cue,
+    narrate: narrator?.event })
   const display = hud(run)
   const impact = impacts(scene,camera,rusty,run)
   const boxes = import.meta.env.DEV && query.get('hitboxes')==='1'

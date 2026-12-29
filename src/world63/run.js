@@ -5,7 +5,8 @@ import { tailSwing } from './tail.js'
 import { combat as tune, goal, tail } from './tuning.js'
 
 // The page, rig, listeners, audio context and patrols live across runs.
-export function createRun({ player, patrols, surfaces, counter, audio, star, cue = () => {}, emit = worldEvent }) {
+export function createRun({ player, patrols, surfaces, counter, audio, star,
+  cue = () => {}, emit = worldEvent, narrate }) {
   const swing = tailSwing()
   const run = { player, counter, step, reset, swing }
   const contacts = npcContacts(patrols,surfaces,{ hit, strike, swing })
@@ -26,6 +27,7 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     counter.reset()
     audio?.stopWhirl()
     fresh()
+    narrate?.('reset')
     cue('reset')
   }
 
@@ -42,12 +44,14 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
 
   function hit(body,nx,nz) {
     if (run.safe>0 || run.phase!=='playing' || run.time<tune.calm) return false
+    if (swing.struck.size) narrate?.('tail-end')
     swing.cancel()
     knocked = true
     run.stun = tune.stun
     run.safe = tune.safety+tune.stun
     run.freeze = tune.hitPause
     lose(body.kind)
+    narrate?.('hit',run,body.kind)
     cue('hit',body,nx,nz)
     return true
   }
@@ -58,6 +62,7 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
       run.beaten++
       emit('enemy-beaten',{ enemy:body.kind })
     }
+    narrate?.(attack,run,body)
     cue(attack,body)
   }
 
@@ -87,15 +92,20 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
     queuedJump ||= input.pressed
     const respawn = player.step(run.stun ? {} : { ...input, pressed:queuedJump },audio?.jump,audio?.spring,openGate)
     if (!run.stun) queuedJump = false
+    const sweeping = narrate && swing.live
     if (respawn || run.stun || player.springCompression!=null) swing.cancel()
     else swing.update(tick,input.attack,player,cue)
     patrols.update(tick,run.time<tune.calm ? null : player.position,audio)
     contacts(player,tick,respawn,input.held)
+    // The final contact test can straddle the end of the active sweep.
+    if (sweeping && !swing.live) narrate('tail-end')
     if (respawn) {
+      const beforeFall = run.hearts
       if (!knocked && !run.safe) {
         lose('fall')
         cue('fall')
       }
+      narrate?.('fall',run,{ lost:beforeFall-run.hearts, knocked })
       knocked = queuedJump = false
       run.safe = tune.safety
       run.stun = 0
@@ -108,11 +118,13 @@ export function createRun({ player, patrols, surfaces, counter, audio, star, cue
       cue('restore')
     }
     if (star && touchesStar(player,star,goal)) {
+      if (swing.struck.size) narrate?.('tail-end')
       swing.cancel()
       run.phase = 'won'
       player.velocity.set(0,Math.min(0,player.velocity.y),0)
       audio?.stopWhirl()
       emit('star',{time:run.time,coins:counter.count,hearts:run.hearts})
+      narrate?.('star',run)
       cue('star')
     }
     return respawn

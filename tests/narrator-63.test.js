@@ -2,11 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { setImmediate } from 'node:timers/promises'
-import { Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
 import { getLevelGuide } from '../src/config/level.js'
 import { guideForQuery } from '../server/livekitToken.js'
 import { rectangle } from '../src/world63/collision.js'
-import { createPlayer } from '../src/world63/controller.js'
+import { createPlayer, tick } from '../src/world63/controller.js'
+import { createRun } from '../src/world63/run.js'
+import { gameClock } from '../src/world63/game-clock.js'
+import { combat } from '../src/world63/tuning.js'
 import { createNarrator } from '../src/world63/narrator.js'
 
 const click = { isTrusted: true, detail: 1 }
@@ -427,64 +430,315 @@ test('late mic permission and in-flight publication cannot survive Stop', async 
   }
 })
 
-test('fall snapshots, island counts, rapid gaps, agent targeting and one fort per run', async () => {
-  const f = fixture()
-  const point = new Vector3(1,-6,3)
-  const event = (name, island = 1) => f.narrator.event(name, point, island)
-  event('death')
-  await f.actions.start(click)
-  f.advance(3000)
-  event('death')
-  f.join()
-  assert.equal(f.sent.length, 0)
-  f.advance(2100)
-  event('death', 2)
-  point.set(0,0,0)
-  for (const name of ['respawn', 'coin', 'spring', 'double-jump', 'tiny']) event(name)
-  f.advance(5000)
-  event('death')
-  f.advance(800)
-  event('death', 51)
-  event('reached-the-fort', 59)
-  f.actions.stop()
-  await f.live()
-  event('reached-the-fort', 60)
-  assert.deepEqual(f.sent.map(item => item.payload), [
-    { t: 'death', cause: 'fall', at: 'Summit stairs', n: 3, here: 1, gap: 2.1 },
-    { t: 'death', cause: 'fall', at: 'Summit stairs', n: 4, here: 3 },
-    { t: 'death', cause: 'fall', at: 'Plaza', n: 5, here: 1, gap: .8 },
-    { t: 'checkpoint', name: 'the fort' },
-  ])
-  for (const { bytes, options } of f.sent) {
-    assert(bytes.byteLength <= 512)
-    assert.deepEqual(options, { topic: 'heckle.event', reliable: true, destinationIdentities: ['agent'] })
-  }
-})
-
-test('the controller can reuse its position on respawn without changing a fall', async t => {
-  const f = fixture()
-  await f.live()
+function game(f, enemies = []) {
   const start = new Vector3()
-  const surface = { ...rectangle(start, 2, 2), island: 0 }
-  const player = createPlayer([surface], start, (name, point) => {
-    f.narrator.event(name, point, player.island)
+  const surfaces = [0, 1, 2, 59, 60].map((island, i) => ({
+    ...rectangle(new Vector3(i * 10, 0, 0), 8, 8), island,
+  }))
+  const narrate = f.narrator?.event
+  const player = createPlayer(surfaces, start, narrate ?? (() => {}))
+  const hoppers = enemies.map(([name, x, z, state = 'patrol']) => {
+    const actor = new Group()
+    actor.position.set(x, 0, z)
+    return { actor, state, path: name === 'tiny' ? undefined : { name, height: .6, island: 0 },
+      impact() { this.state = 'recoil' } }
   })
-  const clone = t.mock.method(player.position, 'clone')
-  for (let i = 0; i < 240 && !f.sent.length; i++) player.step({ x: 1 })
-  assert(clone.mock.calls.at(-1).result.y < -5)
-  assert(player.position.equals(start))
-  assert.deepEqual(f.sent.map(item => item.payload), [
-    { t: 'death', cause: 'fall', at: 'Start lawn', n: 1, here: 1 },
+  const patrols = { walkers: [], hoppers, update() {} }
+  const counter = { count: 0, collect() {}, reset() { this.count = 0 } }
+  const star = new Vector3(32, 1, 0)
+  const run = createRun({ player, patrols, surfaces, counter, star, narrate, emit() {} })
+  const advance = gameClock(run)
+  function frame(input = {}) {
+    f.advance(tick * 1000)
+    advance(tick, input)
+  }
+  function wait(seconds) {
+    for (let i = 0; i < seconds / tick; i++) frame()
+  }
+  function land(x, y = 0) {
+    player.position.set(x, y, 0)
+    player.velocity.set(0, 0, 0)
+    frame()
+  }
+  function fall() { land(-10, -6) }
+  function spin() { frame({ attack: true }); wait(1) }
+  return { run, player, hoppers, counter, frame, wait, land, fall, spin }
+}
+
+function messages(f, expected) {
+  assert.deepEqual(f.sent.map(item => item.payload), expected)
+  for (const { bytes, options, payload } of f.sent) {
+    assert.notEqual(payload.t, 'death')
+    assert(bytes.byteLength <= 512)
+    assert.deepEqual(options, { topic: 'heckle.event', reliable: true, destinationIdentities: [agent.identity] })
+  }
+}
+
+test('fall cost is known at respawn and counts distinguish islands within one area', async () => {
+  const f = fixture()
+  await f.live()
+  const { land, fall, player, wait } = game(f)
+  land(10)
+  fall()
+  assert.equal(player.island, 1)
+  assert.equal(player.position.x, 10)
+  fall()
+  wait(2)
+  land(20)
+  fall()
+  messages(f, [
+    { t: 'fall', run: 1, at: 'Summit stairs', lost: 1, hearts: 4, n: 1, here: 1 },
+    { t: 'fall', run: 1, at: 'Summit stairs', lost: 0, hearts: 4, n: 2, here: 2 },
+    { t: 'fall', run: 1, at: 'Summit stairs', lost: 1, hearts: 3, n: 3, here: 1 },
   ])
 })
 
-test('fort before agent arrival is never replayed', async () => {
+test('a roll pays for the knock-off even after protection expires, but not another fall', async () => {
   const f = fixture()
-  await f.actions.start(click)
-  f.narrator.event('reached-the-fort')
+  await f.live()
+  const { run, frame, land, wait, fall } = game(f, [['puffball', .4, 0, 'roll']])
+  run.time = combat.calm
+  frame({ pressed: true })
+  land(-10, 45)
+  wait(2.2)
+  fall()
+  messages(f, [
+    { t: 'hit', run: 1, by: 'puffball', hearts: 4 },
+    { t: 'fall', run: 1, at: 'Start lawn', lost: 0, hearts: 4, n: 1, here: 1, by: 'puffball' },
+    { t: 'fall', run: 1, at: 'Start lawn', lost: 0, hearts: 4, n: 2, here: 2 },
+  ])
+})
+
+test('a fatal hit sends only the loss with the run totals', async () => {
+  const f = fixture()
+  await f.live()
+  const { run, counter, frame, wait } = game(f, [['puffball', .4, 0, 'roll']])
+  Object.assign(run, { hearts: 1, time: 41.9, beaten: 3 })
+  counter.count = 12
+  frame()
+  assert.equal(run.phase, 'lost')
+  wait(1)
+  messages(f, [{ t: 'out_of_hearts', run: 1, cause: 'hit', by: 'puffball', secs: 41, coins: 12, beaten: 3 }])
+})
+
+test('a grounded recovery clears the enemy attribution before protection ends', async () => {
+  const f = fixture()
+  await f.live()
+  const { run, frame, wait, fall } = game(f, [['puffball', .4, 0, 'roll']])
+  run.time = combat.calm
+  frame()
+  wait(.6)
+  fall()
+  messages(f, [
+    { t: 'hit', run: 1, by: 'puffball', hearts: 4 },
+    { t: 'fall', run: 1, at: 'Start lawn', lost: 0, hearts: 4, n: 1, here: 1 },
+  ])
+})
+
+test('two stomps report both hits on a cube', async () => {
+  const f = fixture()
+  await f.live()
+  const { player, frame, wait } = game(f, [['grumpy_cube', 0, 0]])
+  function stomp() {
+    player.position.set(0, .61, 0)
+    player.velocity.y = -5
+    frame()
+  }
+  stomp()
+  player.position.x = 3
+  wait(.7)
+  stomp()
+  messages(f, [
+    { t: 'stomp', run: 1, on: 'grumpy cube', beaten: false },
+    { t: 'stomp', run: 1, on: 'grumpy cube', beaten: true },
+  ])
+})
+
+test('successive tail spins report a hit, a defeat, then nothing for a miss', async () => {
+  const f = fixture()
+  await f.live()
+  const { spin } = game(f, [['angry_dumpling_sa', 0, -.8]])
+  spin()
+  spin()
+  spin()
+  messages(f, [
+    { t: 'tail', run: 1, on: 'angry dumpling', beaten: false },
+    { t: 'tail', run: 1, on: 'angry dumpling', beaten: true },
+  ])
+})
+
+test('one sweep prefers a later defeat across ticks and reports only one enemy', async () => {
+  const f = fixture()
+  await f.live()
+  const { frame, wait, hoppers, run } = game(f, [
+    ['grumpy_cube', 0, .8], ['tiny', 0, -.8], ['angry_dumpling_sa', -.8, 0],
+  ])
+  frame({ attack: true })
+  wait(.12)
+  assert.deepEqual(hoppers.map(n => n.hp), [1, 1, 2])
+  wait(1)
+  assert.deepEqual(hoppers.map(n => n.hp), [1, 0, 1])
+  assert.equal(run.beaten, 1)
+  messages(f, [{ t: 'tail', run: 1, on: 'tiny troublemaker', beaten: true }])
+})
+
+test('an interrupted tail sweep still reports its landed strike before damage', async () => {
+  const f = fixture()
+  await f.live()
+  const { run, frame, wait, hoppers } = game(f, [['grumpy_cube', 0, .8], ['puffball', 3, 0]])
+  run.time = combat.calm
+  frame({ attack: true })
+  wait(.12)
+  hoppers[1].actor.position.x = .4
+  hoppers[1].state = 'roll'
+  wait(1)
+  messages(f, [
+    { t: 'tail', run: 1, on: 'grumpy cube', beaten: false },
+    { t: 'hit', run: 1, by: 'puffball', hearts: 4 },
+  ])
+})
+
+test('loss and Play again reset counts and fort without interrupting speech across three runs', async () => {
+  const f = fixture()
+  await f.live()
+  f.talk()
+  const { run, counter, land, fall, wait, frame } = game(f)
+  const fort = { t: 'checkpoint', name: 'fort' }
+  const firstFall = run => ({ t: 'fall', run, at: 'Start lawn', lost: 1, hearts: 4, n: 1, here: 1 })
+  fall()
+  land(30)
+  land(40)
+  wait(2)
+  Object.assign(run, { time: 41.5, hearts: 1, beaten: 3 })
+  counter.count = 12
+  fall()
+  assert.equal(run.phase, 'lost')
+  wait(1.64)
+  assert.equal(run.phase, 'lost')
+  wait(.03)
+  assert.equal(run.phase, 'playing')
+  fall()
+  Object.assign(run, { time: 62.7, hearts: 2, beaten: 4 })
+  counter.count = 18
+  land(32)
+  assert.equal(run.phase, 'won')
+  const throughWin = [
+    firstFall(1), fort,
+    { t: 'out_of_hearts', run: 1, cause: 'fall', at: 'The fort', secs: 41, coins: 12, beaten: 3 },
+    { t: 'run', run: 2 }, firstFall(2), fort,
+    { t: 'star', run: 2, secs: 62, hearts: 2, coins: 18, beaten: 4 },
+  ]
+  messages(f, throughWin)
+  wait(3)
+  assert.equal(run.phase, 'results')
+  frame({ replay: true })
+  fall()
+  land(30)
+  land(40)
+  messages(f, [...throughWin, { t: 'run', run: 3 }, firstFall(3), fort])
+  assert.equal(f.requests.length, 1)
+  assert.equal(f.room.disconnections, 0)
+  assert.equal(f.voice.element.paused, false)
+  assert.deepEqual(f.volume, [1, .25])
+})
+
+test('Start mid-run and Stop then Start renumber sessions without losing gameplay counts', async () => {
+  const f = fixture()
+  const { run, fall, land } = game(f)
+  run.reset()
+  fall()
+  assert.equal(f.imports + f.requests.length, 0)
+  await f.live()
+  fall()
+  land(30)
+  run.reset()
+  f.actions.stop()
+  fall()
+  await f.live()
+  fall()
+  land(30)
+  const second = { t: 'fall', run: 1, at: 'Start lawn', lost: 0, hearts: 4, n: 2, here: 2 }
+  const fort = { t: 'checkpoint', name: 'fort' }
+  messages(f, [second, fort, { t: 'run', run: 2 }, second, fort])
+})
+
+test('coin healing on the winning tick appears only in the star totals', async () => {
+  const f = fixture()
+  await f.live()
+  const { run, counter, land } = game(f)
+  run.hearts = 3
+  counter.count = 9
+  counter.collect = () => { counter.count++; return true }
+  land(32)
+  messages(f, [
+    { t: 'checkpoint', name: 'fort' },
+    { t: 'star', run: 1, secs: 0, hearts: 4, coins: 10, beaten: 0 },
+  ])
+})
+
+test('a proxy alone receives nothing and joining never replays earlier events or strikes', async () => {
+  const f = fixture()
+  const { run, frame, wait, fall, land } = game(f, [['tiny', 0, .8]])
+  const start = f.actions.start(click)
+  run.reset()
+  await start
+  frame({ attack: true })
+  wait(.12)
+  assert.equal(run.beaten, 1)
   f.join()
-  f.narrator.event('reached-the-fort')
-  assert.equal(f.sent.length, 0)
+  wait(1)
+  messages(f, [])
+  fall()
+  messages(f, [{ t: 'fall', run: 2, at: 'Start lawn', lost: 1, hearts: 4, n: 1, here: 1 }])
+  f.actions.stop()
+  await f.actions.start(click)
+  land(30)
+  fall()
+  f.join()
+  land(40)
+  assert.equal(f.sent.length, 1)
+})
+
+test('failed sends cannot interrupt gameplay, delay a new event or retry old data', async () => {
+  const f = fixture()
+  await f.live()
+  const { fall, run } = game(f)
+  const local = f.room.localParticipant
+  const publish = local.publishData
+  local.publishData = () => { throw new Error() }
+  fall()
+  local.publishData = () => Promise.reject(new Error())
+  fall()
+  local.publishData = () => new Promise(() => {})
+  fall()
+  local.publishData = publish
+  fall()
+  await setImmediate()
+  assert.equal(run.hearts, 4)
+  messages(f, [{ t: 'fall', run: 1, at: 'Start lawn', lost: 0, hearts: 4, n: 4, here: 4 }])
+})
+
+test('the same fall, fort, win and replay run with narration switched off', () => {
+  const f = fixture('')
+  const { fall, land, run, wait, frame } = game(f)
+  fall()
+  assert.equal(run.hearts, 4)
+  land(32)
+  assert.equal(run.phase, 'won')
+  wait(2)
+  frame({ replay: true })
+  assert.equal(run.phase, 'playing')
+  assert.equal(run.hearts, 5)
+  assert.equal(f.imports + f.requests.length + f.rooms.length, 0)
+  messages(f, [])
+})
+
+test('only resolved events go on the wire', async () => {
+  const f = fixture()
+  await f.live()
+  for (const name of ['death', 'respawn', 'coin', 'restore', 'gate-open', 'spring', 'jump', 'double-jump',
+    'swish', 'tail-ready', 'enemy-beaten', 'out-of-hearts', 'lost']) f.narrator.event(name, new Vector3())
+  messages(f, [])
 })
 
 test('the World 63 guide addresses the player directly without supplying the character’s name', () => {
@@ -505,7 +759,7 @@ test('server selects only fixed guides, keeps the old default and rejects unknow
   const f = fixture()
   await f.live()
   for (const island of [0, 1, 11, 45, 51, 55, 60, 66]) {
-    f.narrator.event('death', new Vector3(), island)
+    f.narrator.event('fall', { player: { island }, hearts: 4 }, { lost: 0, knocked: false })
     assert(guide.includes(f.sent.at(-1).payload.at + ' —'))
   }
   assert.equal(new Set(f.sent.map(item => item.payload.at)).size, 8)
