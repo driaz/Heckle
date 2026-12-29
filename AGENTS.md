@@ -51,7 +51,8 @@ Revised again Dec 24, 2026: Codex's built-in generation may also make short soun
 Exception, only on a branch whose name starts with `codex/narrator-63`:
 
 - You may create and edit `src/world63/narrator.js` and its tests.
-- You may edit `server/livekitToken.js` only to choose between fixed level guides stored on the server. A request that names no level must behave exactly as before. An unknown level is rejected. Guide text never comes from the browser. Do not change token permissions, lifetime, room naming, or how secrets are read.
+- You may edit other files in `src/world63/` only to pass gameplay events and run restarts to the narrator. Gameplay must not change, and World 63 must play the same with the narrator off.
+- You may edit `server/livekitToken.js` only to choose between fixed level guides stored on the server, and to edit the World 63 guide text. The old game's guide does not change. A request that names no level must behave exactly as before. An unknown level is rejected. Guide text never comes from the browser. Do not change token permissions, lifetime, room naming, or how secrets are read.
 - World 63 code must not import v1 narrator code, or read any provider key or `VITE_` key.
 
 ### Narrator stays off during agent work
