@@ -439,6 +439,7 @@ const styles = `
   }
   .grumple [hidden], .grumple header:empty {display:none}
   .grumple header {padding:0 0 8px; font-weight:650}
+  .grumple:has(.stop:not([hidden])) header {padding-right:25px; text-align:left}
   .grumple header b {color:#ffd468; font-weight:800}
   .grumple video, .grumple svg {
     display:block; width:100%; height:clamp(64px,23vh,164px);
@@ -452,8 +453,36 @@ const styles = `
   }
   .grumple button:hover {filter:brightness(1.1)}
   .grumple button:disabled {cursor:default; filter:none}
-  .grumple .mic {background:#d7ede9}
-  .grumple .mic[aria-pressed=true] {background:#7be8ab}
+  .grumple button:focus-visible {outline:2px solid #ffcf52; outline-offset:2px}
+  .grumple .stop {
+    position:absolute; right:3px; top:3px; width:30px; height:30px;
+    padding:0; border-radius:50%; background:transparent; box-shadow:none;
+    color:#fff9e6; font:500 21px/1 system-ui;
+  }
+  .grumple .stop:hover, .grumple .stop:focus-visible {background:#ffffff24}
+  .grumple .stop span {
+    position:absolute; top:100%; right:0; width:max-content; padding:6px 9px;
+    border-radius:8px; background:#fff9e6; color:#102940; box-shadow:0 2px 8px #07182766;
+    font:700 12px/1.3 system-ui; visibility:hidden; pointer-events:none;
+  }
+  .grumple .stop:focus-visible span {visibility:visible}
+  @media (hover:hover) {
+    .grumple .stop:hover span {visibility:visible; transition:visibility 0s .3s}
+  }
+  .grumple .mic:not([hidden]) {
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    padding:6px; background:#ffffff0d; box-shadow:none; color:#fff9e6;
+  }
+  .grumple .mic:disabled {opacity:.55}
+  .grumple .mic::after {
+    content:''; width:40px; height:22px; border-radius:12px;
+    background:radial-gradient(circle, white 8px, transparent 9px) #718396;
+    background-size:58px 100%; background-position:-18px center;
+  }
+  .grumple .mic[aria-checked=true]::after {background-color:#209957; background-position:0 center}
+  @media (prefers-reduced-motion:no-preference) {
+    .grumple .mic::after {transition:background-position .16s, background-color .16s}
+  }
   .grumple .sound {flex-basis:100%}
   .map:not([hidden]) ~ .grumple {visibility:hidden; pointer-events:none}
   body:has(.grumple) .hint {left:12px; right:calc(clamp(178px,16vw,226px) + 26px); margin:auto; width:fit-content; box-sizing:border-box}
@@ -474,28 +503,43 @@ function createPanel(preview, actions) {
   root.className = 'grumple'
   root.setAttribute('aria-label', 'Grumple')
   root.innerHTML = `<header role="status"></header>
+    <button class="stop" aria-label="End session">×<span aria-hidden="true">End session</span></button>
     ${preview ? portrait : '<video hidden muted autoplay playsinline></video>'}
     <footer>
       <button class="start">Start Grumple</button>
-      <button class="mic"></button>
-      <button class="stop">Stop</button>
+      <button class="mic" role="switch" aria-checked="false">Mic</button>
       <button class="sound">Enable sound</button>
     </footer>`
   const header = root.querySelector('header')
   const video = root.querySelector('video')
   function button(name, action) {
     const control = root.querySelector('.' + name)
-    control.disabled = preview
     control.onclick = event => {
-      control.blur()
+      if (event.detail) control.blur()
       action(event)
     }
     return control
   }
+  // Keep preview interactions local, without any media or room actions.
+  if (preview) {
+    const demo = { status: 'Preview', mic: 'off', connected: true, video: true }
+    actions = {
+      start() {
+        demo.mic = 'off'
+        show(demo)
+      },
+      stop() { show(null, 'Preview ended') },
+      mic() {
+        demo.mic = demo.mic === 'on' ? 'off' : 'on'
+        show(demo)
+      },
+    }
+  }
   const start = button('start', actions.start)
+  if (preview) start.textContent = 'Restart preview'
   const stop = button('stop', actions.stop)
   const mic = button('mic', actions.mic)
-  const sound = button('sound', actions.enableSound)
+  const sound = preview ? root.querySelector('.sound') : button('sound', actions.enableSound)
   function show(session, reason = '') {
     header.textContent = reason
     if (session) {
@@ -504,20 +548,34 @@ function createPanel(preview, actions) {
       header.replaceChildren(title, ' · ' + session.status)
     }
     if (video) video.hidden = !session
+    else root.querySelector('svg').toggleAttribute('hidden', !session)
     start.hidden = !!session
     stop.hidden = mic.hidden = !session
-    mic.disabled = preview || !session?.video || !session.connected || !!session.pending
-    mic.textContent = 'Mic ' + (session?.mic ?? 'off')
-    mic.setAttribute('aria-pressed', String(session?.mic === 'on'))
+    mic.disabled = !session?.video || !session.connected || !!session.pending
+    mic.textContent = session?.pending ? 'Mic…' : session?.mic === 'blocked' ? 'Mic blocked' : 'Mic'
+    mic.setAttribute('aria-checked', String(session?.mic === 'on'))
     sound.hidden = !session?.blocked
   }
-  show(preview ? { status: 'Preview', mic: 'off' } : null)
+  if (preview) actions.start()
+  else show(null)
   document.body.append(root)
+  // The game uses Tab for the map. Let Shift+Tab reach the panel from play.
+  function focusControls(event) {
+    if (event.key !== 'Tab' || !event.shiftKey || event.target !== document.body) return
+    const control = [sound, mic, stop, start].find(el => !el.hidden && !el.disabled)
+    control?.focus()
+    if (document.activeElement === control) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
+  document.addEventListener('keydown', focusControls)
   const size = new ResizeObserver(() => {
     document.body.style.setProperty('--panel-height', root.offsetHeight + 'px')
   })
   size.observe(root)
   return { show, video, remove() {
+    document.removeEventListener('keydown', focusControls)
     size.disconnect()
     root.remove()
     style.remove()
