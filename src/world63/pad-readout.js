@@ -19,7 +19,7 @@ function describe(pad, active) {
 export function padReadout() {
   const panel = document.createElement('pre')
   panel.style.cssText = `
-    position: fixed; top: 12px; left: 12px; z-index: 2; pointer-events: none;
+    position: fixed; top: max(60px, 6.5vw); left: 12px; z-index: 2; pointer-events: none;
     margin: 0; padding: 8px 11px; border-radius: 8px; background: #102940d9;
     color: white; font: 12px/1.45 monospace; max-width: min(440px, 80vw);
     white-space: pre-wrap; overflow-wrap: anywhere;`

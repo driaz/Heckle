@@ -39,10 +39,10 @@ function drawHeart(ctx,x,y,full,scale,broken) {
   ctx.restore()
 }
 
-function tailPrompt(ctx,swing,age,width) {
+function tailPrompt(ctx,swing,age,height) {
   const flash = Math.max(0,1-age/.24)
   ctx.save()
-  ctx.translate(14,width<520 ? 72 : 14)
+  ctx.translate(14,height-14-49)
   pill(ctx,0,0,152,49,25,'#102940ef')
   if (flash) {
     ctx.globalAlpha = flash
@@ -126,7 +126,7 @@ export function hud(run) {
     }
     const label = hearts+' hearts, '+counter.count+' of '+counter.total+' coins'
     if (status.textContent!==label) status.textContent = label
-    const x = width-342
+    const x = 14
     pill(ctx,x,14,328,49,26,'#102940ef')
     for(let i=0;i<combat.hearts;i++) {
       let size = .9
@@ -149,7 +149,7 @@ export function hud(run) {
     pill(ctx,x+205,23,28,27,14,gold)
     text(ctx,'?',x+219,37,23,'#9d560a',950)
     text(ctx,counter.count+' / '+counter.total,x+279,39,20)
-    if (phase==='playing') tailPrompt(ctx,run.swing,tailAge,width)
+    if (phase==='playing') tailPrompt(ctx,run.swing,tailAge,height)
     button.hidden = !results
     if (phase==='lost') {
       const fade = Math.max(0,1-(combat.defeatTime-phaseTime)/combat.fadeTime)
