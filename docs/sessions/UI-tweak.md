@@ -29,3 +29,24 @@ as assets. The only individual approval was for
 The launcher and branch Git operations were pre-approved. No commands
 were refused and no sandbox or firewall denials occurred. The existing
 untracked files were left alone.
+
+## Smaller hearts and coins
+
+Scaled the upper-left strip to 75% of its prior width and height, reducing
+its footprint by 43.75% at the same inset. The transform ends before the
+attack prompt and results screen. All 130 tests, HUD lint and the Git
+whitespace check passed. The running dev server reloaded the HUD.
+
+The owner approved `open 'http://localhost:5174/world-63.html?review=tail&hitboxes=1'`.
+The offline review wrote these local frames under `shots/`.
+
+| Capture | Triangles | Draw calls |
+| --- | ---: | ---: |
+| b-1798863664674-c2129465.jpg (pose sheet) | 999,578 | 85 |
+| b-1798863664699-bcec0aa3.jpg (HUD) | 1,347,756 | 147 |
+| b-1798863664717-ca775bcc.jpg (hitboxes) | 1,353,660 | 191 |
+
+I inspected the 1280 × 720 HUD frame. The smaller strip and coin count
+are legible. This review excludes Grumple. The last two frames disable
+frustum culling and exceed the triangle target. No scene changes, live
+session, generated assets, refused commands, sandbox or firewall denials.
