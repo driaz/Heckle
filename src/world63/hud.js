@@ -39,10 +39,10 @@ function drawHeart(ctx,x,y,full,scale,broken) {
   ctx.restore()
 }
 
-function tailPrompt(ctx,swing,age,width) {
+function tailPrompt(ctx,swing,age,height) {
   const flash = Math.max(0,1-age/.24)
   ctx.save()
-  ctx.translate(14,width<520 ? 72 : 14)
+  ctx.translate(14,height-14-49)
   pill(ctx,0,0,152,49,25,'#102940ef')
   if (flash) {
     ctx.globalAlpha = flash
@@ -126,8 +126,10 @@ export function hud(run) {
     }
     const label = hearts+' hearts, '+counter.count+' of '+counter.total+' coins'
     if (status.textContent!==label) status.textContent = label
-    const x = width-342
-    pill(ctx,x,14,328,49,26,'#102940ef')
+    ctx.save()
+    ctx.translate(14,14)
+    ctx.scale(.75,.75)
+    pill(ctx,0,0,328,49,26,'#102940ef')
     for(let i=0;i<combat.hearts;i++) {
       let size = .9
       if (hearts===1 && !i) size += .13*Math.sin(3.6*time)**8
@@ -136,20 +138,21 @@ export function hud(run) {
         const t = Math.min(1,Math.max(0,(age-.07*i)/.34))
         size *= 1+.36*Math.sin(Math.PI*t)
       }
-      const px = x+27+36*i
-      drawHeart(ctx,px,40,i<hearts,size,false)
+      const px = 27+36*i
+      drawHeart(ctx,px,26,i<hearts,size,false)
       if (lost && i===hearts && pop<1) {
         ctx.globalAlpha = 1-pop**3
-        drawHeart(ctx,px,40+12*pop, true, (.9+.53*Math.sin(pop*Math.PI))*(1-pop**4),true)
+        drawHeart(ctx,px,26+12*pop, true, (.9+.53*Math.sin(pop*Math.PI))*(1-pop**4),true)
         ctx.globalAlpha = 1
       }
     }
-    pill(ctx,x+202,21,34,35,17,'#c5790a')
-    pill(ctx,x+202,20,34,33,17,'#fff4aa')
-    pill(ctx,x+205,23,28,27,14,gold)
-    text(ctx,'?',x+219,37,23,'#9d560a',950)
-    text(ctx,counter.count+' / '+counter.total,x+279,39,20)
-    if (phase==='playing') tailPrompt(ctx,run.swing,tailAge,width)
+    pill(ctx,202,7,34,35,17,'#c5790a')
+    pill(ctx,202,6,34,33,17,'#fff4aa')
+    pill(ctx,205,9,28,27,14,gold)
+    text(ctx,'?',219,23,23,'#9d560a',950)
+    text(ctx,counter.count+' / '+counter.total,279,25,20)
+    ctx.restore()
+    if (phase==='playing') tailPrompt(ctx,run.swing,tailAge,height)
     button.hidden = !results
     if (phase==='lost') {
       const fade = Math.max(0,1-(combat.defeatTime-phaseTime)/combat.fadeTime)

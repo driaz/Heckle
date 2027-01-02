@@ -11,6 +11,10 @@
       body.playing { overflow: hidden }
       .playing canvas { width: 100vw; height: 100vh; cursor: grab; touch-action: none }
       .playing canvas:active { cursor: grabbing }
+      .playing > .grumple { top: 14px; bottom: auto }
+      .playing:has(.grumple) .lil-gui.root {
+        top: calc(var(--panel-height, 0px) + 26px) !important;
+      }
       .hint {
         position: fixed; bottom: 5%; max-width: 84%; padding: .8em 1.5em;
         border-radius: 2em; color: #fff9e6; background: #102940cf;
@@ -18,22 +22,24 @@
         white-space: pre-wrap; text-align: center; pointer-events: none;
         transition: opacity .5s 2s;
       }
+      /* Leave room for Tail spin at the lower left. */
+      body.playing:has(.game-hud) .hint {
+        left: max(144px, 16vw); right: 12px; margin: auto; width: fit-content; box-sizing: border-box;
+      }
       .hide { opacity: 0 }
       .music-prompt {
         position: fixed; top: 14px; padding: .5em 1em; pointer-events: none;
         background: #102940eb; color: #fff9e6; border-radius: 2em;
         font: 600 14px/1.4 system-ui;
       }
-      .coins {
-        position: fixed; top: 12px; right: 12px; display: flex; align-items: center;
-        gap: .55em; padding: .4em .85em .4em .5em; border-radius: 2em;
-        background: #102940eb; color: #fff8dd; pointer-events: none;
-        font: 750 18px/1 system-ui; font-variant-numeric: tabular-nums;
+      @media (max-width: 800px) {
+        .music-prompt { top: 60px; left: 12px }
+        .playing:has(.grumple) .music-prompt { max-width: calc(100vw - 250px) }
       }
-      .coins::before {
-        content: '?'; text-align: center; line-height: 1.2em; width: 1.2em;
-        border-radius: 50%; color: #925005; background: #ffce35;
-        border: 2px solid #fff298; box-shadow: inset 0 0 0 2px #ed9a12, 0 2px #a15b10;
+      @media (max-width: 480px) {
+        /* Stack the right panel below the status strip on narrow screens. */
+        .playing > .grumple { top: 60px }
+        body.playing:has(.game-hud) .hint { left: 12px; bottom: 60px }
       }
       .map {
         position: fixed; z-index: 1; width: min(96vw, 96vh * 2176 / 1410);
